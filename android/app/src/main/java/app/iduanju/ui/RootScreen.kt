@@ -218,7 +218,7 @@ fun RootScreen(initialRoute: String? = null) {
             tab = tabRoutes.indexOf(nav.currentBackStackEntry?.destination?.route).takeIf { it >= 0 } ?: i
         }
 
-        // "home/<source>" (我的 → Telegram 频道 / 漫画) switches to the 首页 tab and shows that source page.
+        // "home/<source>" switches to the 首页 tab and shows the selected source page.
         val navigate: (String) -> Unit = { r ->
             val targetTabIdx = tabRoutes.indexOf(r)
             if (targetTabIdx >= 0) {
@@ -645,7 +645,7 @@ fun RootScreen(initialRoute: String? = null) {
 private val DockPillShape = RoundedCornerShape(percent = 50)
 
 /**
- * Mode g — Symmetrical floating bottom Liquid Glass dock (`首页 · 找剧 · 音乐 · 小说 · 我的`)
+ * Mode g — Symmetrical floating bottom Liquid Glass dock (`首页 · 找剧 · 音乐 · 小说 · 设置`)
  * with leading-edge-first / trailing-edge-follow capsule stretch (~15% mid-flight height squeeze),
  * horizontal finger-slide tab scrubbing, and haptic ticks. Transform-only via [graphicsLayer].
  */

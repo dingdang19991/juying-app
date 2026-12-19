@@ -7,7 +7,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.LiveTv
 import androidx.compose.material.icons.outlined.QrCodeScanner
@@ -51,8 +50,7 @@ import java.util.Locale
 private class FavoriteItem(val sid: String, val title: String, val cover: String)
 
 /**
- * iOS ProfileView: 我的 · 红果账号 · 继续观看 · 我的收藏 (long-press delete + 管理), then grouped link rows —
- * (观看历史 / 剧星榜 / 我的收藏) (Telegram 频道 / 漫画 / 小说 / 下载管理) (数据备份与迁移: WebDAV / 导出 / 恢复)
+ * iOS ProfileView: settings, Hongguo account, continue watching, favorites, history, actor rankings, downloads, backup, appearance, and maintenance.
  * (外观) (片源管理 / 插件 / 开源许可 / 检查更新) (maintenance), footer.
  */
 @Composable
@@ -105,7 +103,7 @@ fun ProfileScreen(onOpenDetail: (String) -> Unit = {}) {
     val loginPlugins by remember {
         derivedStateOf {
             val adult = ia.settings.adultUnlocked
-            // Music plugin logins live inside 「听歌 / 音乐与音源设置」, not stacked on the Profile header.
+            // Music plugin logins are kept out of the settings account cards.
             ia.plugins.visible(adult).filter { it.type != "music" && ia.plugins.manifest(it.id)?.login == true }
         }
     }
@@ -173,23 +171,8 @@ fun ProfileScreen(onOpenDetail: (String) -> Unit = {}) {
         }
     }
 
-    val contentGroupBlock: @Composable () -> Unit = {
+    val downloadsGroupBlock: @Composable () -> Unit = {
         GroupItem {
-            LinkRow("Telegram 频道", ProfileIcons.telegram, trailing = "${ia.tg.visible(ia.settings.adultUnlocked).size} 个") { go("home/channels") }
-            RowDivider()
-            LinkRow("漫画", ProfileIcons.manga, trailing = ia.manga.favorites.size.takeIf { it > 0 }?.let { "收藏 $it" }) { go("home/manga") }
-            RowDivider()
-            LinkRow("小说", ProfileIcons.manga, sub = "TXT、阅读书源、搜索与发现") { go("novel") }
-            RowDivider()
-            val loggedMusic = ia.musicStore.sourcePrefs.count { !it.customCookie.isNullOrBlank() }
-            val totalMusicSrc = ia.musicStore.enabledOnlineSources.size + ia.musicStore.nasConfigs.size
-            LinkRow(
-                "音乐与音源设置",
-                Icons.Filled.MusicNote,
-                sub = "账号登录、音源优先级、个人 NAS 与缓存",
-                trailing = if (loggedMusic > 0) "已登 $loggedMusic · $totalMusicSrc 源" else "$totalMusicSrc 源",
-            ) { go("music/settings") }
-            RowDivider()
             LinkRow("下载管理", ProfileIcons.download, trailing = "暂未支持") { notify("Android 版暂不支持离线下载") }
         }
     }
@@ -300,7 +283,7 @@ fun ProfileScreen(onOpenDetail: (String) -> Unit = {}) {
         Box(Modifier.fillMaxSize().background(c.bg).statusBarsPadding(), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.widthIn(max = 1240.dp).fillMaxSize().padding(top = 12.dp)) {
                 Text(
-                    "我的",
+                    "设置",
                     color = c.text,
                     fontWeight = FontWeight.Black,
                     fontSize = 32.sp,
@@ -339,7 +322,7 @@ fun ProfileScreen(onOpenDetail: (String) -> Unit = {}) {
                         contentPadding = PaddingValues(bottom = rootBottomInset() + 16.dp),
                         verticalArrangement = Arrangement.spacedBy(20.dp),
                     ) {
-                        item("content", "group") { contentGroupBlock() }
+                        item("downloads", "group") { downloadsGroupBlock() }
                         item("backup", "group") { backupGroupBlock() }
                         item("look", "group") { GroupItem("外观") { AppearanceRows() } }
                         item("manage", "group") { manageGroupBlock() }
@@ -357,7 +340,7 @@ fun ProfileScreen(onOpenDetail: (String) -> Unit = {}) {
                 verticalArrangement = Arrangement.spacedBy(22.dp),
             ) {
                 item("title", "title") {
-                    Text("我的", color = c.text, fontWeight = FontWeight.Black, fontSize = 32.sp, modifier = Modifier.padding(horizontal = 16.dp).semantics { heading() })
+                    Text("设置", color = c.text, fontWeight = FontWeight.Black, fontSize = 32.sp, modifier = Modifier.padding(horizontal = 16.dp).semantics { heading() })
                 }
                 if (loginPlugins.isNotEmpty()) item("account", "account") {
                     PluginAccountsBlock(
@@ -375,7 +358,7 @@ fun ProfileScreen(onOpenDetail: (String) -> Unit = {}) {
                 if (watching.isNotEmpty()) item("watching", "shelf") { ContinueShelf(watching, onOpenDetail, { go("library/history") }) { lib.removeProgress(it) } }
                 item("favorites", "header") { favoritesBlock(cols) }
                 item("library", "group") { libraryGroupBlock() }
-                item("content", "group") { contentGroupBlock() }
+                item("downloads", "group") { downloadsGroupBlock() }
                 item("backup", "group") { backupGroupBlock() }
                 item("look", "group") { GroupItem("外观") { AppearanceRows() } }
                 item("manage", "group") { manageGroupBlock() }

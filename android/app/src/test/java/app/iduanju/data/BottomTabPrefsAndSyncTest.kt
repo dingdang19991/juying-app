@@ -50,6 +50,9 @@ class BottomTabPrefsAndSyncTest {
         )
         assertEquals("看剧", BottomTabPrefs.displayLabel(labels, "discover"))
         assertEquals("首页", BottomTabPrefs.displayLabel(labels, "home"))
+        assertEquals("设置", BottomTabPrefs.displayLabel(emptyMap(), "profile"))
+        assertEquals("设置", BottomTabPrefs.displayLabel(mapOf("profile" to "我的"), "profile"))
+        assertFalse(BottomTabPrefs.updateLabel(mapOf("profile" to "我的"), "profile", "我的").containsKey("profile"))
 
         // Max 12 chars cap
         labels = BottomTabPrefs.updateLabel(labels, "home", "1234567890123456")

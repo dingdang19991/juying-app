@@ -33,7 +33,7 @@ object BottomTabPrefs {
         KEY_DISCOVER to "找剧",
         KEY_MUSIC to "音乐",
         KEY_NOVEL to "小说",
-        KEY_PROFILE to "我的",
+        KEY_PROFILE to "设置",
     )
     private val TV_CANONICAL_KEYS: List<String> = listOf(KEY_HOME, KEY_DISCOVER, KEY_PROFILE)
 
@@ -91,8 +91,10 @@ object BottomTabPrefs {
         return out
     }
 
-    fun displayLabel(labels: Map<String, String>, key: String, defaultLabel: String = DEFAULT_LABELS[key] ?: key): String =
-        labels[key]?.trim()?.take(MAX_LABEL_LENGTH)?.takeIf { it.isNotEmpty() } ?: defaultLabel
+    fun displayLabel(labels: Map<String, String>, key: String, defaultLabel: String = DEFAULT_LABELS[key] ?: key): String {
+        val label = labels[key]?.trim()?.take(MAX_LABEL_LENGTH)?.takeIf { it.isNotEmpty() } ?: defaultLabel
+        return if (key == KEY_PROFILE && label == "我的") DEFAULT_LABELS.getValue(KEY_PROFILE) else label
+    }
 
     fun sanitizeOrder(raw: List<String>): List<String> =
         raw.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
@@ -108,7 +110,8 @@ object BottomTabPrefs {
     fun updateLabel(existingLabels: Map<String, String>, key: String, label: String?): Map<String, String> {
         val k = key.trim()
         if (k.isEmpty()) return existingLabels
-        val clean = label?.trim().orEmpty().take(MAX_LABEL_LENGTH)
+        val requested = label?.trim().orEmpty().take(MAX_LABEL_LENGTH)
+        val clean = if (k == KEY_PROFILE && requested == "我的") DEFAULT_LABELS.getValue(KEY_PROFILE) else requested
         val next = LinkedHashMap(existingLabels)
         if (clean.isEmpty() || clean == DEFAULT_LABELS[k]) next.remove(k) else next[k] = clean
         return next
@@ -118,7 +121,8 @@ object BottomTabPrefs {
         val out = LinkedHashMap<String, String>()
         raw.forEach { (k, v) ->
             val ck = k.trim()
-            val cv = v.trim().take(MAX_LABEL_LENGTH)
+            val raw = v.trim().take(MAX_LABEL_LENGTH)
+            val cv = if (ck == KEY_PROFILE && raw == "我的") DEFAULT_LABELS.getValue(KEY_PROFILE) else raw
             if (ck.isNotEmpty() && cv.isNotEmpty()) out[ck] = cv
         }
         return out
