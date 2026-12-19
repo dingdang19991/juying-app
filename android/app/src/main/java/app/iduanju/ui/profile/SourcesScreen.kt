@@ -79,27 +79,10 @@ fun SourcesScreen(onBack: () -> Unit) {
     var message by remember { mutableStateOf<String?>(null) }
     var renamingBottomTabKey by remember { mutableStateOf<String?>(null) }
     val adult = ia.settings.adultUnlocked
-    val visibleBottomTabs = ia.settings.orderedBottomTabKeys(ia.settings.showMusicTab, ia.settings.showNovelTab)
+    val visibleBottomTabs = ia.settings.orderedBottomTabKeys()
     val bottomTabCustomized = ia.settings.bottomTabOrder.isNotEmpty() || ia.settings.bottomTabLabels.isNotEmpty()
 
     SettingsPage("片源管理", onBack) {
-        Group("首页功能频道", footer = "可按个人使用习惯开启或隐藏首页顶部的频道、漫画、小说、音乐标签；关闭后仍可在「我的」或设置中随时重新开启。") {
-            SwitchRow("频道", ProfileIcons.telegram, "显示首页「频道」标签", ia.settings.showChannelsTab) {
-                ia.settings.updateShowChannelsTab(it)
-            }
-            RowDivider()
-            SwitchRow("漫画", ProfileIcons.manga, "显示首页「漫画」标签", ia.settings.showMangaTab) {
-                ia.settings.updateShowMangaTab(it)
-            }
-            RowDivider()
-            SwitchRow("底部小说入口", Icons.Filled.MenuBook, "在底部导航栏（平板侧栏）显示独立「小说」标签，与音乐平级", ia.settings.showNovelTab) {
-                ia.settings.updateShowNovelTab(it)
-            }
-            RowDivider()
-            SwitchRow("底部音乐入口", Icons.Filled.MusicNote, "在底部导航栏（平板侧栏）显示独立「音乐」标签", ia.settings.showMusicTab) {
-                ia.settings.updateShowMusicTab(it)
-            }
-        }
         Group("底栏排序与命名", footer = "调整底部导航栏（平板与电视端侧栏）的顺序与短标签名称，支持 WebDAV 多端同步；建议 2–4 字（最多 12 字）。") {
             visibleBottomTabs.forEachIndexed { idx, tabKey ->
                 if (idx > 0) RowDivider()
@@ -109,8 +92,6 @@ fun SourcesScreen(onBack: () -> Unit) {
                 val icon = when (tabKey) {
                     BottomTabPrefs.KEY_HOME -> Icons.Filled.Home
                     BottomTabPrefs.KEY_DISCOVER -> Icons.Filled.GridView
-                    BottomTabPrefs.KEY_MUSIC -> Icons.Filled.MusicNote
-                    BottomTabPrefs.KEY_NOVEL -> Icons.Filled.MenuBook
                     else -> Icons.Filled.Person
                 }
                 Row(
@@ -204,8 +185,8 @@ fun SourcesScreen(onBack: () -> Unit) {
                 sub = "导入 .idjplugin 插件包、订阅与账号登录",
             ) { go("plugins") }
         }
-        Group("成人内容（默认隐藏）", footer = "开启后你自行安装的成人插件、Telegram 频道与漫画插件才会显示；所有结果一律过滤未成年人与非自愿题材。") {
-            SwitchRow("显示成人片源", ProfileIcons.film, "成人插件 / 频道 / 漫画 · 仅限年满 18 周岁", adult) {
+        Group("成人内容（默认隐藏）", footer = "开启后你自行安装的成人插件才会显示；所有结果一律过滤未成年人与非自愿题材。") {
+            SwitchRow("显示成人片源", ProfileIcons.film, "成人插件 · 仅限年满 18 周岁", adult) {
                 if (it) confirmAdult = true else { ia.settings.adultUnlocked = false; message = "已隐藏成人片源" }
             }
         }
@@ -342,7 +323,7 @@ fun SourcesScreen(onBack: () -> Unit) {
     if (confirmAdult) GlassConfirm(
         onDismissRequest = { confirmAdult = false },
         title = "显示成人片源？",
-        message = "仅限年满 18 周岁的用户。开启后你自行安装的成人片源、频道与漫画插件才会显示；可随时在这里关闭。",
+        message = "仅限年满 18 周岁的用户。开启后你自行安装的成人片源才会显示；可随时在这里关闭。",
         confirmText = "我已年满 18 周岁",
         onConfirm = { ia.settings.adultUnlocked = true; confirmAdult = false; message = "已显示成人片源" },
     )

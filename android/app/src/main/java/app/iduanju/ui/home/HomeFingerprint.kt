@@ -67,7 +67,7 @@ internal fun pluginFilesDigest(dir: File): String = stableDigest(
     }.toByteArray(Charsets.UTF_8),
 )
 
-/** 首页设置：排序、隐藏、文件夹、别名、置顶搜索源与功能 Tab 开关。 */
+/** 首页设置：排序、隐藏、文件夹、别名与置顶搜索源。 */
 internal fun homePrefsFingerprint(st: SettingsStore): List<String> = listOf(
     "order=" + st.homeOrder.joinToString(","),
     "hidden=" + st.homeHidden.sorted().joinToString(","),
@@ -76,7 +76,4 @@ internal fun homePrefsFingerprint(st: SettingsStore): List<String> = listOf(
     },
     "aliases=" + st.homeAliases.toSortedMap().entries.joinToString(",") { "${it.key}=${it.value}" },
     "pinned=" + st.pinnedSearchSources.joinToString(","),
-    "tabs=" + listOf(
-        st.showChannelsTab, st.showMangaTab, st.showNovelTab, st.showMusicTab,
-    ).joinToString(","),
 )

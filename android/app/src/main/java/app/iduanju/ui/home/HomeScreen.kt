@@ -134,7 +134,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Mirrors iOS HomeSource / HomeTab (HomeView.swift). */
-enum class HomeSource(val label: String) { hongguo("红果"), huangguo("黄果"), ai("AI剧"), channels("频道"), manga("漫画"), novel("小说") }
+enum class HomeSource(val label: String) { hongguo("红果"), huangguo("黄果"), ai("AI剧") }
 
 sealed class HomeTab(val subLabel: String) {
     data class Hongguo(val g: HGRankGenre) : HomeTab(
@@ -274,7 +274,7 @@ internal fun rootBottomInset(): Dp =
     WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + if (LocalLayoutMetrics.current.useRail) 8.dp else 72.dp
 
 @Composable
-fun HomeScreen(onOpenDetail: (String) -> Unit, onSearch: () -> Unit = {}, onPlay: (String) -> Unit = {}, onOpenManga: (String) -> Unit = {}, onImmersiveChanged: (Boolean) -> Unit = {}) {
+fun HomeScreen(onOpenDetail: (String) -> Unit, onSearch: () -> Unit = {}) {
     val c = IdjThemeColors
     val settings = IdjApp.instance.settings
     val allManageable by remember { derivedStateOf { allManageableHomePages() } }
@@ -293,11 +293,6 @@ fun HomeScreen(onOpenDetail: (String) -> Unit, onSearch: () -> Unit = {}, onPlay
         if (pages.isNotEmpty() && pager.currentPage >= pages.size) {
             pager.scrollToPage(pages.lastIndex)
         }
-    }
-    LaunchedEffect(HomeJump.label, pages.size) {
-        val label = HomeJump.label ?: return@LaunchedEffect
-        val i = pages.indexOfFirst { it.label == label }
-        if (i >= 0) { pager.scrollToPage(i); HomeJump.label = null }
     }
     val scope = rememberCoroutineScope()
     var tabScrollJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
@@ -327,14 +322,13 @@ fun HomeScreen(onOpenDetail: (String) -> Unit, onSearch: () -> Unit = {}, onPlay
         }
     }
     val density = LocalDensity.current
-    // 漫画 / 小说 own their lists, so their scroll is followed from outside; the other feeds report it (ReportScrolled).
+    // Feed pages report their scroll state so the home header can pin consistently.
     val feedScrollConnection = remember(density) {
         val offsets = HashMap<String, Float>()
         val threshold = with(density) { 8.dp.toPx() }
         object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
             override fun onPostScroll(consumed: Offset, available: Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): Offset {
                 val page = current
-                if (page.target != HomeSource.manga && page.target != HomeSource.novel) return Offset.Zero
                 val v = ((offsets[page.key] ?: 0f) - consumed.y).coerceAtLeast(0f)
                 offsets[page.key] = v
                 if ((scrolled[page.key] == true) != (v > threshold)) scrolled[page.key] = v > threshold
@@ -342,10 +336,6 @@ fun HomeScreen(onOpenDetail: (String) -> Unit, onSearch: () -> Unit = {}, onPlay
             }
         }
     }
-    var novelFullScreen by remember { mutableStateOf(false) }
-    val immersive by remember { derivedStateOf { current.target == HomeSource.novel && novelFullScreen } }
-    LaunchedEffect(immersive) { onImmersiveChanged(immersive) }
-    DisposableEffect(Unit) { onDispose { onImmersiveChanged(false) } }
     val pinned by remember { derivedStateOf { scrolled[current.key] == true } }
     val ctx = LocalContext.current
     val navGo = app.iduanju.ui.LocalNavigate.current
@@ -365,9 +355,9 @@ fun HomeScreen(onOpenDetail: (String) -> Unit, onSearch: () -> Unit = {}, onPlay
     Box(Modifier.fillMaxSize().background(c.bg)) {
         Box(Modifier.fillMaxSize()) { AmbientGlow(visible = !pinned) }
         val metrics = LocalLayoutMetrics.current
-        Column(Modifier.fillMaxSize().then(if (immersive) Modifier else Modifier.statusBarsPadding())) {
+        Column(Modifier.fillMaxSize().statusBarsPadding()) {
             // header: compact single-row bar on Expanded tablets (72dp rail has top search), 2-row bar on compact/medium.
-            if (!immersive) Column(Modifier.dsPinned(pinned).padding(top = 6.dp)) {
+            Column(Modifier.dsPinned(pinned).padding(top = 6.dp)) {
                 val selectedPage = pager.currentPage.coerceIn(0, (pages.size - 1).coerceAtLeast(0))
                 val hasCustomChannels = allManageable.size > 7 || allManageable.size > pages.size || settings.homeFolders.isNotEmpty()
                 val channelBtnLabel = if (hasCustomChannels) "频道 · ${allManageable.size}" else "频道"
@@ -679,7 +669,7 @@ fun HomeScreen(onOpenDetail: (String) -> Unit, onSearch: () -> Unit = {}, onPlay
                 pager,
                 Modifier.fillMaxSize()
                     .nestedScroll(feedScrollConnection),
-                userScrollEnabled = !immersive,
+                userScrollEnabled = true,
                 beyondViewportPageCount = 0,
                 key = { pages.getOrNull(it)?.key ?: it },
             ) { index ->
@@ -692,9 +682,6 @@ fun HomeScreen(onOpenDetail: (String) -> Unit, onSearch: () -> Unit = {}, onPlay
                         "empty-plugins" -> HomePluginsEmptyPage()
                         is PluginStore.Installed -> PluginEditorialPage(target, isPrimary = isPrimary, onOpen = onOpenDetail)
                         HomeSource.huangguo -> app.iduanju.huangguo.HuangguoFeedPage(onOpenDetail)
-                        HomeSource.manga -> app.iduanju.manga.MangaHomePage(onOpenManga)
-                        HomeSource.novel -> app.iduanju.novel.NovelScreen(onBack = {}, embedded = true, onFullScreenChange = { novelFullScreen = it })
-                        HomeSource.channels -> app.iduanju.tg.ChannelFeedPage(onPlay)
                         HomeSource.ai -> AiPage(onOpenDetail)
                         else -> FeedPage(target as HomeSource, onOpenDetail)
                     }

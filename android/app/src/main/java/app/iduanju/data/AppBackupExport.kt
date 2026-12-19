@@ -534,10 +534,6 @@ private fun AppBackup.buildPortable(ctx: Context, app: IdjApp): JSONObject {
         val btlObj = JSONObject()
         st.bottomTabLabels.forEach { (k, v) -> btlObj.put(k, v) }
         put("bottomTabLabels", btlObj)
-        put("showChannelsTab", st.showChannelsTab)
-        put("showMangaTab", st.showMangaTab)
-        put("showNovelTab", st.showNovelTab)
-        put("showMusicTab", st.showMusicTab)
     })
 
     out.put("adultUnlocked", app.settings.adultUnlocked)

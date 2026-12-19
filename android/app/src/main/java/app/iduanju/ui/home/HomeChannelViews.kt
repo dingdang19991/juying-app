@@ -132,9 +132,6 @@ internal val HomeChannelSheetOpen = mutableStateOf(false)
 
 /** Sub-tab chosen from the 频道 sheet, per home page label. */
 object HomeSubSel { val map = androidx.compose.runtime.mutableStateMapOf<String, Int>() }
-/** One-shot request from another tab (我的 → Telegram 频道 / 漫画) to show a home source page. */
-object HomeJump { var label by androidx.compose.runtime.mutableStateOf<String?>(null) }
-
 private enum class HomeChannelBucket(val label: String) {
     SHORTDRAMA("短剧插件"),
     VIDEO("长视频插件"),
@@ -186,7 +183,6 @@ internal fun ChannelSheet(
     var filter by remember { mutableStateOf("全部") } // 全部 | 首页显示 | 已收起
     val collapsedBuckets = remember { mutableStateListOf<HomeChannelBucket>() }
     val autoCollapsedBuckets = remember { mutableStateListOf<HomeChannelBucket>() }
-    var featuresExpanded by remember { mutableStateOf(false) }
 
     val hiddenItems = remember(allItems, settings.homeHidden) { allItems.filter { settings.isHiddenOnHome(it.key) } }
     val importedItems = remember(allItems) { allItems.filter { it.kind.isImported } }
@@ -267,8 +263,6 @@ internal fun ChannelSheet(
                     onFilterChange = { filter = it },
                     onResetFilter = { search = ""; filter = "全部" },
                     collapsedBuckets = collapsedBuckets,
-                    featuresExpanded = featuresExpanded,
-                    onToggleFeaturesExpanded = { featuresExpanded = !featuresExpanded },
                     onPickKey = { key, sub ->
                         if (settings.isHiddenOnHome(key)) settings.setHomeHidden(key, false)
                         onPickKey(key, sub)
@@ -396,8 +390,6 @@ private fun ChannelWorkbenchBody(
     onFilterChange: (String) -> Unit,
     onResetFilter: () -> Unit,
     collapsedBuckets: MutableList<HomeChannelBucket>,
-    featuresExpanded: Boolean,
-    onToggleFeaturesExpanded: () -> Unit,
     onPickKey: (String, Int?) -> Unit,
     onPinToTop: (String) -> Unit,
 ) {
@@ -649,53 +641,6 @@ private fun ChannelWorkbenchBody(
         }
     }
 
-    // Collapsible feature & navigation switches
-    val featureSwitches = listOf(
-        settings.showChannelsTab, settings.showMangaTab, settings.showNovelTab,
-        settings.showMusicTab,
-    )
-    val enabledFeatureCount = featureSwitches.count { it }
-    Column(Modifier.fillMaxWidth().dsCard(16.dp)) {
-        Row(
-            Modifier.fillMaxWidth().clickable(onClick = onToggleFeaturesExpanded).padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                if (featuresExpanded) Icons.Outlined.ExpandMore else Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                null,
-                tint = c.secondary,
-                modifier = Modifier.size(18.dp),
-            )
-            Spacer(Modifier.width(6.dp))
-            Box(Modifier.size(26.dp).clip(RoundedCornerShape(8.dp)).background(c.glass), contentAlignment = Alignment.Center) {
-                Icon(Icons.Outlined.Tune, null, tint = c.secondary, modifier = Modifier.size(15.dp))
-            }
-            Spacer(Modifier.width(9.dp))
-            Text("功能频道与导航开关", color = c.text, fontSize = 14.5.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.width(7.dp))
-            Text(
-                "$enabledFeatureCount/${featureSwitches.size}",
-                color = c.secondary,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                fontFamily = FontFamily.Monospace,
-                modifier = Modifier.clip(CircleShape).background(c.glass).padding(horizontal = 7.dp, vertical = 2.dp),
-            )
-        }
-        if (featuresExpanded) {
-            Hairline(Modifier.padding(start = 12.dp))
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SheetTile("频道", settings.showChannelsTab, Modifier.weight(1f).fillMaxHeight()) { settings.updateShowChannelsTab(!settings.showChannelsTab) }
-                    SheetTile("漫画", settings.showMangaTab, Modifier.weight(1f).fillMaxHeight()) { settings.updateShowMangaTab(!settings.showMangaTab) }
-                    SheetTile("底部小说", settings.showNovelTab, Modifier.weight(1f).fillMaxHeight()) { settings.updateShowNovelTab(!settings.showNovelTab) }
-                }
-                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SheetTile("底部音乐", settings.showMusicTab, Modifier.weight(1f).fillMaxHeight()) { settings.updateShowMusicTab(!settings.showMusicTab) }
-                }
-            }
-        }
-    }
 }
 
 @Composable
@@ -1028,24 +973,9 @@ internal fun ChannelBar(
                                     )
                                 }
                                 HorizontalDivider()
-                                when (entry.page.target) {
-                                    HomeSource.channels -> DropdownMenuItem(
-                                        text = { Text("关闭「频道」入口", color = c.danger) },
-                                        leadingIcon = { Icon(Icons.Outlined.PauseCircle, null, tint = c.danger, modifier = Modifier.size(18.dp)) },
-                                        onClick = { menuToken = null; settings.updateShowChannelsTab(false); onToast("已关闭「频道」入口") },
-                                    )
-                                    HomeSource.manga -> DropdownMenuItem(
-                                        text = { Text("关闭「漫画」入口", color = c.danger) },
-                                        leadingIcon = { Icon(Icons.Outlined.PauseCircle, null, tint = c.danger, modifier = Modifier.size(18.dp)) },
-                                        onClick = { menuToken = null; settings.updateShowMangaTab(false); onToast("已关闭「漫画」入口") },
-                                    )
-                                    HomeSource.novel -> DropdownMenuItem(
-                                        text = { Text("关闭「小说」入口", color = c.danger) },
-                                        leadingIcon = { Icon(Icons.Outlined.PauseCircle, null, tint = c.danger, modifier = Modifier.size(18.dp)) },
-                                        onClick = { menuToken = null; settings.updateShowNovelTab(false); onToast("已关闭「小说」入口") },
-                                    )
+                                when (val target = entry.page.target) {
                                     is PluginStore.Installed -> {
-                                        val pl = entry.page.target
+                                        val pl = target
                                         DropdownMenuItem(
                                             text = { Text("停用该插件", color = c.danger) },
                                             leadingIcon = { Icon(Icons.Outlined.PauseCircle, null, tint = c.danger, modifier = Modifier.size(18.dp)) },

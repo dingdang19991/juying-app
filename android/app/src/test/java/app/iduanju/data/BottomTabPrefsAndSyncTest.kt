@@ -15,32 +15,19 @@ class BottomTabPrefsAndSyncTest {
     private val merger = ThreeWayMerger()
 
     @Test
-    fun orderedKeysRespectsVisibilityAndSavedOrder() {
-        assertEquals(
-            listOf("home", "discover", "music", "novel", "profile"),
-            BottomTabPrefs.orderedKeys(emptyList(), showMusic = true, showNovel = true),
-        )
+    fun orderedKeysContainsOnlyHomeDiscoverAndSettings() {
         assertEquals(
             listOf("home", "discover", "profile"),
-            BottomTabPrefs.orderedKeys(emptyList(), showMusic = false, showNovel = false),
-        )
-        val saved = listOf("discover", "comic", "profile", "music", "telegram", "home")
-        assertEquals(
-            listOf("discover", "profile", "music", "home"),
-            BottomTabPrefs.orderedKeys(saved, showMusic = true, showNovel = false),
-        )
-        assertEquals(
-            listOf("discover", "profile", "home", "novel"),
-            BottomTabPrefs.orderedKeys(saved, showMusic = false, showNovel = true),
+            BottomTabPrefs.orderedKeys(emptyList()),
         )
     }
 
     @Test
     fun mergeOrderPreservesForeignDesktopAndHiddenKeys() {
-        val existing = listOf("home", "comic", "discover", "telegram", "music", "profile")
+        val existing = listOf("home", "comic", "discover", "telegram", "desktop", "profile")
         val reordered = listOf("discover", "home", "profile")
         val merged = BottomTabPrefs.mergeOrderPreservingForeign(existing, reordered)
-        assertEquals(listOf("discover", "home", "profile", "comic", "telegram", "music"), merged)
+        assertEquals(listOf("discover", "home", "profile", "comic", "telegram", "desktop"), merged)
     }
 
     @Test

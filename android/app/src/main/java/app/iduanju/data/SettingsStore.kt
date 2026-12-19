@@ -22,17 +22,13 @@ data class HomeFolder(
 object BottomTabPrefs {
     const val KEY_HOME = "home"
     const val KEY_DISCOVER = "discover"
-    const val KEY_MUSIC = "music"
-    const val KEY_NOVEL = "novel"
     const val KEY_PROFILE = "profile"
     const val MAX_LABEL_LENGTH = 12
 
-    val DEFAULT_ORDER: List<String> = listOf(KEY_HOME, KEY_DISCOVER, KEY_MUSIC, KEY_NOVEL, KEY_PROFILE)
+    val DEFAULT_ORDER: List<String> = listOf(KEY_HOME, KEY_DISCOVER, KEY_PROFILE)
     val DEFAULT_LABELS: Map<String, String> = mapOf(
         KEY_HOME to "首页",
         KEY_DISCOVER to "找剧",
-        KEY_MUSIC to "音乐",
-        KEY_NOVEL to "小说",
         KEY_PROFILE to "设置",
     )
     private val TV_CANONICAL_KEYS: List<String> = listOf(KEY_HOME, KEY_DISCOVER, KEY_PROFILE)
@@ -40,8 +36,6 @@ object BottomTabPrefs {
     fun routeForKey(key: String): String? = when (key) {
         KEY_HOME -> "home"
         KEY_DISCOVER -> "category"
-        KEY_MUSIC -> "music"
-        KEY_NOVEL -> "novel"
         KEY_PROFILE -> "profile"
         else -> null
     }
@@ -49,18 +43,14 @@ object BottomTabPrefs {
     fun keyForRoute(route: String): String? = when (route) {
         "home" -> KEY_HOME
         "category" -> KEY_DISCOVER
-        "music" -> KEY_MUSIC
-        "novel" -> KEY_NOVEL
         "profile" -> KEY_PROFILE
         else -> null
     }
 
-    fun orderedKeys(savedOrder: List<String>, showMusic: Boolean, showNovel: Boolean): List<String> {
+    fun orderedKeys(savedOrder: List<String>): List<String> {
         val visible = buildList {
             add(KEY_HOME)
             add(KEY_DISCOVER)
-            if (showMusic) add(KEY_MUSIC)
-            if (showNovel) add(KEY_NOVEL)
             add(KEY_PROFILE)
         }
         if (savedOrder.isEmpty()) return visible
@@ -133,14 +123,6 @@ object BottomTabPrefs {
 class SettingsStore(ctx: Context) {
     private val sp = ctx.getSharedPreferences("idj", Context.MODE_PRIVATE)
 
-    var showChannelsTab by mutableStateOf(sp.getBoolean("stv.home.showChannels", true))
-        private set
-    var showMangaTab by mutableStateOf(sp.getBoolean("stv.home.showManga", true))
-        private set
-    var showNovelTab by mutableStateOf(sp.getBoolean("stv.home.showNovel", true))
-        private set
-    var showMusicTab by mutableStateOf(sp.getBoolean("stv.home.showMusic", true))
-        private set
     var autoRefreshSubscriptions by mutableStateOf(sp.getBoolean(KEY_AUTO_REFRESH_SUBS, true))
         private set
     var lastAutoRefreshSubsAt: Long
@@ -151,7 +133,7 @@ class SettingsStore(ctx: Context) {
     private val bottomTabLabelsState = mutableStateOf<Map<String, String>>(readRawStringMap(KEY_BOTTOM_TAB_LABELS))
     val bottomTabLabels: Map<String, String> get() = bottomTabLabelsState.value
     private val adultState = mutableStateOf(sp.getBoolean("gate.adult", false))
-    /** Compose state so home / search / 频道 / 漫画 re-filter as soon as the gate changes in 我的. */
+    /** Compose state so home and search re-filter as soon as the adult gate changes in settings. */
     var adultUnlocked: Boolean
         get() = adultState.value
         set(v) { adultState.value = v; sp.edit().putBoolean("gate.adult", v).apply() }
@@ -170,17 +152,12 @@ class SettingsStore(ctx: Context) {
     var unlockedFolderIds by mutableStateOf<Set<String>>(emptySet())
         private set
 
-    fun updateShowChannelsTab(on: Boolean) { showChannelsTab = on; sp.edit().putBoolean("stv.home.showChannels", on).apply() }
-    fun updateShowMangaTab(on: Boolean) { showMangaTab = on; sp.edit().putBoolean("stv.home.showManga", on).apply() }
-    fun updateShowNovelTab(on: Boolean) { showNovelTab = on; sp.edit().putBoolean("stv.home.showNovel", on).apply() }
-    fun updateShowMusicTab(on: Boolean) { showMusicTab = on; sp.edit().putBoolean("stv.home.showMusic", on).apply() }
     fun updateAutoRefreshSubscriptions(on: Boolean) {
         autoRefreshSubscriptions = on
         sp.edit().putBoolean(KEY_AUTO_REFRESH_SUBS, on).apply()
     }
 
-    fun orderedBottomTabKeys(showMusic: Boolean = showMusicTab, showNovel: Boolean = showNovelTab): List<String> =
-        BottomTabPrefs.orderedKeys(bottomTabOrder, showMusic, showNovel)
+    fun orderedBottomTabKeys(): List<String> = BottomTabPrefs.orderedKeys(bottomTabOrder)
 
     fun bottomTabDisplayLabel(key: String, defaultLabel: String = BottomTabPrefs.DEFAULT_LABELS[key] ?: key): String =
         BottomTabPrefs.displayLabel(bottomTabLabels, key, defaultLabel)
@@ -285,10 +262,6 @@ class SettingsStore(ctx: Context) {
     }
 
     fun reloadFromPrefs() {
-        showChannelsTab = sp.getBoolean("stv.home.showChannels", true)
-        showMangaTab = sp.getBoolean("stv.home.showManga", true)
-        showNovelTab = sp.getBoolean("stv.home.showNovel", true)
-        showMusicTab = sp.getBoolean("stv.home.showMusic", true)
         autoRefreshSubscriptions = sp.getBoolean(KEY_AUTO_REFRESH_SUBS, true)
         bottomTabOrderState.value = readStringList(KEY_BOTTOM_TAB_ORDER)
         bottomTabLabelsState.value = readRawStringMap(KEY_BOTTOM_TAB_LABELS)

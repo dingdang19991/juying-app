@@ -92,8 +92,6 @@ internal fun allManageableHomePages(): List<HomePageRef> {
     val raw = buildList {
         if (dynamicSources.isEmpty()) add(HomePageRef("empty-plugins", "发现", "empty-plugins", HomePageKind.FEATURE))
         else addAll(dynamicSources)
-        if (app.settings.showChannelsTab) add(built(HomeSource.channels, HomePageKind.FEATURE))
-        if (app.settings.showMangaTab) add(built(HomeSource.manga, HomePageKind.FEATURE))
     }
     val byKey = raw.associateBy { it.key }
     return app.settings.orderedKeys(raw.map { it.key }).mapNotNull { byKey[it] }
