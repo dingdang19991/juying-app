@@ -257,7 +257,7 @@ typealias CasSharpenEffect = VideoEnhanceEffect
 
 object PlayerPrefs {
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("idj_player_prefs", Context.MODE_PRIVATE)
-    fun getSpeed(ctx: Context): Float = prefs(ctx).getFloat("playback_speed", 1f).coerceIn(0.5f, 3f)
+    fun getSpeed(ctx: Context): Float = prefs(ctx).getFloat("playback_speed", 2f).coerceIn(0.5f, 3f)
     fun setSpeed(ctx: Context, speed: Float) = prefs(ctx).edit().putFloat("playback_speed", speed).apply()
     fun getEnhanceLevel(ctx: Context): Int = prefs(ctx).getInt("enhance_level", 0).coerceIn(0, 2)
     fun setEnhanceLevel(ctx: Context, level: Int) = prefs(ctx).edit().putInt("enhance_level", level.coerceIn(0, 2)).apply()

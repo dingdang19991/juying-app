@@ -12,7 +12,7 @@ import java.net.URI
  * Safety: never removes more than 40 % of the playlist's duration; master playlists pass through.
  */
 object HLSAdFilter {
-    @Volatile var enabled: Boolean = true
+    @Volatile var enabled: Boolean = false
 
     private class Segment {
         val tags = ArrayList<String>()

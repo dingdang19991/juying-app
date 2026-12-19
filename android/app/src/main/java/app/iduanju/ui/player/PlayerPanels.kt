@@ -260,7 +260,8 @@ private fun SpeedPanel(session: PlayerSession, close: () -> Unit) {
     val pc = IdjDarkColors
     val haptics = app.iduanju.ui.components.rememberHaptics()
     val allSteps = remember { listOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f, 2.5f, 3.0f) }
-    val presets = remember { listOf(0.75f, 1.0f, 1.25f, 1.5f, 2.0f, 3.0f) }
+    val customSpeed = PlayerPrefs.getSpeed(androidx.compose.ui.platform.LocalContext.current)
+    val presets = remember(customSpeed) { listOf(0.75f, 1.0f, 1.25f, 1.5f, 2.0f, customSpeed) }
     val current = if (session.holdLocked) session.holdSpeed else session.speed
     val currentIndex = remember(current) { allSteps.indices.minByOrNull { kotlin.math.abs(allSteps[it] - current) } ?: 2 }
     val isNormal = kotlin.math.abs(current - 1.0f) < 0.01f
@@ -368,17 +369,18 @@ private fun SpeedPanel(session: PlayerSession, close: () -> Unit) {
 
     // One-row quick preset capsules
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        presets.forEach { r ->
+        presets.forEachIndexed { index, r ->
+            val label = if (index == presets.lastIndex) "自定义" else speedText(r)
             val on = kotlin.math.abs(r - current) < 0.01f
             Box(
                 Modifier.weight(1f).height(34.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(if (on) pc.accent else Color.White.copy(0.08f))
-                    .pressClick(0.94f, label = speedText(r)) { haptics.tick(); session.applySpeed(r) },
+                    .pressClick(0.94f, label = label) { haptics.tick(); session.applySpeed(r) },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    speedText(r),
+                    label,
                     color = if (on) pc.onAccent else Color.White.copy(0.88f),
                     fontSize = 12.5.sp,
                     fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,

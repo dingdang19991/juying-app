@@ -710,7 +710,7 @@ private fun AppBackup.mergePortable(ctx: Context, app: IdjApp, portable: JSONObj
 
     if (portable.has("adultUnlocked")) app.settings.adultUnlocked = portable.optBoolean("adultUnlocked", false)
     if (portable.has("adStripEnabled")) {
-        val ad = portable.optBoolean("adStripEnabled", true)
+        val ad = portable.optBoolean("adStripEnabled", false)
         app.settings.adStripEnabled = ad
         HLSAdFilter.enabled = ad
     }

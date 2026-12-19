@@ -44,7 +44,7 @@ class WebDAVSync(private val ctx: Context) {
     var serverURL by mutableStateOf(sp.getString(KEY_URL, "") ?: "")
     var username by mutableStateOf(sp.getString(KEY_USER, "") ?: "")
     var password by mutableStateOf(loadPassword())
-    var remoteFolder by mutableStateOf(sp.getString(KEY_FOLDER, "iDuanJu") ?: "iDuanJu")
+    var remoteFolder by mutableStateOf(initialRemoteFolder())
     var autoSync by mutableStateOf(sp.getBoolean(KEY_AUTO, false))
     var lastSyncAt by mutableLongStateOf(sp.getLong(KEY_LAST_AT, 0L))
         private set
@@ -55,6 +55,13 @@ class WebDAVSync(private val ctx: Context) {
     /** 最近一次从云端合并下来的进度，电视端同步页据此「接着看」（§4 第 13 条）。 */
     var lastPulled by mutableStateOf<List<app.iduanju.data.WatchProgress>>(emptyList())
         private set
+
+    private fun initialRemoteFolder(): String {
+        val saved = sp.getString(KEY_FOLDER, null)?.trim()
+        val folder = if (saved.isNullOrEmpty() || saved == "iDuanJu") "juying" else saved
+        if (folder != saved) sp.edit().putString(KEY_FOLDER, folder).apply()
+        return folder
+    }
 
     val isConfigured: Boolean
         get() = serverURL.trim().isNotEmpty() && username.trim().isNotEmpty() && password.isNotEmpty()
@@ -109,11 +116,11 @@ class WebDAVSync(private val ctx: Context) {
         serverURL = ""
         username = ""
         password = ""
-        remoteFolder = "iDuanJu"
+        remoteFolder = "juying"
         autoSync = false
         lastSyncAt = 0L
         lastStatus = null
-        savedConfig = Config("", "", "", "iDuanJu", false)
+        savedConfig = Config("", "", "", "juying", false)
         lastAutoAt = 0L
         lastPulled = emptyList()
         sp.edit().clear().apply()
@@ -366,7 +373,7 @@ class WebDAVSync(private val ctx: Context) {
 
         fun cleanFolder(raw: String): String {
             val parts = raw.trim().trim('/').split('/').map { it.trim() }.filter { it.isNotEmpty() && it != "." && it != ".." }
-            return if (parts.isEmpty()) "iDuanJu" else parts.joinToString("/")
+            return if (parts.isEmpty()) "juying" else parts.joinToString("/")
         }
 
         fun buildTarget(serverURL: String, folder: String, username: String, password: String): Target {
@@ -418,7 +425,7 @@ class WebDAVSync(private val ctx: Context) {
             for (hop in 0..5) {
                 val rb = Request.Builder()
                     .url(currentUrl)
-                    .header("User-Agent", "iDuanJu-WebDAV/1.6")
+                    .header("User-Agent", "juying-WebDAV/1.0")
                 rb.header("Authorization", auth)
                 headers.forEach { (k, v) -> rb.header(k, v) }
                 val body = when {

@@ -75,7 +75,7 @@ class IdjApp : Application(), coil.ImageLoaderFactory {
         }
         hongguo = HongguoClient(filesDir)
         hgWebAccount = app.iduanju.data.HongguoWebAccount(this)
-        app.iduanju.core.hls.HLSAdFilter.enabled = getSharedPreferences("idj", MODE_PRIVATE).getBoolean("stv.hls.adstrip", true)
+        app.iduanju.core.hls.HLSAdFilter.enabled = getSharedPreferences("idj", MODE_PRIVATE).getBoolean("stv.hls.adstrip", false)
         library = LibraryStore(this)
         plugins = app.iduanju.plugin.PluginStore(this)
         pluginAccounts = app.iduanju.plugin.PluginAccountManager(this)

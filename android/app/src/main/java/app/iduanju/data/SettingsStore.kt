@@ -563,7 +563,7 @@ class SettingsStore(ctx: Context) {
         set(v) { sp.edit().putBoolean("dev.playerSystemProxy", v).apply(); app.iduanju.core.hongguo.HGNet.playerUsesSystemProxy = v }
 
     var adStripEnabled: Boolean
-        get() = sp.getBoolean("stv.hls.adstrip", sp.getBoolean("adStrip", true))
+        get() = sp.getBoolean("stv.hls.adstrip", sp.getBoolean("adStrip", false))
         set(v) { sp.edit().putBoolean("stv.hls.adstrip", v).apply() }
 
     var prefetchEnabled: Boolean

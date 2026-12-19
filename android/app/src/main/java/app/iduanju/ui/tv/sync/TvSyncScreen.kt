@@ -56,7 +56,7 @@ private val FIELDS = listOf(
     SyncField("serverUrl", TvIcon.Link, "服务器地址", "服务器地址，如 https://dav.jianguoyun.com/dav/", snippets = listOf("https://", "http://", ".com", "/dav/")),
     SyncField("username", TvIcon.Person, "账号 / 邮箱", "账号 / 邮箱", snippets = listOf("@qq.com", "@163.com", "@gmail.com", ".com")),
     SyncField("password", TvIcon.Key, "应用密码", "应用密码", isSecret = true),
-    SyncField("folder", TvIcon.Folder, "远程目录", "远程目录（默认 iDuanJu）", snippets = listOf(WebDAVSync.cleanFolder(""))),
+    SyncField("folder", TvIcon.Folder, "远程目录", "远程目录（默认 juying）", snippets = listOf(WebDAVSync.cleanFolder(""))),
 )
 private const val FOOTNOTE = "密码只保存在本机，不会写入导出的备份文件。坚果云请前往网页版「安全选项」生成应用专用密码。"
 

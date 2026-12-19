@@ -85,7 +85,7 @@ fun WebDAVSyncScreen(onBack: () -> Unit) {
         Group("常用服务快捷填充") {
             LinkRow("坚果云 WebDAV", Icons.Outlined.Cloud, sub = "https://dav.jianguoyun.com/dav/") {
                 sync.serverURL = "https://dav.jianguoyun.com/dav/"
-                if (sync.remoteFolder.isBlank()) sync.remoteFolder = "iDuanJu"
+                if (sync.remoteFolder.isBlank()) sync.remoteFolder = "juying"
                 message = "已填入坚果云地址，请填写注册邮箱与应用专用密码"
                 isError = false
                 GlassToast.show(message!!)
@@ -127,7 +127,7 @@ fun WebDAVSyncScreen(onBack: () -> Unit) {
                 GlassTextField(
                     value = sync.remoteFolder,
                     onValueChange = { sync.remoteFolder = it },
-                    placeholder = "远程目录（默认 iDuanJu）",
+                    placeholder = "远程目录（默认 juying）",
                     icon = Icons.Outlined.Folder,
                 )
             }
