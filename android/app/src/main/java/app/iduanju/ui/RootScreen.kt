@@ -345,6 +345,26 @@ fun RootScreen(initialRoute: String? = null) {
                                     )
                                 }
                             }
+                            composable("library/history") {
+                                CompositionLocalProvider(LocalAnimatedVisibilityScope provides this) {
+                                    app.iduanju.ui.library.LibraryListScreen(
+                                        kind = "history",
+                                        onBack = { nav.popBackStack() },
+                                        onOpenDetail = { nav.navigate(Routes.detail(it)) },
+                                        onPlay = { sid, ep -> nav.navigate(Routes.player(sid, ep)) },
+                                    )
+                                }
+                            }
+                            composable("library/favorites") {
+                                CompositionLocalProvider(LocalAnimatedVisibilityScope provides this) {
+                                    app.iduanju.ui.library.LibraryListScreen(
+                                        kind = "favorites",
+                                        onBack = { nav.popBackStack() },
+                                        onOpenDetail = { nav.navigate(Routes.detail(it)) },
+                                        onPlay = { sid, ep -> nav.navigate(Routes.player(sid, ep)) },
+                                    )
+                                }
+                            }
                             composable("library/{kind}") { e ->
                                 CompositionLocalProvider(LocalAnimatedVisibilityScope provides this) {
                                     app.iduanju.ui.library.LibraryListScreen(
