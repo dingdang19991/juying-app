@@ -129,6 +129,7 @@ import androidx.compose.animation.togetherWith
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -262,7 +263,7 @@ internal val LocalFeedScrolled = staticCompositionLocalOf<(Boolean) -> Unit> { {
 internal fun ReportScrolled(scrolled: () -> Boolean) {
     val report = LocalFeedScrolled.current
     val latest by rememberUpdatedState(scrolled)
-    LaunchedEffect(report) { snapshotFlow { latest() }.collect { report(it) } }
+    LaunchedEffect(report) { snapshotFlow { latest() }.distinctUntilChanged().collect { report(it) } }
 }
 
 @Composable

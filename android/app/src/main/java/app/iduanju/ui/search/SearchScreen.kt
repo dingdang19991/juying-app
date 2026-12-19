@@ -83,6 +83,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 private object AndroidPinyinMatcher {
     private val cache = java.util.concurrent.ConcurrentHashMap<String, Pair<String, String>>()
@@ -513,7 +514,7 @@ fun SearchScreen(
                     }
                     val renderedCount = if (isMultiSource && groupSameTitle) groups.size else items.size
                     LaunchedEffect(grid, renderedCount) {
-                        snapshotFlow { grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }.collect { last ->
+                        snapshotFlow { grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }.distinctUntilChanged().collect { last ->
                             if (hasMore && !loading && renderedCount > 0 && last >= renderedCount - 4) loadMore(false)
                         }
                     }

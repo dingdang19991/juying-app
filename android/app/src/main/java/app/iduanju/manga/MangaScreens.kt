@@ -68,6 +68,7 @@ import app.iduanju.ui.theme.IdjDarkColors
 import app.iduanju.ui.theme.IdjThemeColors
 import coil.compose.AsyncImage
 import coil.imageLoader
+import kotlinx.coroutines.flow.distinctUntilChanged
 import coil.request.ImageRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -555,7 +556,7 @@ fun MangaReaderScreen(id: String, startIndex: Int, startPage: Int, onBack: () ->
             } else if (vertical) {
                 val mangaMax = LocalLayoutMetrics.current.mangaMaxWidth
                 val list = rememberLazyListState(initialFirstVisibleItemIndex = if (index == startIndex) startPage.coerceIn(0, pages.size - 1) else 0)
-                LaunchedEffect(list) { snapshotFlow { list.firstVisibleItemIndex }.collect { current = it.coerceAtMost(pages.size - 1) } }
+                LaunchedEffect(list) { snapshotFlow { list.firstVisibleItemIndex }.distinctUntilChanged().collect { current = it.coerceAtMost(pages.size - 1) } }
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                     LazyColumn(
                         Modifier.widthIn(max = mangaMax).fillMaxSize().clickable(interactionSource = null, indication = null) { chrome = !chrome },
@@ -567,7 +568,7 @@ fun MangaReaderScreen(id: String, startIndex: Int, startPage: Int, onBack: () ->
                 }
             } else {
                 val pager = rememberPagerState(if (index == startIndex) startPage.coerceIn(0, pages.size - 1) else 0) { pages.size + 1 }
-                LaunchedEffect(pager) { snapshotFlow { pager.currentPage }.collect { current = it.coerceAtMost(pages.size - 1) } }
+                LaunchedEffect(pager) { snapshotFlow { pager.currentPage }.distinctUntilChanged().collect { current = it.coerceAtMost(pages.size - 1) } }
                 HorizontalPager(pager, Modifier.fillMaxSize().clickable(interactionSource = null, indication = null) { chrome = !chrome }) { i ->
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { if (i < pages.size) PageImage(pages[i], p.imageHeaders, ratios) else ChapterEnd(d, index) { index = it } }
                 }

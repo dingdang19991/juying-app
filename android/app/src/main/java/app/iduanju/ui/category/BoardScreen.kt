@@ -49,6 +49,7 @@ import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 /** Survives opening a drama from the board: list, paging cursor and scroll position stay when coming back. */
 class BoardState : ViewModel() {
@@ -100,7 +101,7 @@ fun BoardScreen(board: BoardSpec, onBack: () -> Unit, onOpenDetail: (String) -> 
     LaunchedEffect(board.id) { if (items.isEmpty()) load() }
     val grid = vm.grid
     LaunchedEffect(grid) {
-        snapshotFlow { grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }.collect { last -> if (hasMore && !loading && err == null && last >= items.size - 3) load() }
+        snapshotFlow { grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }.distinctUntilChanged().collect { last -> if (hasMore && !loading && err == null && last >= items.size - 3) load() }
     }
 
     val predictiveBackProgress = remember { Animatable(0f) }
