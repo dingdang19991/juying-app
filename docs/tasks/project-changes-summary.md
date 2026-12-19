@@ -93,6 +93,7 @@
 - Release 已发布为 [`v1.0.0-android`](https://github.com/dingdang19991/juying-app/releases/tag/v1.0.0-android)，标题为“聚影 Android / Android TV 1.0.0”。
 - Release 为正式公开状态，包含 `juying-1.0.0-android.apk` 和 `SHA256SUMS.txt`。APK SHA-256 为 `d9b48b73320b23a5345114f3bc262742037729ee4ccf461799f8003c268a2dd0`，大小约 65.6 MB。
 - GitHub Actions 已验证 `applicationId=app.juying.android`、`versionName=1.0.0`、`versionCode=100` 和 APK 签名。
+- 下载回本地复核的证书 SHA-256 为 `7d28c6c082c48b8244a1ed1ad80352a2379f94dba2154e3d2050f93bb46a0473`，APK SHA-256 与 Release 的 `SHA256SUMS.txt` 一致。
 
 ## 平板底部导航
 
