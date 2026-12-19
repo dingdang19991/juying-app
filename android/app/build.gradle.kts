@@ -33,12 +33,12 @@ android {
             if (!envKeystore.isNullOrBlank()) {
                 storeFile = file(envKeystore)
                 storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
-                keyAlias = "iduanju"
+                keyAlias = "juying"
                 keyPassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
             } else if (localKeystore.isFile) {
                 storeFile = localKeystore
                 storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD") ?: "iduanju-local-sign"
-                keyAlias = "iduanju"
+                keyAlias = "juying"
                 keyPassword = System.getenv("ANDROID_KEYSTORE_PASSWORD") ?: "iduanju-local-sign"
             }
         }
