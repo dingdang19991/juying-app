@@ -36,7 +36,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.iduanju.BuildConfig
 import app.iduanju.IdjApp
-import app.iduanju.data.WatchProgress
 import app.iduanju.ui.player.DanmakuPrefs
 import app.iduanju.ui.player.PlayerPrefs
 import app.iduanju.ui.player.speedText
@@ -47,17 +46,12 @@ import app.iduanju.ui.tv.TvRoutes
 import app.iduanju.ui.tv.components.LocalTvOverlayHost
 import app.iduanju.ui.tv.components.TvButton
 import app.iduanju.ui.tv.components.TvChipRow
-import app.iduanju.ui.tv.components.TvContinueCard
 import app.iduanju.ui.tv.components.TvGroupHeader
 import app.iduanju.ui.tv.components.TvIcon
 import app.iduanju.ui.tv.components.TvIconView
 import app.iduanju.ui.tv.components.TvListGroup
 import app.iduanju.ui.tv.components.TvListRow
 import app.iduanju.ui.tv.components.TvMenuOption
-import app.iduanju.ui.tv.components.TvPosterCard
-import app.iduanju.ui.tv.components.TvShelf
-import app.iduanju.ui.tv.components.TvShelfMoreTile
-import app.iduanju.ui.tv.components.TvTag
 import app.iduanju.ui.tv.components.TvToggleSwitch
 import app.iduanju.ui.tv.components.TvTopTab
 import app.iduanju.ui.tv.components.openTextEntry
@@ -65,13 +59,9 @@ import app.iduanju.ui.tv.focus.LocalTvNavigate
 import app.iduanju.ui.tv.focus.LocalTvToast
 import app.iduanju.ui.tv.focus.TvPage
 import app.iduanju.ui.tv.focus.TvPageShell
-import app.iduanju.ui.tv.home.HomeShelfTitle
-import app.iduanju.ui.tv.source.TvSourceRepo
 import app.iduanju.ui.tv.theme.TvDimens
 import kotlinx.coroutines.launch
 
-private const val CONTINUE_LIMIT = 10
-private const val FAVORITES_LIMIT = 6
 private val ObsidianCardBg = Color(0xFF14151B)
 private val ObsidianCardBorder = Color.White.copy(alpha = 0.09f)
 
@@ -89,8 +79,6 @@ fun TvMineScreen() {
     var subTab by rememberSaveable { mutableIntStateOf(0) } // 0: 账号中心, 1: 插件与订阅, 2: 设置与同步
 
     TvPage(routeKey = TvRoutes.MINE, initialFocus = { "mine:subtab:$subTab" }) { memory ->
-        val continueScroll = app.iduanju.ui.tv.focus.TvMemory.stateOf(memory, "shelf-scroll:continue") { androidx.compose.foundation.ScrollState(0) }
-        val favoritesScroll = app.iduanju.ui.tv.focus.TvMemory.stateOf(memory, "shelf-scroll:favorites") { androidx.compose.foundation.ScrollState(0) }
         val actions = mineActions(navigate, scope, toast)
 
         TvPageShell {
@@ -104,12 +92,7 @@ fun TvMineScreen() {
             Spacer(Modifier.height(TvDimens.spaceLg))
 
             when (subTab) {
-                0 -> LibraryOverviewTab(
-                    continueScroll = continueScroll,
-                    favoritesScroll = favoritesScroll,
-                    actions = actions,
-                    onPlay = { navigate(app.iduanju.ui.Routes.resume(it)) },
-                )
+                0 -> AccountCenterTab(actions)
                 1 -> PluginsSummaryTab(actions = actions)
                 else -> SettingsSyncTab(actions = actions, backup = backup)
             }
@@ -120,7 +103,6 @@ fun TvMineScreen() {
 @Composable
 private fun MineWorkbenchHeader(subTab: Int, pluginCount: Int, onSelect: (Int) -> Unit) {
     val c = IdjThemeColors
-    val lib = IdjApp.instance.library
     val plugins = IdjApp.instance.plugins.plugins
     val enabled = plugins.count { it.enabled && app.iduanju.plugin.PluginStore.isPlayableVideoType(it.type) }
     Row(
@@ -146,8 +128,6 @@ private fun MineWorkbenchHeader(subTab: Int, pluginCount: Int, onSelect: (Int) -
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            CompactStat(lib.history.size.toString(), "历史")
-            CompactStat(lib.favorites.size.toString(), "收藏")
             CompactStat("$enabled/${plugins.size}", "片源")
         }
     }
@@ -161,22 +141,11 @@ private fun CompactStat(value: String, label: String) {
     }
 }
 
-/** Tab 0：账号中心（继续观看 + 收藏 + 快捷资料库入口） */
+/** Tab 0：账号中心，只保留红果登录入口。 */
 @Composable
-private fun LibraryOverviewTab(
-    continueScroll: androidx.compose.foundation.ScrollState,
-    favoritesScroll: androidx.compose.foundation.ScrollState,
-    actions: MineActions,
-    onPlay: (WatchProgress) -> Unit,
-) {
-    val lib = IdjApp.instance.library
-    ContinueShelf(continueScroll, onAll = actions.onHistory, onPlay = onPlay)
-    FavoritesShelf(favoritesScroll, onOpen = actions.onFavorites)
-    Spacer(Modifier.height(TvDimens.spaceLg))
+private fun AccountCenterTab(actions: MineActions) {
     TvGroupHeader("账号管理")
     TvListGroup(Modifier.fillMaxWidth()) {
-        TvListRow("mine:row:history", "观看历史", actions.onHistory, icon = TvIcon.History, subtitle = "续看进度支持通过 WebDAV 多端双向同步", trailing = { CountTrailing(lib.history.size) })
-        TvListRow("mine:row:favorites", "收藏", actions.onFavorites, icon = TvIcon.HeartOutline, subtitle = "集中管理收藏剧集，一键播放或移出", trailing = { CountTrailing(lib.favorites.size) })
         TvListRow("mine:row:hongguo-login", "红果账号扫码登录", actions.onHongguoLogin, icon = TvIcon.Link, subtitle = "扫码登录后同步红果观看记录与进度")
     }
 }
@@ -463,66 +432,7 @@ private fun UpdateInterfaceCard(actions: MineActions) {
     }
 }
 
-@Composable
-private fun ContinueShelf(scroll: androidx.compose.foundation.ScrollState, onAll: () -> Unit, onPlay: (WatchProgress) -> Unit) {
-    val records = IdjApp.instance.library.continueWatching.filter { TvSourceRepo.isShowVisible(it.seriesId) }.take(CONTINUE_LIMIT)
-    if (records.isEmpty()) return
-    HomeShelfTitle("继续观看")
-    TvShelf("继续观看", scroll, action = Triple("全部", "mine:continue:all", onAll), actionHeight = TvDimens.wideCardWidth * 9f / 16f) {
-        records.forEach { p -> TvContinueCard(p, key = "mine:continue:${p.seriesId}", onClick = { onPlay(p) }) }
-    }
-}
-
-@Composable
-private fun FavoritesShelf(scroll: androidx.compose.foundation.ScrollState, onOpen: () -> Unit) {
-    val lib = IdjApp.instance.library
-    val shows = visibleTvFavorites(lib)
-    val host = LocalTvOverlayHost.current
-    val navigate = LocalTvNavigate.current
-    val toast = LocalTvToast.current
-    var focusTarget by remember { mutableStateOf<String?>(null) }
-    var deletion by remember { mutableStateOf(0) }
-    LibraryFocusAfterChange(focusTarget) { focusTarget = null }
-    HomeShelfTitle("收藏")
-    val actionLabel = if (shows.isEmpty()) "全部 0" else "管理 · 全部 ${shows.size}"
-    if (shows.isEmpty()) {
-        Row(
-            Modifier.fillMaxWidth().padding(top = TvDimens.spaceXs),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(TvDimens.spaceMd),
-        ) {
-            LibraryEmptyFade(deletion) {
-                TvTag("在详情页或播放页按 ♥ 收藏，喜欢的剧会出现在这里", Modifier.padding(vertical = TvDimens.spaceXs))
-            }
-            TvButton("mine:fav:all", actionLabel, onOpen)
-        }
-        return
-    }
-    TvShelf("收藏", scroll) {
-        val shelfShows = shows.take(FAVORITES_LIMIT)
-        shelfShows.forEach { show ->
-            val sid = show.seriesId
-            key(sid) {
-                LibraryDeletionItem(deletion) {
-                    TvPosterCard(show, key = "mine:fav:$sid", onClick = {
-                        openTvFavoriteMenu(host, navigate, show) {
-                            val neighbor = neighborKey(shelfShows.map { it.seriesId }, sid)
-                            lib.removeFavorite(sid)
-                            deletion++
-                            toast.show("已移出收藏")
-                            focusTarget = neighbor?.let { "mine:fav:$it" } ?: "mine:fav:all"
-                        }
-                    })
-                }
-            }
-        }
-        LibraryDeletionItem(deletion) { TvShelfMoreTile("mine:fav:all", actionLabel, onOpen) }
-    }
-}
-
 private class MineActions(
-    val onHistory: () -> Unit,
-    val onFavorites: () -> Unit,
     val onSources: () -> Unit,
     val onUpdate: () -> Unit,
     val onToggleAutoUpdate: () -> Unit,
@@ -558,8 +468,6 @@ private fun mineActions(navigate: (String) -> Unit, scope: kotlinx.coroutines.Co
         )
     }
     return MineActions(
-        onHistory = { navigate(TvRoutes.HISTORY) },
-        onFavorites = { navigate(TvRoutes.FAVORITES) },
         onSources = { navigate(TvRoutes.SOURCES) },
         onUpdate = onUpdate,
         onToggleAutoUpdate = onToggleAutoUpdate,
