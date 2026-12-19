@@ -56,7 +56,6 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.SwapHoriz
-import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.*
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -606,7 +605,7 @@ fun DetailScreen(seriesId: String, onBack: () -> Unit, onPlay: (String, Int) -> 
         val textual = remember(eps, activeSid) { !activeSid.all { it.isDigit() } && EpisodeNames.textual(eps) }
         val ranges = remember(eps.size, epGroupSize) { EpisodeGroups.ranges(eps.size, epGroupSize) }
         val g = picker.group.coerceIn(0, (ranges.size - 1).coerceAtLeast(0))
-        val cells = remember(ranges, g, picker.reversed) { ranges.getOrNull(g)?.toList().orEmpty().let { if (picker.reversed) it.reversed() else it } }
+        val cells = remember(ranges, g) { ranges.getOrNull(g)?.toList().orEmpty() }
         GlassBottomSheet(
             onDismissRequest = { episodeDrawerOpen = false },
             title = "全部选集（${eps.size}）",
@@ -621,19 +620,12 @@ fun DetailScreen(seriesId: String, onBack: () -> Unit, onPlay: (String, Int) -> 
                         }
                     }
                 }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    if (ranges.size > 1) {
-                        LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(ranges.size, key = { it }) { k ->
-                                val i = if (picker.reversed) ranges.size - 1 - k else k
-                                ToneChip(EpisodeGroups.label(ranges[i], eps), i == g, neutral = true, small = true) { picker.group = i }
-                            }
+                if (ranges.size > 1) {
+                    LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(ranges.size, key = { it }) { i ->
+                            ToneChip(EpisodeGroups.label(ranges[i], eps), i == g, neutral = true, small = true) { picker.group = i }
                         }
-                    } else {
-                        Spacer(Modifier.weight(1f))
                     }
-                    Spacer(Modifier.width(8.dp))
-                    MoreLink(if (picker.reversed) "倒序" else "正序", Icons.Rounded.SwapVert) { picker.reversed = !picker.reversed }
                 }
                 EpisodeRows(
                     episodes = eps,
@@ -742,21 +734,14 @@ private fun DetailHero(
 
     if (isWidescreen && coverUrl.isNotEmpty()) {
         // Apple TV+ style 16:9 widescreen hero (never crops horizontal long-video stills into a 3:4 box)
-        Column(Modifier.fillMaxWidth()) {
-            Box(Modifier.fillMaxWidth().aspectRatio(16f / 10f)) {
+        Column(Modifier.fillMaxWidth().background(c.bg)) {
+            Box(
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)
+                    .aspectRatio(16f / 10f).clip(RoundedCornerShape(16.dp)).background(c.glass),
+            ) {
                 AsyncImage(coverUrl, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                Box(
-                    Modifier.fillMaxSize().background(
-                        Brush.verticalGradient(
-                            0f to Color.Black.copy(0.42f),
-                            0.38f to Color.Transparent,
-                            0.80f to c.bg.copy(0.76f),
-                            1f to c.bg,
-                        ),
-                    ),
-                )
             }
-            Column(Modifier.padding(horizontal = 20.dp).offset(y = (-14).dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (d?.source?.isNotBlank() == true) {
                     SourceBadgePill(d.source, canSwitchSource, onSwitchSource)
                 }
@@ -773,20 +758,7 @@ private fun DetailHero(
         return
     }
 
-    Box(Modifier.fillMaxWidth()) {
-        if (coverUrl.isNotEmpty()) {
-            Box(Modifier.matchParentSize().clipToBounds()) { BlurredCover(coverUrl, Modifier.fillMaxSize().scale(1.14f)) }
-            Box(
-                Modifier.matchParentSize().background(
-                    Brush.verticalGradient(
-                        0f to Color.Black.copy(0.32f),
-                        0.32f to Color.Black.copy(0.10f),
-                        0.74f to c.bg.copy(0.80f),
-                        1f to c.bg,
-                    ),
-                ),
-            )
-        }
+    Box(Modifier.fillMaxWidth().background(c.bg)) {
         Row(
             Modifier
                 .fillMaxWidth()
@@ -1985,7 +1957,6 @@ private fun InlineBlockAudioPlayer(
 @Stable
 private class EpisodePickerState {
     var group by mutableIntStateOf(0)
-    var reversed by mutableStateOf(false)
     var channelGroup by mutableStateOf<String?>(null)
 }
 
@@ -2037,20 +2008,17 @@ private fun EpisodeSection(
     ) {
         if (usePreviewDrawer) {
             MoreLink("全部选集", onClick = onOpenAllEpisodes)
-        } else if (eps.size > 1) {
-            MoreLink(if (picker.reversed) "倒序" else "正序", Icons.Rounded.SwapVert) { picker.reversed = !picker.reversed }
         }
     }
 
-    val shownIndices = remember(eps.size, resume?.episodeIndex, previewCap, usePreviewDrawer, picker.reversed) {
+    val shownIndices = remember(eps.size, resume?.episodeIndex, previewCap, usePreviewDrawer) {
         if (usePreviewDrawer) {
             val cur = (resume?.episodeIndex ?: 0).coerceIn(0, eps.lastIndex)
             val start = (cur / previewCap) * previewCap
             val end = minOf(start + previewCap, eps.size)
             (start until end).toList()
         } else {
-            val all = eps.indices.toList()
-            if (picker.reversed) all.reversed() else all
+            eps.indices.toList()
         }
     }
 

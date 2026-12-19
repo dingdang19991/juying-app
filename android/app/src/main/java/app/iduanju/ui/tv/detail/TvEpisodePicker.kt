@@ -37,15 +37,13 @@ import app.iduanju.ui.tv.theme.TvDimens
 /** 一条线路（多线路源）或默认线路。 */
 data class TvEpisodeLine(val id: String, val name: String, val episodes: List<HGEpisode>)
 
-/** 选集状态：线路 → 区间 → 正序 / 倒序；详情页与播放器选集面板各持一份。 */
+/** 选集状态：线路 → 区间；详情页与播放器选集面板各持一份。 */
 @Stable
-class TvEpisodePickerState(lineId: String? = null, rangeIndex: Int = 0, isDescending: Boolean = false) {
+class TvEpisodePickerState(lineId: String? = null, rangeIndex: Int = 0) {
     var lineId by mutableStateOf(lineId)
     var rangeIndex by mutableIntStateOf(rangeIndex)
-    var isDescending by mutableStateOf(isDescending)
 
-    fun updated(lineId: String? = this.lineId, rangeIndex: Int = this.rangeIndex, isDescending: Boolean = this.isDescending) =
-        TvEpisodePickerState(lineId, rangeIndex, isDescending)
+    fun updated(lineId: String? = this.lineId, rangeIndex: Int = this.rangeIndex) = TvEpisodePickerState(lineId, rangeIndex)
 }
 
 const val DEFAULT_LINE_ID = "default"
@@ -73,7 +71,7 @@ fun defaultPickerState(detail: HGSeriesDetail, currentEpisode: Int, lineId: Stri
 }
 
 /**
- * 选集区（原型 episodePicker）：线路行 → 区间 + 正序 / 倒序行 → 集数网格；当前集带标记。
+ * 选集区：线路行 → 区间 → 集数网格；当前集带标记。
  * @param keyPrefix detail 或 player-ep，与原型的焦点 key 前缀一致
  */
 @Composable
@@ -107,25 +105,23 @@ private fun PickerRow(label: String, content: @Composable () -> Unit) {
     }
 }
 
-/** 区间 Chip（如 1-30）+ 正序 / 倒序切换；倒序时区间也倒排。 */
+/** 按默认集序显示区间 Chip（如 1-30）。 */
 @Composable
 private fun RangeChips(keyPrefix: String, eps: List<HGEpisode>, state: TvEpisodePickerState, onChange: (TvEpisodePickerState) -> Unit) {
     val zone = "$keyPrefix:ranges"
     val ranges = EpisodeGroups.ranges(eps.size)
     val selected = state.rangeIndex.coerceIn(0, ranges.lastIndex.coerceAtLeast(0))
-    val ordered = if (state.isDescending) ranges.indices.reversed() else ranges.indices.toList()
-    ordered.forEach { index ->
+    ranges.indices.forEach { index ->
         TvChip("$keyPrefix:range:$index", EpisodeGroups.label(ranges[index], eps), { onChange(state.updated(rangeIndex = index)) }, isSelected = index == selected, zone = zone)
     }
-    TvChip("$keyPrefix:order", if (state.isDescending) "倒序" else "正序", { onChange(state.updated(isDescending = !state.isDescending)) }, zone = zone)
 }
 
-/** 网格：当前区间内的集数，倒序时反排；每行 [GRID_COLUMNS] 格。 */
+/** 网格：按默认集序显示当前区间；每行 [GRID_COLUMNS] 格。 */
 @Composable
 private fun EpisodeCells(keyPrefix: String, eps: List<HGEpisode>, state: TvEpisodePickerState, currentEpisode: Int, onPick: (HGEpisode) -> Unit) {
     val ranges = EpisodeGroups.ranges(eps.size)
     val range = ranges.getOrNull(state.rangeIndex.coerceIn(0, (ranges.size - 1).coerceAtLeast(0))) ?: return
-    val shown = eps.subList(range.first, range.last + 1).let { if (state.isDescending) it.reversed() else it }
+    val shown = eps.subList(range.first, range.last + 1)
     val zone = "$keyPrefix:grid"
     Column(Modifier.padding(top = TvDimens.spaceXs), verticalArrangement = Arrangement.spacedBy(TvDimens.spaceSm)) {
         shown.chunked(GRID_COLUMNS).forEach { rowEpisodes ->

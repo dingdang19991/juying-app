@@ -34,7 +34,6 @@ import androidx.compose.material.icons.filled.HighQuality
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Subtitles
-import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -181,14 +180,13 @@ internal fun PanelRow(title: String, detail: String, on: Boolean, enabled: Boole
 
 // ── 选集 ────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** 季 chips → 线路 → 30-episode groups → grid; 正序 / 倒序. Titles that are more than numbers get text cells. */
+/** 季 chips → 线路 → 30-episode groups → grid. Titles that are more than numbers get text cells. */
 @Composable
 internal fun ColumnScope.EpisodesPanel(session: PlayerSession, onPick: (Int) -> Unit, onSeason: (String) -> Unit) {
     val d = session.detail ?: return
     val eps = session.episodes
     val total = eps.size
     val current = session.epIndex
-    var reversed by remember(session.seriesId) { mutableStateOf(false) }
     val textual = remember(eps) { !session.seriesId.all { it.isDigit() } && EpisodeNames.textual(eps) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(if (session.queued) "章节" else "选集", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
@@ -197,11 +195,6 @@ internal fun ColumnScope.EpisodesPanel(session: PlayerSession, onPick: (Int) -> 
             else "共 ${maxOf(total, if (d.lines.size > 1) 0 else d.totalEps)} 集 · 更新至 ${eps.lastOrNull()?.ep ?: total} 集",
             color = Color.White.copy(0.6f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 10.dp),
         )
-        if (total > 1) Row(Modifier.clip(RoundedCornerShape(10.dp)).pressClick(label = if (reversed) "切换为正序" else "切换为倒序") { reversed = !reversed }.padding(horizontal = 8.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.SwapVert, null, Modifier.size(16.dp), tint = Color.White.copy(0.72f))
-            Text(if (reversed) "倒序" else "正序", color = Color.White.copy(0.72f), fontSize = 12.sp, modifier = Modifier.padding(start = 3.dp))
-        }
     }
     val seasons = remember(d.relatedSeries) {
         d.relatedSeries.map { it to app.iduanju.core.hongguo.SeasonParser.seasonNo(it.title) }.distinctBy { it.second }.sortedByDescending { it.second }
@@ -215,10 +208,10 @@ internal fun ColumnScope.EpisodesPanel(session: PlayerSession, onPick: (Int) -> 
     val ranges = remember(total) { EpisodeGroups.ranges(total) }
     var group by remember(eps) { mutableIntStateOf(ranges.indexOfFirst { current in it }.coerceAtLeast(0)) }
     if (ranges.size > 1) ChipScroller(Modifier.padding(top = 10.dp)) {
-        (if (reversed) ranges.indices.reversed() else ranges.indices).forEach { r -> OptionChip(EpisodeGroups.label(ranges[r], eps), r == group, onMedia = true, minHeight = 28.dp) { group = r } }
+        ranges.indices.forEach { r -> OptionChip(EpisodeGroups.label(ranges[r], eps), r == group, onMedia = true, minHeight = 28.dp) { group = r } }
     }
     val reduceMotion = LocalReduceMotion.current
-    val cells = remember(eps, group, reversed) { ranges.getOrNull(group)?.toList().orEmpty().let { if (reversed) it.reversed() else it } }
+    val cells = remember(eps, group) { ranges.getOrNull(group)?.toList().orEmpty() }
     AnimatedContent(
         cells,
         Modifier.weight(1f, fill = false),
