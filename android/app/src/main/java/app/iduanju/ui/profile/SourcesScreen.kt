@@ -204,7 +204,7 @@ fun SourcesScreen(onBack: () -> Unit) {
                 }
                 Spacer(Modifier.height(8.dp))
                 PreferencePillRow(
-                    labels = listOf("0.75×", "1.0×", "1.25×", "1.5×", "2.0×"),
+                    labels = listOf("0.75×", "1.0×", "1.25×", "1.5×", "2.0×", "3.0×"),
                     selectedIndex = speedOptions.indexOfFirst { abs(it - defaultSpeed) < 0.01f },
                     onSelect = { idx ->
                         val v = speedOptions[idx]
