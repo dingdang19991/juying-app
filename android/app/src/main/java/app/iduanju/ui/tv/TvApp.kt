@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -18,6 +19,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -43,7 +46,7 @@ private const val EXIT_CONFIRM_WINDOW_MS = 2_000L
 private const val EXIT_HINT = "再按一次返回键退出"
 
 /**
- * 电视端根组合：侧栏 + 独立 NavHost + 弹层宿主 + 轻提示；根节点的预览按键按原型 app.js 的顺序分发。
+ * 电视端根组合：顶部导航胶囊 + 独立 NavHost + 弹层宿主 + 轻提示；根节点的预览按键按原型 app.js 的顺序分发。
  */
 @Composable
 fun TvApp(activity: TvActivity) {
@@ -75,7 +78,7 @@ fun TvApp(activity: TvActivity) {
 
 private class TabState(val route: String, val current: String, val isAtRoot: Boolean)
 
-/** 当前路由与所在一级 Tab；二级页返回后侧栏仍指向最近停留的 Tab。 */
+/** 当前路由与所在一级 Tab；二级页返回后导航胶囊仍指向最近停留的 Tab。 */
 @Composable
 private fun rememberTabState(nav: NavHostController): TabState {
     val entry by nav.currentBackStackEntryAsState()
@@ -118,14 +121,14 @@ private fun TvAppBody(m: TvAppModel) {
     Box(Modifier.fillMaxSize().background(Color(0xFF0A0A0C))) {
         TvNavHost(m.nav, Modifier.fillMaxSize())
         if (m.isAtTabRoot) {
-            Box(Modifier.align(Alignment.CenterStart)) {
+            Box(Modifier.align(Alignment.TopCenter).padding(top = 12.dp).zIndex(2f)) {
                 TvRail(m.currentTab) { switchTab(m.nav, m.registry, it) }
             }
         }
     }
 }
 
-/** Tab 根页面的返回：焦点不在侧栏 → 落到侧栏当前 Tab；不在首页 → 回首页并停在侧栏；否则再按一次退出。 */
+/** Tab 根页面的返回：焦点不在顶部胶囊 → 回到当前 Tab；不在首页 → 回首页并停在胶囊；否则再按一次退出。 */
 private fun backAtTabRoot(registry: TvFocusRegistry, nav: NavHostController, currentTab: String, exit: TvExitGuard) {
     if (registry.current?.catchAll !== RAIL_CATCH_ALL) {
         registry.returnFocusToRail(railKey(currentTab))
@@ -138,7 +141,7 @@ private fun backAtTabRoot(registry: TvFocusRegistry, nav: NavHostController, cur
     exit.pressAgain()
 }
 
-/** 切换一级 Tab，保留各 Tab 的记忆，焦点停在侧栏。 */
+/** 切换一级 Tab，保留各 Tab 的记忆，焦点停在顶部导航胶囊。 */
 private fun switchTab(nav: NavHostController, registry: TvFocusRegistry, route: String) {
     val currentRoute = nav.currentDestination?.route ?: return
     if (currentRoute == route || currentRoute !in TvRoutes.TABS) return

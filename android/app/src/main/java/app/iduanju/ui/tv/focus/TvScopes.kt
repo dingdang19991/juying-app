@@ -19,7 +19,7 @@ val LocalTvRegistry = compositionLocalOf<TvFocusRegistry> { error("TvFocusRegist
 /** 页面向根节点注册的按键与返回钩子。 */
 val LocalTvHooks = compositionLocalOf<TvKeyHooks> { error("TvKeyHooks 未提供") }
 
-/** 侧栏的 catch-all 标识；从侧栏按右键回到内容区上次停留的位置。 */
+/** 顶部导航胶囊的 catch-all 标识；从胶囊向下回到内容区上次停留的位置。 */
 val RAIL_CATCH_ALL = TvCatchAll("rail")
 
 /** 横向滚动容器上报自己的可视范围，供引擎判断卡片是否已被裁到屏幕外。 */
@@ -103,8 +103,8 @@ class TvKeyDispatcher(
     /** 焦点在可聚焦节点上时，方向键一律由引擎处理：行尾没有可达目标就停在原地（§4 第 3 条），不交给 Compose 默认搜索。 */
     private fun move(key: TvKey.Move): Boolean {
         if (hooks.isTextInputActive) return false
-        val fromRail = key.direction == TvKey.Direction.Right && registry.current?.catchAll === RAIL_CATCH_ALL
-        if (fromRail) return focusContent()
+        val fromTopNavigation = key.direction == TvKey.Direction.Down && registry.current?.catchAll === RAIL_CATCH_ALL
+        if (fromTopNavigation) return focusContent()
         val moved = TvFocusEngine.move(registry, key.direction)
         return moved || registry.current != null
     }

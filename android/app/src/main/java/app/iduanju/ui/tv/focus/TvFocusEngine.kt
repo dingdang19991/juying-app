@@ -7,7 +7,7 @@ import kotlin.math.abs
 /**
  * 方向键空间导航，规则与原型 js/core/focus.js 一致：
  * 候选须在目标方向上（容差 12px）；得分为「主轴距离 + 交叉间隙 ×4 + 中心偏移 ×0.15」，越小越近；
- * 横向移动要求与当前元素纵向重叠（行尾不斜跳到别的行），catch-all 容器（侧栏、两栏）例外；
+ * 横向移动要求与当前元素纵向重叠（行尾不斜跳到别的行），catch-all 容器（顶部导航胶囊、两栏）例外；
  * 从别的分区进入时优先回到目标分区上次停留的元素；被别的横向滚动容器裁到可视区外的卡片不参与。
  */
 object TvFocusEngine {
@@ -20,7 +20,7 @@ object TvFocusEngine {
 
     fun isHorizontal(direction: TvKey.Direction) = direction == TvKey.Direction.Left || direction == TvKey.Direction.Right
 
-    /** 从侧栏回到内容区：优先上次停留的位置，否则内容区的第一个可见元素。 */
+    /** 从顶部导航胶囊回到内容区：优先上次停留的位置，否则内容区的第一个可见元素。 */
     fun focusContent(registry: TvFocusRegistry): Boolean {
         val remembered = registry.contentFocusKey?.takeIf { registry.requestFocus(it) }
         if (remembered != null) return true
@@ -60,7 +60,7 @@ object TvFocusEngine {
         val currentCatchAll = current.catchAll
         if (currentCatchAll != null && !isHorizontal(direction)) return target.catchAll === currentCatchAll
         val catchAll = target.catchAll
-        if (catchAll != null && catchAll !== currentCatchAll) return isHorizontal(direction)
+        if (catchAll != null && catchAll !== currentCatchAll) return direction == TvKey.Direction.Up
         if (!isHorizontal(direction) || catchAll != null) return true
         return crossGap(direction, from, target.bounds) == 0f
     }

@@ -107,7 +107,7 @@ internal fun HomeHeroSkeleton() {
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(start = 92.dp, end = 40.dp, top = 28.dp, bottom = 16.dp),
+            .padding(start = 48.dp, end = 40.dp, top = 90.dp, bottom = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(28.dp),
         verticalAlignment = Alignment.Bottom,
     ) {
@@ -145,7 +145,7 @@ internal fun TvHomeHeroStage(
     val show = picks.getOrNull(activeIndex)
     val c = IdjThemeColors
 
-    Box(Modifier.fillMaxWidth().height(if (show != null) 316.dp else 72.dp)) {
+    Box(Modifier.fillMaxWidth().height(if (show != null) 376.dp else 120.dp)) {
         // 1) 全幅电影感环境光背景（封面柔和铺底 + 四向渐隐融入 #0A0A0C）
         if (show != null) {
             HeroAmbientBackdrop(show)
@@ -153,7 +153,7 @@ internal fun TvHomeHeroStage(
 
         Column(Modifier.fillMaxSize()) {
             // 2) 顶部一体通栏（品牌 + 胶囊片源栏 + 频道按钮）
-            Box(Modifier.fillMaxWidth().padding(start = 24.dp, end = 40.dp, top = 16.dp)) {
+            Box(Modifier.fillMaxWidth().padding(start = 48.dp, end = 40.dp, top = 76.dp)) {
                 topBar()
             }
 
@@ -166,7 +166,7 @@ internal fun TvHomeHeroStage(
                     Modifier
                         .fillMaxWidth()
                         .weight(1f)
-                        .padding(start = 92.dp, end = 40.dp, top = 10.dp, bottom = 18.dp),
+                        .padding(start = 48.dp, end = 40.dp, top = 10.dp, bottom = 18.dp),
                 ) {
                     val showDeck = maxWidth >= 560.dp
                     val showThirdCard = maxWidth >= 700.dp && picks.size >= 3

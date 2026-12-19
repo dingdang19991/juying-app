@@ -43,7 +43,7 @@ class TvFocusNode(
     scope: TvFocusScope,
     catchAll: TvCatchAll?,
 ) {
-    /** 节点所属作用域与 catch-all 容器；侧栏这类跨页面复用的节点在页面切换时会变。 */
+    /** 节点所属作用域与 catch-all 容器；顶部导航胶囊这类跨页面复用的节点在页面切换时会变。 */
     var scope: TvFocusScope = scope
         internal set
     var catchAll: TvCatchAll? = catchAll
@@ -77,13 +77,13 @@ class TvFocusRegistry {
     var currentKey by mutableStateOf<String?>(null)
         private set
     var activeScope: TvFocusScope? = null
-    /** 当前页面（弹层之下）的作用域，弹层关闭后恢复；侧栏用它注册自己的节点。 */
+    /** 当前页面（弹层之下）的作用域，弹层关闭后恢复；顶部导航胶囊用它注册自身节点。 */
     var pageScope by mutableStateOf<TvFocusScope?>(null)
-    /** 置位时下一次页面组合不恢复内容区焦点（切回首页后焦点应停在侧栏）。 */
+    /** 置位时下一次页面组合不恢复内容区焦点（切回首页后焦点应停在顶部导航胶囊）。 */
     var skipInitialFocus: Boolean = false
-    /** 内容区最后停留的 key，从侧栏按右键时回到这里。 */
+    /** 内容区最后停留的 key，从顶部导航胶囊按向下时回到这里。 */
     var contentFocusKey: String? = null
-    /** 待定的侧栏聚焦请求（切回首页后焦点应停在侧栏的目标 Tab）。 */
+    /** 待定的顶部导航焦点请求（切回首页后焦点应停在目标 Tab）。 */
     var pendingRailFocus: String? = null
     var onPageFocus: ((String?) -> Unit)? = null
 

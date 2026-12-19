@@ -67,7 +67,7 @@ fun TvHomeScreen(state: TvHomeState = viewModel(), feed: HomeFeedState = viewMod
 @Composable
 private fun HomeBody(context: TvHomeContext, state: TvHomeState, picks: List<HGSeries>, isContentLoading: Boolean) {
     val navigate = LocalTvNavigate.current
-    val page = context.page ?: return Column(Modifier.fillMaxWidth().padding(start = 92.dp, end = 40.dp, top = 28.dp)) {
+    val page = context.page ?: return Column(Modifier.fillMaxWidth().padding(start = 48.dp, end = 40.dp, top = 90.dp)) {
         HomeEmptyState(onInstall = { navigate(TvRoutes.SOURCES) })
     }
     val sourceKey = homeTabKey(context.selectedSourceKey ?: page.key)
@@ -102,7 +102,7 @@ private fun HomeBody(context: TvHomeContext, state: TvHomeState, picks: List<HGS
             onPlay = { sid, ep -> navigate(Routes.player(sid, ep)) },
         )
     } else {
-        Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 40.dp, top = 16.dp)) {
+        Column(Modifier.fillMaxWidth().padding(start = 48.dp, end = 40.dp, top = 76.dp)) {
             HomeTopBar(context, state, hasHero = false, onChannels = openChannels)
         }
         if (showHeroStage && isContentLoading) {
@@ -110,7 +110,7 @@ private fun HomeBody(context: TvHomeContext, state: TvHomeState, picks: List<HGS
         }
     }
 
-    Column(Modifier.fillMaxWidth().padding(start = 92.dp, end = 40.dp)) {
+    Column(Modifier.fillMaxWidth().padding(start = 48.dp, end = 40.dp)) {
         if (page.isUnsupported) HomeUnsupportedPage(page.label)
         HomeBoardRow(context, state, sourceKey, hasHero = picks.isNotEmpty())
         if (tab?.isActorRank == true) {

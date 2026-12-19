@@ -1,6 +1,7 @@
 package app.iduanju.ui.tv.home
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -21,15 +22,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.text.font.FontStyle
 import app.iduanju.ui.tv.focus.LocalTvClipId
 import app.iduanju.ui.tv.focus.LocalTvRegistry
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.unit.dp
@@ -108,16 +108,9 @@ internal fun HomeTopBar(context: TvHomeContext, state: TvHomeState, hasHero: Boo
     val clipId = remember { android.view.View.generateViewId() }
     DisposableEffect(clipId) { onDispose { registry.removeClip(clipId) } }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TvDimens.spaceMd)) {
-        // PC 端同款左上角品牌标
+        // 品牌图标与应用桌面图标保持一致。
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(
-                Modifier
-                    .size(26.dp)
-                    .background(Brush.horizontalGradient(listOf(c.accent, Color(0xFFA8DF28))), RoundedCornerShape(8.dp)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text("i", color = c.onAccent, fontSize = TvDimens.textBody, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic)
-            }
+            Image(painterResource(app.iduanju.R.mipmap.ic_launcher_foreground), contentDescription = null, modifier = Modifier.size(34.dp))
             Text("聚影", color = c.text, fontSize = TvDimens.textTitle, fontWeight = FontWeight.ExtraBold)
         }
         Spacer(Modifier.width(4.dp))

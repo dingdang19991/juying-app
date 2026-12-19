@@ -454,7 +454,7 @@ private fun saveQrBitmapToGallery(context: Context, bitmap: Bitmap): Boolean {
 
 @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
 @Composable
-fun HongguoLoginScreen(onBack: () -> Unit) {
+fun HongguoLoginScreen(onBack: () -> Unit, tvMode: Boolean = false) {
     val c = IdjThemeColors
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -770,6 +770,7 @@ fun HongguoLoginScreen(onBack: () -> Unit) {
                             verifyingNow = verifyingNow,
                             saveNotice = saveNotice,
                             saveError = saveError,
+                            tvMode = tvMode,
                             onRefresh = { refreshQr() },
                             onSave = { saveQrToGallery() },
                             onCheckNow = { scope.launch { verifyQrAndLogin(userInitiated = true) } },
@@ -797,6 +798,7 @@ private fun QrLoginCard(
     verifyingNow: Boolean,
     saveNotice: String?,
     saveError: Boolean,
+    tvMode: Boolean,
     onRefresh: () -> Unit,
     onSave: () -> Unit,
     onCheckNow: () -> Unit,
@@ -926,32 +928,51 @@ private fun QrLoginCard(
             fontSize = 12.sp,
         )
 
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            GlassButton("刷新二维码", Modifier.weight(1f).heightIn(min = 44.dp), ButtonTone.Glass, ButtonSize.Small, icon = Icons.Filled.Refresh, onClick = onRefresh)
-            GlassButton(
-                if (savingQr) "保存中…" else "保存二维码",
-                Modifier.weight(1f).heightIn(min = 44.dp),
-                size = ButtonSize.Small,
-                icon = Icons.Outlined.Download,
-                enabled = qrBitmap != null,
-                loading = savingQr,
-                onClick = onSave,
-            )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (tvMode) {
+                app.iduanju.ui.tv.components.TvButton(
+                    key = "hongguo:refresh", text = "刷新二维码", onClick = onRefresh,
+                    modifier = Modifier.weight(1f), zone = "hongguo:actions",
+                )
+                app.iduanju.ui.tv.components.TvButton(
+                    key = "hongguo:save", text = if (savingQr) "保存中…" else "保存二维码", onClick = onSave,
+                    modifier = Modifier.weight(1f), enabled = qrBitmap != null && !savingQr, zone = "hongguo:actions",
+                )
+            } else {
+                GlassButton("刷新二维码", Modifier.weight(1f).heightIn(min = 44.dp), ButtonTone.Glass, ButtonSize.Small, icon = Icons.Filled.Refresh, onClick = onRefresh)
+                GlassButton(
+                    if (savingQr) "保存中…" else "保存二维码",
+                    Modifier.weight(1f).heightIn(min = 44.dp),
+                    size = ButtonSize.Small,
+                    icon = Icons.Outlined.Download,
+                    enabled = qrBitmap != null,
+                    loading = savingQr,
+                    onClick = onSave,
+                )
+            }
         }
 
         if (qrBitmap != null) {
-            GlassButton(
-                if (verifyingNow) "正在核验登录状态…" else "我已扫码确认，立即检查登录状态",
-                Modifier.fillMaxWidth().heightIn(min = 42.dp),
-                ButtonTone.Glass,
-                ButtonSize.Small,
-                enabled = !verifyingNow,
-                loading = verifyingNow,
-                onClick = onCheckNow,
-            )
+            if (tvMode) {
+                app.iduanju.ui.tv.components.TvButton(
+                    key = "hongguo:check",
+                    text = if (verifyingNow) "正在核验登录状态…" else "我已扫码确认，检查登录状态",
+                    onClick = onCheckNow,
+                    enabled = !verifyingNow,
+                    modifier = Modifier.fillMaxWidth(),
+                    zone = "hongguo:actions",
+                )
+            } else {
+                GlassButton(
+                    if (verifyingNow) "正在核验登录状态…" else "我已扫码确认，立即检查登录状态",
+                    Modifier.fillMaxWidth().heightIn(min = 42.dp),
+                    ButtonTone.Glass,
+                    ButtonSize.Small,
+                    enabled = !verifyingNow,
+                    loading = verifyingNow,
+                    onClick = onCheckNow,
+                )
+            }
         }
 
         if (!saveNotice.isNullOrBlank()) {

@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -26,10 +27,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -128,15 +128,7 @@ private fun MineWorkbenchHeader(subTab: Int, pluginCount: Int, onSelect: (Int) -
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(TvDimens.spaceMd),
     ) {
-        // 品牌标识
-        Box(
-            Modifier
-                .size(28.dp)
-                .background(Brush.horizontalGradient(listOf(c.accent, Color(0xFFA8DF28))), RoundedCornerShape(8.dp)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text("i", color = c.onAccent, fontSize = TvDimens.textBody, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic)
-        }
+        Image(painterResource(app.iduanju.R.mipmap.ic_launcher_foreground), contentDescription = null, modifier = Modifier.size(34.dp))
 
         // PC 端同款顶部分段胶囊 Tab
         TvChipRow(Modifier.weight(1f)) {
@@ -185,6 +177,7 @@ private fun LibraryOverviewTab(
     TvListGroup(Modifier.fillMaxWidth()) {
         TvListRow("mine:row:history", "观看历史", actions.onHistory, icon = TvIcon.History, subtitle = "续看进度支持通过 WebDAV 多端双向同步", trailing = { CountTrailing(lib.history.size) })
         TvListRow("mine:row:favorites", "我的收藏", actions.onFavorites, icon = TvIcon.HeartOutline, subtitle = "集中管理收藏剧集，一键播放或移出", trailing = { CountTrailing(lib.favorites.size) })
+        TvListRow("mine:row:hongguo-login", "红果账号扫码登录", actions.onHongguoLogin, icon = TvIcon.Link, subtitle = "扫码登录后同步红果观看记录与进度")
     }
 }
 
@@ -536,6 +529,7 @@ private class MineActions(
     val onUpdateMirror: () -> Unit,
     val onSwitchMobile: () -> Unit,
     val onWebdav: () -> Unit,
+    val onHongguoLogin: () -> Unit,
 )
 
 @Composable
@@ -572,6 +566,7 @@ private fun mineActions(navigate: (String) -> Unit, scope: kotlinx.coroutines.Co
         onUpdateMirror = onUpdateMirror,
         onSwitchMobile = { app.iduanju.ui.tv.TvModePrefs.switchToMobileUi(ctx) },
         onWebdav = { navigate(TvRoutes.SYNC) },
+        onHongguoLogin = { navigate(TvRoutes.HONGGUO_LOGIN) },
     )
 }
 

@@ -22,6 +22,7 @@ import app.iduanju.ui.tv.player.TvPlayerScreen
 import app.iduanju.ui.tv.search.TvSearchScreen
 import app.iduanju.ui.tv.sources.TvSourcesScreen
 import app.iduanju.ui.tv.sync.TvSyncScreen
+import app.iduanju.ui.tv.focus.TvPage
 
 private const val PLAYER_LINE_ARG = "line"
 
@@ -56,6 +57,11 @@ fun TvNavHost(nav: NavHostController, modifier: Modifier = Modifier) {
         composable(TvRoutes.FAVORITES) { TvFavoritesScreen() }
         composable(TvRoutes.SOURCES) { TvSourcesScreen() }
         composable(TvRoutes.SYNC) { TvSyncScreen() }
+        composable(TvRoutes.HONGGUO_LOGIN) {
+            TvPage(routeKey = TvRoutes.HONGGUO_LOGIN, initialFocus = { "hongguo:refresh" }) {
+                app.iduanju.ui.profile.HongguoLoginScreen(onBack = { nav.popBackStack() }, tvMode = true)
+            }
+        }
         composable(TvRoutes.COLLECTION, arguments = listOf(navArgument("title") { type = NavType.StringType }, navArgument("ids") { type = NavType.StringType })) { entry ->
             val args = requireNotNull(entry.arguments)
             val ids = args.getString("ids").orEmpty().split(',').filter { it.isNotBlank() }

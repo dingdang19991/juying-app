@@ -1,7 +1,6 @@
 package app.iduanju.ui.tv
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -15,11 +14,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
@@ -31,9 +30,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -63,26 +60,24 @@ private val RailTabs = listOf(
 )
 
 /**
- * 左侧导航栏（原型 js/ui/rail.js）：搜索 / 首页 / 找剧 / 我的。
- * 从左边进来时落在当前 Tab。上下移动会切换 Tab，按右键或 OK 回到内容区。
+ * 顶部居中导航胶囊：方向键左右切换，向下进入页面，向上回到胶囊。
  */
 @Composable
 fun TvRail(currentTab: String, onSelect: (String) -> Unit) {
     val registry = LocalTvRegistry.current
     val pageScope = registry.pageScope ?: return
     val latestOnSelect by rememberUpdatedState(onSelect)
-    // 当前 Tab 即侧栏的记忆位置：从内容区左移进入时落在当前 Tab（须在页面挂好各自的分区记忆之后写入）
+    // 当前 Tab 即导航胶囊的记忆位置：页面挂好各自分区记忆后再写入。
     SideEffect { registry.zoneMemory[RAIL_ZONE] = railKey(currentTab) }
     RailPendingFocus(registry, currentTab)
     CompositionLocalProvider(LocalTvFocusScope provides pageScope, LocalTvCatchAll provides RAIL_CATCH_ALL) {
-        val railFocused by remember(registry) { derivedStateOf { registry.current?.zone == RAIL_ZONE } }
-        Box(Modifier.padding(start = 16.dp)) {
-            RailBody(currentTab, railFocused, latestOnSelect)
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+            RailBody(currentTab, latestOnSelect)
         }
     }
 }
 
-/** 切回首页后焦点停在侧栏目标 Tab：等节点附加后聚焦一次。 */
+/** 切回首页后焦点停在导航胶囊目标 Tab：等节点附加后聚焦一次。 */
 @Composable
 private fun RailPendingFocus(registry: TvFocusRegistry, route: String) {
     LaunchedEffect(route, registry.pendingRailFocus) {
@@ -104,7 +99,7 @@ private fun RailPendingFocus(registry: TvFocusRegistry, route: String) {
 }
 
 @Composable
-private fun RailBody(currentTab: String, expanded: Boolean, onSelect: (String) -> Unit) {
+private fun RailBody(currentTab: String, onSelect: (String) -> Unit) {
     val settings = app.iduanju.IdjApp.instance.settings
     val bottomOrder = settings.bottomTabOrder
     val bottomLabels = settings.bottomTabLabels
@@ -121,31 +116,30 @@ private fun RailBody(currentTab: String, expanded: Boolean, onSelect: (String) -
                         RailTab(TvRoutes.DISCOVER, app.iduanju.data.BottomTabPrefs.displayLabel(bottomLabels, key, "找剧"), TvIcon.Grid),
                     )
                     app.iduanju.data.BottomTabPrefs.KEY_PROFILE -> add(
-                        RailTab(TvRoutes.MINE, app.iduanju.data.BottomTabPrefs.displayLabel(bottomLabels, key, "我的"), TvIcon.Person),
+                        RailTab(TvRoutes.MINE, app.iduanju.data.BottomTabPrefs.displayLabel(bottomLabels, key, "设置"), TvIcon.Person),
                     )
                 }
             }
         }
     }
     val shape = RoundedCornerShape(26.dp)
-    val railWidth by animateDpAsState(if (expanded) 138.dp else 56.dp, tween(160), label = "railWidth")
-    Column(
+    Row(
         Modifier
-            .width(railWidth)
+            .wrapContentWidth()
             .background(Color(0xE0111218), shape)
             .border(1.dp, Color.White.copy(alpha = 0.14f), shape)
             .padding(horizontal = 6.dp, vertical = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         railTabs.forEach { tab ->
-            RailItem(tab, isCurrent = tab.route == currentTab, expanded = expanded, onSelect = onSelect)
+            RailItem(tab, isCurrent = tab.route == currentTab, onSelect = onSelect)
         }
     }
 }
 
 @Composable
-private fun RailItem(tab: RailTab, isCurrent: Boolean, expanded: Boolean, onSelect: (String) -> Unit) {
+private fun RailItem(tab: RailTab, isCurrent: Boolean, onSelect: (String) -> Unit) {
     val key = railKey(tab.route)
     val c = IdjThemeColors
     val registry = LocalTvRegistry.current
@@ -183,27 +177,24 @@ private fun RailItem(tab: RailTab, isCurrent: Boolean, expanded: Boolean, onSele
     }
     Row(
         focus.modifier
-            .fillMaxWidth()
-            .height(44.dp)
+            .height(46.dp)
             .background(background, itemShape)
             .border(1.dp, borderColor, itemShape)
-            .padding(horizontal = if (expanded) 12.dp else 0.dp),
+            .padding(horizontal = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = if (expanded) Arrangement.Start else Arrangement.Center,
+        horizontalArrangement = Arrangement.Center,
     ) {
         TvIconView(tab.icon, tint = tint, size = 19.dp)
-        if (expanded) {
-            Spacer(Modifier.width(10.dp))
-            Text(
-                tab.label,
-                color = tint,
-                fontSize = 13.sp,
-                fontWeight = if (isCurrent || focus.focused) FontWeight.Bold else FontWeight.Medium,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        Spacer(Modifier.width(8.dp))
+        Text(
+            tab.label,
+            color = tint,
+            fontSize = 14.sp,
+            fontWeight = if (isCurrent || focus.focused) FontWeight.Bold else FontWeight.Medium,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -222,7 +213,7 @@ private fun railTint(bright: Boolean, isCurrent: Boolean, transitioning: Boolean
     else -> IdjThemeColors.text.copy(alpha = 0.62f)
 }
 
-/** 侧栏项的焦点 key：rail:<route 去 tv- 前缀>，与原型一致。 */
+/** TV 顶部导航项焦点 key：rail:<route 去 tv- 前缀>。 */
 fun railKey(route: String): String = "rail:" + route.removePrefix("tv-")
 
 /** 按键提示（原型 .key-hint），只展示不聚焦，仅在一级页显示。 */
