@@ -818,23 +818,23 @@ private fun InlineStatsRow(d: HGSeriesDetail, modifier: Modifier = Modifier) {
     val c = IdjThemeColors
     val hasAny = d.rating > 0 || d.hotText.isNotEmpty() || d.favoriteCount > 0
     if (!hasAny) return
-    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (d.rating > 0) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 Icon(Icons.Filled.Star, null, Modifier.size(13.dp), tint = c.accentWarm)
-                Text(String.format("%.1f", d.rating), color = c.accentWarm, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(String.format("%.1f", d.rating), color = c.accentWarm, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
             }
         }
         if (d.hotText.isNotEmpty()) {
             if (d.rating > 0) Text("·", color = c.tertiary, fontSize = 12.sp)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 Icon(Icons.Filled.LocalFireDepartment, null, Modifier.size(13.dp), tint = c.accentWarm)
-                Text(DS.spaced(d.hotText), color = c.secondary, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+                Text(DS.spaced(d.hotText), color = c.secondary, fontSize = 12.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
             }
         }
         if (d.favoriteCount > 0) {
             if (d.rating > 0 || d.hotText.isNotEmpty()) Text("·", color = c.tertiary, fontSize = 12.sp)
-            Text("${DS.count(d.favoriteCount)} 收藏", color = c.secondary, fontSize = 12.5.sp)
+            Text("${DS.count(d.favoriteCount)} 收藏", color = c.secondary, fontSize = 12.5.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
         }
     }
 }
