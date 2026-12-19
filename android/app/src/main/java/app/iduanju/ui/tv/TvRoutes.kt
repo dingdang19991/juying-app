@@ -19,7 +19,7 @@ object TvRoutes {
     const val DETAIL = "detail/{sid}"
     const val PLAYER = "player/{sid}/{ep}"
 
-    val TABS = listOf(HOME, SEARCH, DISCOVER, MINE)
+    val TABS = listOf(HOME, SEARCH, DISCOVER, HISTORY, FAVORITES, MINE)
 
     /** 首页货架「全部」的通用网格页。 */
     fun collection(title: String, ids: List<String>): String =

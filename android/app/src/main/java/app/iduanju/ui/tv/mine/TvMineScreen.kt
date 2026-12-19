@@ -77,7 +77,7 @@ private val ObsidianCardBorder = Color.White.copy(alpha = 0.09f)
 
 /**
  * 「我的 / 设置工作台」（对齐 PC 端 PluginsScreen 三段式工作台）：
- * 顶部分段胶囊：片库与账号 | 插件与订阅 | 设置与同步，一屏直达、层次清爽。
+ * 顶部分段胶囊：账号中心 | 插件与订阅 | 设置与同步，一屏直达、层次清爽。
  */
 @Composable
 fun TvMineScreen() {
@@ -86,7 +86,7 @@ fun TvMineScreen() {
     val scope = rememberCoroutineScope()
     val backup = rememberMineBackupActions()
     val idj = IdjApp.instance
-    var subTab by rememberSaveable { mutableIntStateOf(0) } // 0: 片库与账号, 1: 插件与订阅, 2: 设置与同步
+    var subTab by rememberSaveable { mutableIntStateOf(0) } // 0: 账号中心, 1: 插件与订阅, 2: 设置与同步
 
     TvPage(routeKey = TvRoutes.MINE, initialFocus = { "mine:subtab:$subTab" }) { memory ->
         val continueScroll = app.iduanju.ui.tv.focus.TvMemory.stateOf(memory, "shelf-scroll:continue") { androidx.compose.foundation.ScrollState(0) }
@@ -132,7 +132,7 @@ private fun MineWorkbenchHeader(subTab: Int, pluginCount: Int, onSelect: (Int) -
 
         // PC 端同款顶部分段胶囊 Tab
         TvChipRow(Modifier.weight(1f)) {
-            TvTopTab("mine:subtab:0", "片库与账号", isSelected = subTab == 0, onClick = { onSelect(0) }, zone = "mine:tabs")
+            TvTopTab("mine:subtab:0", "账号中心", isSelected = subTab == 0, onClick = { onSelect(0) }, zone = "mine:tabs")
             TvTopTab("mine:subtab:1", "插件与订阅 ($pluginCount)", isSelected = subTab == 1, onClick = { onSelect(1) }, zone = "mine:tabs")
             TvTopTab("mine:subtab:2", "设置与同步", isSelected = subTab == 2, onClick = { onSelect(2) }, zone = "mine:tabs")
         }
@@ -161,7 +161,7 @@ private fun CompactStat(value: String, label: String) {
     }
 }
 
-/** Tab 0：片库与账号（继续观看 + 我的收藏 + 快捷资料库入口） */
+/** Tab 0：账号中心（继续观看 + 收藏 + 快捷资料库入口） */
 @Composable
 private fun LibraryOverviewTab(
     continueScroll: androidx.compose.foundation.ScrollState,
@@ -173,10 +173,10 @@ private fun LibraryOverviewTab(
     ContinueShelf(continueScroll, onAll = actions.onHistory, onPlay = onPlay)
     FavoritesShelf(favoritesScroll, onOpen = actions.onFavorites)
     Spacer(Modifier.height(TvDimens.spaceLg))
-    TvGroupHeader("资料库管理")
+    TvGroupHeader("账号管理")
     TvListGroup(Modifier.fillMaxWidth()) {
         TvListRow("mine:row:history", "观看历史", actions.onHistory, icon = TvIcon.History, subtitle = "续看进度支持通过 WebDAV 多端双向同步", trailing = { CountTrailing(lib.history.size) })
-        TvListRow("mine:row:favorites", "我的收藏", actions.onFavorites, icon = TvIcon.HeartOutline, subtitle = "集中管理收藏剧集，一键播放或移出", trailing = { CountTrailing(lib.favorites.size) })
+        TvListRow("mine:row:favorites", "收藏", actions.onFavorites, icon = TvIcon.HeartOutline, subtitle = "集中管理收藏剧集，一键播放或移出", trailing = { CountTrailing(lib.favorites.size) })
         TvListRow("mine:row:hongguo-login", "红果账号扫码登录", actions.onHongguoLogin, icon = TvIcon.Link, subtitle = "扫码登录后同步红果观看记录与进度")
     }
 }
@@ -483,7 +483,7 @@ private fun FavoritesShelf(scroll: androidx.compose.foundation.ScrollState, onOp
     var focusTarget by remember { mutableStateOf<String?>(null) }
     var deletion by remember { mutableStateOf(0) }
     LibraryFocusAfterChange(focusTarget) { focusTarget = null }
-    HomeShelfTitle("我的收藏")
+    HomeShelfTitle("收藏")
     val actionLabel = if (shows.isEmpty()) "全部 0" else "管理 · 全部 ${shows.size}"
     if (shows.isEmpty()) {
         Row(
@@ -498,7 +498,7 @@ private fun FavoritesShelf(scroll: androidx.compose.foundation.ScrollState, onOp
         }
         return
     }
-    TvShelf("我的收藏", scroll) {
+    TvShelf("收藏", scroll) {
         val shelfShows = shows.take(FAVORITES_LIMIT)
         shelfShows.forEach { show ->
             val sid = show.seriesId

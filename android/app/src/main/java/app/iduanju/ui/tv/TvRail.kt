@@ -52,13 +52,6 @@ private const val RAIL_FOCUS_WAIT_MS = 1_000L
 
 private data class RailTab(val route: String, val label: String, val icon: TvIcon)
 
-private val RailTabs = listOf(
-    RailTab(TvRoutes.SEARCH, "搜索", TvIcon.Search),
-    RailTab(TvRoutes.HOME, "首页", TvIcon.Home),
-    RailTab(TvRoutes.DISCOVER, "找剧", TvIcon.Grid),
-    RailTab(TvRoutes.MINE, "我的", TvIcon.Person),
-)
-
 /**
  * 顶部居中导航胶囊：方向键左右切换，向下进入页面，向上回到胶囊。
  */
@@ -114,6 +107,12 @@ private fun RailBody(currentTab: String, onSelect: (String) -> Unit) {
                     )
                     app.iduanju.data.BottomTabPrefs.KEY_DISCOVER -> add(
                         RailTab(TvRoutes.DISCOVER, app.iduanju.data.BottomTabPrefs.displayLabel(bottomLabels, key, "找剧"), TvIcon.Grid),
+                    )
+                    app.iduanju.data.BottomTabPrefs.KEY_HISTORY -> add(
+                        RailTab(TvRoutes.HISTORY, app.iduanju.data.BottomTabPrefs.displayLabel(bottomLabels, key, "观看历史"), TvIcon.History),
+                    )
+                    app.iduanju.data.BottomTabPrefs.KEY_FAVORITES -> add(
+                        RailTab(TvRoutes.FAVORITES, app.iduanju.data.BottomTabPrefs.displayLabel(bottomLabels, key, "收藏"), TvIcon.HeartOutline),
                     )
                     app.iduanju.data.BottomTabPrefs.KEY_PROFILE -> add(
                         RailTab(TvRoutes.MINE, app.iduanju.data.BottomTabPrefs.displayLabel(bottomLabels, key, "设置"), TvIcon.Person),

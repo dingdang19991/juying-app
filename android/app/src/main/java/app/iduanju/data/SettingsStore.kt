@@ -35,7 +35,7 @@ object BottomTabPrefs {
         KEY_FAVORITES to "收藏",
         KEY_PROFILE to "设置",
     )
-    private val TV_CANONICAL_KEYS: List<String> = listOf(KEY_HOME, KEY_DISCOVER, KEY_PROFILE)
+    private val TV_CANONICAL_KEYS: List<String> = listOf(KEY_HOME, KEY_DISCOVER, KEY_HISTORY, KEY_FAVORITES, KEY_PROFILE)
 
     fun routeForKey(key: String): String? = when (key) {
         KEY_HOME -> "home"
@@ -76,20 +76,8 @@ object BottomTabPrefs {
         return out
     }
 
-    /** Projects shared order onto Android TV's `{home, discover, profile}` rail tabs (keeping TV `search` separate). */
-    fun orderedTvTabKeys(savedOrder: List<String>): List<String> {
-        if (savedOrder.isEmpty()) return TV_CANONICAL_KEYS
-        val allowed = TV_CANONICAL_KEYS.toHashSet()
-        val out = ArrayList<String>(TV_CANONICAL_KEYS.size)
-        for (raw in savedOrder) {
-            val k = raw.trim()
-            if (k in allowed && k !in out) out.add(k)
-        }
-        for (k in TV_CANONICAL_KEYS) {
-            if (k !in out) out.add(k)
-        }
-        return out
-    }
+    /** TV capsule uses a fixed order independent of phone navigation preferences. */
+    fun orderedTvTabKeys(@Suppress("UNUSED_PARAMETER") savedOrder: List<String>): List<String> = TV_CANONICAL_KEYS
 
     fun displayLabel(labels: Map<String, String>, key: String, defaultLabel: String = DEFAULT_LABELS[key] ?: key): String {
         val label = labels[key]?.trim()?.take(MAX_LABEL_LENGTH)?.takeIf { it.isNotEmpty() } ?: defaultLabel

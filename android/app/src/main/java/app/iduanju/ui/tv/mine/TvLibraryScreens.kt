@@ -193,7 +193,7 @@ private fun Thumb(cover: String, title: String, widthDp: Int) {
     }
 }
 
-/** 我的收藏（原型 favorites 页）：按收藏时间排列，OK 打开操作菜单（立即播放 / 查看详情 / 移出收藏）。 */
+/** 收藏（原型 favorites 页）：按收藏时间排列，OK 打开操作菜单（立即播放 / 查看详情 / 移出收藏）。 */
 @Composable
 fun TvFavoritesScreen() {
     val navigate = LocalTvNavigate.current
@@ -206,7 +206,7 @@ fun TvFavoritesScreen() {
     LibraryFocusAfterChange(focusTarget) { focusTarget = null }
     TvPage(routeKey = TvRoutes.FAVORITES, initialFocus = { shows.firstOrNull()?.let { "favorites:${it.seriesId}" } ?: "favorites:empty:home" }) {
         TvPageShell {
-            PageHeader("我的收藏 · ${shows.size}", if (shows.isEmpty()) null else "按收藏时间排列 · OK 键打开操作菜单")
+            PageHeader("收藏 · ${shows.size}", if (shows.isEmpty()) null else "按收藏时间排列 · OK 键打开操作菜单")
             if (shows.isEmpty()) {
                 LibraryEmptyFade(deletion) { LibraryEmpty("favorites:empty:home", "还没有可显示的收藏", "在详情页收藏喜欢的剧，或在片源管理中重新启用片源") }
                 return@TvPageShell

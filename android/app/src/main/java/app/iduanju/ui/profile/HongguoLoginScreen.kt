@@ -607,8 +607,8 @@ fun HongguoLoginScreen(onBack: () -> Unit, tvMode: Boolean = false) {
             .statusBarsPadding()
             .navigationBarsPadding(),
     ) {
-        // Native Top Bar
-        DSNavBar("登录红果账号", leading = { BackButton(onClick = onBack) })
+        // Native top bar. TV uses the system/remote back key instead of an on-screen back button.
+        DSNavBar("登录红果账号", leading = { if (!tvMode) BackButton(onClick = onBack) })
         Hairline()
 
         if (loggedInName != null) {

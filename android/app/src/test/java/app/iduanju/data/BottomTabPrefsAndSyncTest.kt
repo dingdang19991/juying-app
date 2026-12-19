@@ -60,10 +60,18 @@ class BottomTabPrefsAndSyncTest {
     }
 
     @Test
-    fun tvRailProjectionKeepsSupportedOrder() {
+    fun tvCapsuleUsesFixedOrderRegardlessOfSavedPhoneOrder() {
         assertEquals(
-            listOf("discover", "profile", "home"),
+            listOf("home", "discover", "history", "favorites", "profile"),
+            BottomTabPrefs.orderedTvTabKeys(emptyList()),
+        )
+        assertEquals(
+            listOf("home", "discover", "history", "favorites", "profile"),
             BottomTabPrefs.orderedTvTabKeys(listOf("music", "discover", "comic", "profile", "novel", "home")),
+        )
+        assertEquals(
+            listOf("home", "discover", "history", "favorites", "profile"),
+            BottomTabPrefs.orderedTvTabKeys(listOf("discover", "profile", "home")),
         )
     }
 
