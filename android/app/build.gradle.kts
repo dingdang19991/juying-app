@@ -18,7 +18,7 @@ android {
     namespace = "app.iduanju"
     compileSdk = 35
     defaultConfig {
-        applicationId = "app.iduanju"
+        applicationId = "app.juying.android"
         minSdk = MIN_SDK_VERSION
         targetSdk = 35
         versionCode = 100

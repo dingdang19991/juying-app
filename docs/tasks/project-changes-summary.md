@@ -36,7 +36,7 @@
 
 ## 品牌、版本与更新
 
-- Android 应用及 Android TV 显示名称统一为“聚影”。包名仍为 `app.iduanju`。
+- Android 应用及 Android TV 显示名称统一为“聚影”。为支持与原版并装，正式版应用 ID 改为 `app.juying.android`。
 - Android `versionName` 为 `1.0.0`，`versionCode` 为 `100`。
 - 更新检查仓库改为 `dingdang19991/juying-app`。
 - WebDAV 默认远程目录改为 `juying`。旧配置中的默认值 `iDuanJu` 会迁移为 `juying`，其他已自定义的目录保留。
@@ -56,7 +56,7 @@
 - APK 元数据显示应用名“聚影”、`versionName=1.0.0`、`versionCode=100`。
 - TV 模拟器已实际启动验证顶部导航、账号中心的红果登录入口和有效扫码二维码。
 - 旧 Release APK 约 65.6MB，Debug APK 约 85MB。Debug APK 多出的体积主要来自 Debug 测试夹具资源（拆包约 8.4MB）及未经过 Release 优化的 DEX。Release APK 仍约 65.6MB。
-- 本地没有配置原发行签名密钥。当前 Debug APK 使用 Android Debug 证书签名，不能覆盖安装签名不同的既有发行 APK。
+- 正式版使用独立 release 签名密钥；密钥材料保存在 `E:\Tools\android\keystores`，不纳入 Git。新应用 ID 和新签名用于与原版并装，应用数据相互独立。
 - Core 全量测试曾观察到 `PluginHostTest.manifestAndBundle` 的完整性断言失败，另有 25 项跳过。该失败不影响已通过的 Android app 单元测试及 APK 构建。
 
 ## Git 提交记录
@@ -82,7 +82,7 @@
 ## GitHub 私人仓库
 
 - 创建私人仓库 [`dingdang19991/juying-app`](https://github.com/dingdang19991/juying-app)，与 Android 应用内配置的更新仓库地址一致。
-- 仓库简介为“聚影（i短剧）播放器与阅读框架源码，包含 Android、TV、iOS 与桌面端实现。”
+- 仓库简介聚焦 Android 与 Android TV 短剧播放。
 - 将本地 `main` 分支和全部 18 个现有 Git 提交推送到远端，源代码基线为 `d0dcb30`（`Document cumulative project changes`）。
 - 推送内容遵循当前 Git 跟踪状态；忽略的构建输出没有加入仓库。远端 `main` 与本地提交一致。
 
