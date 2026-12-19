@@ -45,7 +45,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.platform.LocalContext
-import java.util.Locale
 
 private const val ASIDE_WIDTH_DP = 240
 private const val VERSION_PREFIX = "v"
@@ -378,24 +377,6 @@ private fun PlaybackSection(speed: androidx.compose.runtime.MutableState<Float>,
         TvGroupHeader("播放设置")
         TvListGroup {
             TvListRow("sources:speed", "默认倍速", { openSpeedMenu(host, speed, ctx) }, icon = TvIcon.Speed, trailing = { ValueTrailing(speedText(speed.value)) })
-            TvListRow(
-                "sources:custom-speed",
-                "自定义倍速",
-                {
-                    openTextEntry(host, app.iduanju.ui.tv.components.TvTextEntrySpec(
-                        title = "自定义倍速",
-                        value = String.format(Locale.US, "%.2f", PlayerPrefs.getSpeed(ctx)),
-                        placeholder = "输入 0.5 到 3.0",
-                    ) { raw ->
-                        val custom = raw.toFloatOrNull()
-                        if (custom == null || custom !in 0.5f..3.0f) toast.show("倍速范围为 0.5× 到 3.0×")
-                        else { PlayerPrefs.setSpeed(ctx, custom); speed.value = custom; toast.show("自定义倍速已设为 " + speedText(custom)) }
-                    })
-                },
-                icon = TvIcon.Speed,
-                subtitle = "播放面板的“自定义”使用此倍速",
-                trailing = { ValueTrailing(speedText(PlayerPrefs.getSpeed(ctx))) },
-            )
             TvListRow("sources:autonext", "自动连播", { autoNext.value = !autoNext.value; PlayerPrefs.setAutoNext(ctx, autoNext.value); toast.show(if (autoNext.value) "已开启自动连播" else "已关闭自动连播") },
                 icon = TvIcon.SkipNext, subtitle = "播完自动进入下一集", trailing = { TvToggleSwitch(autoNext.value) })
         }
@@ -403,8 +384,8 @@ private fun PlaybackSection(speed: androidx.compose.runtime.MutableState<Float>,
 }
 
 private fun openSpeedMenu(host: app.iduanju.ui.tv.components.TvOverlayHost, speed: androidx.compose.runtime.MutableState<Float>, ctx: android.content.Context) {
-    host.menu("默认倍速", "选 1.0× 即恢复原速", app.iduanju.ui.tv.player.playerSpeedOptions(PlayerPrefs.getSpeed(ctx)).map { (s, label) ->
-        TvMenuOption("speed:$s", label, isSelected = s == speed.value) { speed.value = s; PlayerPrefs.setSpeed(ctx, s) }
+    host.menu("默认倍速", "选 1.0× 即恢复原速", app.iduanju.ui.tv.player.PLAYER_SPEEDS.map { s ->
+        TvMenuOption("speed:$s", speedText(s), isSelected = s == speed.value) { speed.value = s; PlayerPrefs.setSpeed(ctx, s) }
     })
 }
 

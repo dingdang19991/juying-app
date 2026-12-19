@@ -325,8 +325,8 @@ private fun PlaybackSettingsCard(
                 key = "mine:set:speed",
                 title = "默认播放倍速",
                 onClick = {
-                    host.menu("默认倍速", "选 1.0× 即恢复原速", app.iduanju.ui.tv.player.playerSpeedOptions(PlayerPrefs.getSpeed(ctx)).map { (s, label) ->
-                        TvMenuOption("speed:$s", label, isSelected = s == speed.value) {
+                    host.menu("默认倍速", "选 1.0× 即恢复原速", app.iduanju.ui.tv.player.PLAYER_SPEEDS.map { s ->
+                        TvMenuOption("speed:$s", speedText(s), isSelected = s == speed.value) {
                             speed.value = s
                             PlayerPrefs.setSpeed(ctx, s)
                         }

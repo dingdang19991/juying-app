@@ -30,10 +30,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -72,14 +68,9 @@ fun SourcesScreen(onBack: () -> Unit) {
     var prefetch by remember { mutableStateOf(ia.settings.prefetchEnabled) }
     var cacheMB by remember { mutableIntStateOf(ia.settings.playbackCacheMB) }
     val speedOptions = remember { listOf(0.75f, 1.0f, 1.25f, 1.5f, 2.0f) }
-    val savedSpeed = remember { PlayerPrefs.getSpeed(ctx) }
     var defaultSpeed by remember {
-        mutableFloatStateOf(savedSpeed.coerceIn(0.5f, 3.0f))
+        mutableFloatStateOf(PlayerPrefs.getSpeed(ctx))
     }
-    var customSpeedText by remember {
-        mutableStateOf(if (speedOptions.any { abs(it - savedSpeed) < 0.01f }) "" else String.format(Locale.US, "%.2f", savedSpeed))
-    }
-    var customSpeedError by remember { mutableStateOf<String?>(null) }
     var autoNext by remember { mutableStateOf(PlayerPrefs.getAutoNext(ctx)) }
     var autoContinueNextDrama by remember { mutableStateOf(PlayerPrefs.getAutoContinueNextDrama(ctx)) }
     var backgroundPlay by remember { mutableStateOf(PlayerPrefs.getBackgroundPlay(ctx)) }
@@ -89,16 +80,6 @@ fun SourcesScreen(onBack: () -> Unit) {
     val adult = ia.settings.adultUnlocked
     val visibleBottomTabs = ia.settings.orderedBottomTabKeys()
     val bottomTabCustomized = ia.settings.bottomTabOrder.isNotEmpty() || ia.settings.bottomTabLabels.isNotEmpty()
-    fun applyCustomSpeed() {
-        val v = customSpeedText.toFloatOrNull()
-        if (v == null || v !in 0.5f..3.0f) {
-            customSpeedError = "请输入 0.5 到 3.0 之间的倍速"
-            return
-        }
-        defaultSpeed = v
-        PlayerPrefs.setSpeed(ctx, v)
-        customSpeedError = null
-    }
 
     SettingsPage("片源管理", onBack) {
         Group("底栏排序与命名", footer = "调整底部导航栏（平板与电视端侧栏）的顺序与短标签名称，支持 WebDAV 多端同步；建议 2–4 字（最多 12 字）。") {
@@ -222,33 +203,15 @@ fun SourcesScreen(onBack: () -> Unit) {
                     )
                 }
                 Spacer(Modifier.height(8.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-                    PreferencePillRow(
-                        labels = listOf("0.75×", "1.0×", "1.25×", "1.5×", "2.0×"),
-                        selectedIndex = speedOptions.indexOfFirst { abs(it - defaultSpeed) < 0.01f },
-                        onSelect = { idx ->
-                            val v = speedOptions[idx]
-                            defaultSpeed = v
-                            customSpeedText = ""
-                            customSpeedError = null
-                            PlayerPrefs.setSpeed(ctx, v)
-                        },
-                        modifier = Modifier.weight(1f),
-                    )
-                    GlassTextField(
-                        value = customSpeedText,
-                        onValueChange = { customSpeedText = it.filter { ch -> ch.isDigit() || ch == '.' }.take(4); customSpeedError = null },
-                        modifier = Modifier.width(112.dp),
-                        placeholder = "自定义×",
-                        label = "自定义",
-                        error = customSpeedError,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { applyCustomSpeed() }),
-                        trailing = {
-                            Text("确定", color = IdjThemeColors.accent, fontSize = 12.sp, modifier = Modifier.pressClick(onClick = { applyCustomSpeed() }))
-                        },
-                    )
-                }
+                PreferencePillRow(
+                    labels = listOf("0.75×", "1.0×", "1.25×", "1.5×", "2.0×"),
+                    selectedIndex = speedOptions.indexOfFirst { abs(it - defaultSpeed) < 0.01f },
+                    onSelect = { idx ->
+                        val v = speedOptions[idx]
+                        defaultSpeed = v
+                        PlayerPrefs.setSpeed(ctx, v)
+                    },
+                )
             }
             RowDivider()
             SwitchRow("自动连播下一集", ProfileIcons.play, "当前剧集播完后自动切至下一集", autoNext) {
@@ -398,7 +361,6 @@ private fun PreferencePillRow(
     labels: List<String>,
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     val c = IdjThemeColors
     val rows = remember(labels) {
@@ -408,7 +370,7 @@ private fun PreferencePillRow(
             listOf((0 until split).toList(), (split until labels.size).toList())
         }
     }
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         rows.forEach { rowIndices ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 rowIndices.forEach { idx ->
