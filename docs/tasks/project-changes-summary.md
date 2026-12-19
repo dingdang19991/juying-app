@@ -78,3 +78,10 @@
 - 51fc69d — 删除 TV 账号中心重复历史/收藏区块。
 - 55ab9a8 — 修复详情统计文字换行并初次调整许可列表。
 - 43f8f44 — 按用户澄清恢复未指定删除的许可条目。
+
+## GitHub 私人仓库
+
+- 创建私人仓库 [`dingdang19991/juying-app`](https://github.com/dingdang19991/juying-app)，与 Android 应用内配置的更新仓库地址一致。
+- 仓库简介为“聚影（i短剧）播放器与阅读框架源码，包含 Android、TV、iOS 与桌面端实现。”
+- 将本地 `main` 分支和全部 18 个现有 Git 提交推送到远端，源代码基线为 `d0dcb30`（`Document cumulative project changes`）。
+- 推送内容遵循当前 Git 跟踪状态；忽略的构建输出没有加入仓库。远端 `main` 与本地提交一致。
