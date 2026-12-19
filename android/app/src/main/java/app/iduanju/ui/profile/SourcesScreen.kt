@@ -12,10 +12,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.MenuBook
-import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -92,6 +92,8 @@ fun SourcesScreen(onBack: () -> Unit) {
                 val icon = when (tabKey) {
                     BottomTabPrefs.KEY_HOME -> Icons.Filled.Home
                     BottomTabPrefs.KEY_DISCOVER -> Icons.Filled.GridView
+                    BottomTabPrefs.KEY_HISTORY -> Icons.Filled.History
+                    BottomTabPrefs.KEY_FAVORITES -> Icons.Filled.Favorite
                     else -> Icons.Filled.Person
                 }
                 Row(

@@ -18,7 +18,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Person
@@ -86,7 +88,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /** The root tab pages: they cross-fade, everything else is pushed. */
-private val RootRoutes = setOf("home", "category", "profile")
+private val RootRoutes = setOf("home", "category", "library/history", "library/favorites", "profile")
 
 /** Lets deep rows (继续观看 · 全部) open a route without threading callbacks through every page. */
 val LocalNavigate = androidx.compose.runtime.staticCompositionLocalOf<(String) -> Unit> { {} }
@@ -167,6 +169,12 @@ fun RootScreen(initialRoute: String? = null) {
                 val icon: @Composable (Boolean) -> Unit = when (key) {
                     app.iduanju.data.BottomTabPrefs.KEY_HOME -> { on -> YMTabIcon(YMTabGlyph.HOME, size = 21.dp, active = on) }
                     app.iduanju.data.BottomTabPrefs.KEY_DISCOVER -> { on -> YMTabIcon(YMTabGlyph.DISCOVER, size = 21.dp, active = on) }
+                    app.iduanju.data.BottomTabPrefs.KEY_HISTORY -> { on ->
+                        Icon(Icons.Filled.History, null, tint = if (on) IdjThemeColors.accent else IdjThemeColors.secondary, modifier = Modifier.size(21.dp))
+                    }
+                    app.iduanju.data.BottomTabPrefs.KEY_FAVORITES -> { on ->
+                        Icon(Icons.Filled.Favorite, null, tint = if (on) IdjThemeColors.accent else IdjThemeColors.secondary, modifier = Modifier.size(21.dp))
+                    }
                     else -> { on -> YMTabIcon(YMTabGlyph.PROFILE, size = 21.dp, active = on) }
                 }
                 label to icon
@@ -347,7 +355,7 @@ fun RootScreen(initialRoute: String? = null) {
                                     )
                                 }
                             }
-                        composable("profile") { ProfileScreen(onOpenDetail = { nav.navigate(Routes.detail(it)) }) }
+                        composable("profile") { ProfileScreen() }
                         composable("tg/tdlib") {
                             app.iduanju.tg.TDLibSettingsScreen(
                                 onBack = { nav.popBackStack() },

@@ -3,11 +3,8 @@ package app.iduanju.ui.profile
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.LiveTv
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material3.Text
@@ -15,7 +12,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -26,11 +22,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.iduanju.IdjApp
-import app.iduanju.data.WatchProgress
 import app.iduanju.ui.LocalNavigate
 import app.iduanju.ui.components.*
 import app.iduanju.ui.home.rootBottomInset
-import app.iduanju.ui.theme.IdjDarkColors
 import app.iduanju.ui.theme.IdjThemeColors
 import coil.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
@@ -41,23 +35,18 @@ import kotlin.math.roundToInt
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import app.iduanju.data.AppBackup
-import app.iduanju.ui.Routes
-import app.iduanju.ui.library.FavoriteManageCell
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private class FavoriteItem(val sid: String, val title: String, val cover: String)
 
 /**
- * iOS ProfileView: settings, Hongguo account, continue watching, favorites, history, actor rankings, downloads, backup, appearance, and maintenance.
- * (外观) (片源管理 / 插件 / 开源许可 / 检查更新) (maintenance), footer.
+ * Settings page with accounts, actor rankings, backup, appearance, and maintenance.
  */
 @Composable
-fun ProfileScreen(onOpenDetail: (String) -> Unit = {}) {
+fun ProfileScreen() {
     val c = IdjThemeColors
     val ia = IdjApp.instance
-    val lib = ia.library
     val go = LocalNavigate.current
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
@@ -115,65 +104,12 @@ fun ProfileScreen(onOpenDetail: (String) -> Unit = {}) {
         }
     }
 
-    val watching by remember { derivedStateOf { lib.continueWatching.take(10) } }
-    val favorites by remember {
-        derivedStateOf { lib.favorites.entries.sortedByDescending { it.value.third }.take(6).map { FavoriteItem(it.key, it.value.first, it.value.second) } }
-    }
     val ver = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "" }
     val metrics = LocalLayoutMetrics.current
-    val cols = metrics.posterCols
-
-    val favoritesBlock: @Composable (Int) -> Unit = { favCols ->
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("我的收藏", color = c.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).semantics { heading() })
-                Text(
-                    if (lib.favorites.isEmpty()) "全部 0" else "管理 · 全部 ${lib.favorites.size}",
-                    color = c.secondary,
-                    fontSize = 14.sp,
-                    modifier = Modifier.pressClick { go("library/favorites") },
-                )
-            }
-            if (favorites.isEmpty()) Text("在详情页或播放页点 ♥ 收藏 · 长按卡片可移出", color = c.secondary, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 16.dp))
-            else Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                favorites.chunked(favCols).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        row.forEach { f ->
-                            FavoriteManageCell(
-                                title = f.title,
-                                cover = f.cover,
-                                modifier = Modifier.weight(1f),
-                                onOpenDetail = { onOpenDetail(f.sid) },
-                                onPlay = {
-                                    val ep = lib.progress(f.sid)?.episodeNumber ?: 1
-                                    go(Routes.player(f.sid, ep))
-                                },
-                                onRemove = {
-                                    lib.removeFavorite(f.sid)
-                                    notify("已移出收藏")
-                                },
-                            )
-                        }
-                        repeat(favCols - row.size) { Spacer(Modifier.weight(1f)) }
-                    }
-                }
-            }
-        }
-    }
 
     val libraryGroupBlock: @Composable () -> Unit = {
         GroupItem {
-            LinkRow("观看历史", ProfileIcons.history, trailing = lib.history.size.takeIf { it > 0 }?.toString()) { go("library/history") }
-            RowDivider()
             LinkRow("剧星榜", ProfileIcons.star) { go("actorRank") }
-            RowDivider()
-            LinkRow("我的收藏", ProfileIcons.heart, trailing = "${lib.favorites.size}") { go("library/favorites") }
-        }
-    }
-
-    val downloadsGroupBlock: @Composable () -> Unit = {
-        GroupItem {
-            LinkRow("下载管理", ProfileIcons.download, trailing = "暂未支持") { notify("Android 版暂不支持离线下载") }
         }
     }
 
@@ -311,10 +247,6 @@ fun ProfileScreen(onOpenDetail: (String) -> Unit = {}) {
                                 onLogout = { pid, name -> confirmLogoutPlugin = pid to name },
                             )
                         }
-                        if (watching.isNotEmpty()) item("watching", "shelf") {
-                            ContinueShelf(watching, onOpenDetail, { go("library/history") }) { lib.removeProgress(it) }
-                        }
-                        item("favorites", "header") { favoritesBlock(3) }
                         item("library", "group") { libraryGroupBlock() }
                     }
                     LazyColumn(
@@ -322,7 +254,6 @@ fun ProfileScreen(onOpenDetail: (String) -> Unit = {}) {
                         contentPadding = PaddingValues(bottom = rootBottomInset() + 16.dp),
                         verticalArrangement = Arrangement.spacedBy(20.dp),
                     ) {
-                        item("downloads", "group") { downloadsGroupBlock() }
                         item("backup", "group") { backupGroupBlock() }
                         item("look", "group") { GroupItem("外观") { AppearanceRows() } }
                         item("manage", "group") { manageGroupBlock() }
@@ -355,10 +286,7 @@ fun ProfileScreen(onOpenDetail: (String) -> Unit = {}) {
                         onLogout = { pid, name -> confirmLogoutPlugin = pid to name },
                     )
                 }
-                if (watching.isNotEmpty()) item("watching", "shelf") { ContinueShelf(watching, onOpenDetail, { go("library/history") }) { lib.removeProgress(it) } }
-                item("favorites", "header") { favoritesBlock(cols) }
                 item("library", "group") { libraryGroupBlock() }
-                item("downloads", "group") { downloadsGroupBlock() }
                 item("backup", "group") { backupGroupBlock() }
                 item("look", "group") { GroupItem("外观") { AppearanceRows() } }
                 item("manage", "group") { manageGroupBlock() }
@@ -513,58 +441,6 @@ private fun PluginAccountsBlock(
                 }
             }
         }
-    }
-}
-
-/** iOS `ContinueRow`: 112×150 covers with the resume label and progress on the poster; long press deletes the record. */
-@Composable
-private fun ContinueShelf(list: List<WatchProgress>, onOpen: (String) -> Unit, onAll: () -> Unit, onRemove: (String) -> Unit) {
-    val c = IdjThemeColors
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("继续观看", color = c.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).semantics { heading() })
-            Text("全部", color = c.secondary, fontSize = 15.sp, modifier = Modifier.pressClick(onClick = onAll))
-        }
-        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(list, key = { it.seriesId }, contentType = { "watching" }) { p -> ContinueCover(p, onOpen, onRemove, Modifier.animateItem()) }
-        }
-    }
-}
-
-private val CoverScrim = Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(0.7f))
-
-@Composable
-private fun ContinueCover(p: WatchProgress, onOpen: (String) -> Unit, onRemove: (String) -> Unit, modifier: Modifier) {
-    val c = IdjThemeColors
-    var menu by remember { mutableStateOf(false) }
-    Box(modifier.width(112.dp)) {
-        Column(Modifier.pressLongClick(label = "${p.title}，${p.resumeLabel}", longLabel = "删除观看记录", onLongClick = { menu = true }) { onOpen(p.seriesId) },
-            verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Box(Modifier.size(112.dp, 150.dp).clip(PosterShape).background(c.glass)) {
-                AsyncImage(p.cover, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                Box(Modifier.matchParentSize().background(CoverScrim))
-                Column(Modifier.align(Alignment.BottomCenter).padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(p.resumeLabel, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    GlassProgressBar({ p.fraction }, height = 3.dp, colors = IdjDarkColors)
-                }
-            }
-            Text(p.title, color = c.text, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        GlassMenu(menu, { menu = false }) {
-            GlassMenuItem("删除观看记录", icon = Icons.Outlined.Delete, destructive = true) { menu = false; onRemove(p.seriesId) }
-        }
-    }
-}
-
-/** Plain library cell: 3:4 cover + one title line. */
-@Composable
-internal fun CoverCell(title: String, cover: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val c = IdjThemeColors
-    Column(modifier.pressClick(0.97f, label = title, onClick = onClick), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Box(Modifier.fillMaxWidth().aspectRatio(0.75f).clip(PosterShape).background(c.glass)) {
-            AsyncImage(cover, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        }
-        Text(title, color = c.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

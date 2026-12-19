@@ -22,13 +22,17 @@ data class HomeFolder(
 object BottomTabPrefs {
     const val KEY_HOME = "home"
     const val KEY_DISCOVER = "discover"
+    const val KEY_HISTORY = "history"
+    const val KEY_FAVORITES = "favorites"
     const val KEY_PROFILE = "profile"
     const val MAX_LABEL_LENGTH = 12
 
-    val DEFAULT_ORDER: List<String> = listOf(KEY_HOME, KEY_DISCOVER, KEY_PROFILE)
+    val DEFAULT_ORDER: List<String> = listOf(KEY_HOME, KEY_DISCOVER, KEY_HISTORY, KEY_FAVORITES, KEY_PROFILE)
     val DEFAULT_LABELS: Map<String, String> = mapOf(
         KEY_HOME to "首页",
         KEY_DISCOVER to "找剧",
+        KEY_HISTORY to "观看历史",
+        KEY_FAVORITES to "收藏",
         KEY_PROFILE to "设置",
     )
     private val TV_CANONICAL_KEYS: List<String> = listOf(KEY_HOME, KEY_DISCOVER, KEY_PROFILE)
@@ -36,6 +40,8 @@ object BottomTabPrefs {
     fun routeForKey(key: String): String? = when (key) {
         KEY_HOME -> "home"
         KEY_DISCOVER -> "category"
+        KEY_HISTORY -> "library/history"
+        KEY_FAVORITES -> "library/favorites"
         KEY_PROFILE -> "profile"
         else -> null
     }
@@ -43,6 +49,8 @@ object BottomTabPrefs {
     fun keyForRoute(route: String): String? = when (route) {
         "home" -> KEY_HOME
         "category" -> KEY_DISCOVER
+        "library/history" -> KEY_HISTORY
+        "library/favorites" -> KEY_FAVORITES
         "profile" -> KEY_PROFILE
         else -> null
     }
@@ -51,6 +59,8 @@ object BottomTabPrefs {
         val visible = buildList {
             add(KEY_HOME)
             add(KEY_DISCOVER)
+            add(KEY_HISTORY)
+            add(KEY_FAVORITES)
             add(KEY_PROFILE)
         }
         if (savedOrder.isEmpty()) return visible
@@ -60,9 +70,9 @@ object BottomTabPrefs {
             val k = raw.trim()
             if (k in visibleSet && k !in out) out.add(k)
         }
-        for (k in visible) {
-            if (k !in out) out.add(k)
-        }
+        val missing = visible.filter { it !in out }
+        val profileIndex = out.indexOf(KEY_PROFILE)
+        if (profileIndex >= 0) out.addAll(profileIndex, missing) else out.addAll(missing)
         return out
     }
 

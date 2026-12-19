@@ -15,11 +15,13 @@ class BottomTabPrefsAndSyncTest {
     private val merger = ThreeWayMerger()
 
     @Test
-    fun orderedKeysContainsOnlyHomeDiscoverAndSettings() {
+    fun orderedKeysPlacesHistoryAndFavoritesBeforeSettings() {
         assertEquals(
-            listOf("home", "discover", "profile"),
+            listOf("home", "discover", "history", "favorites", "profile"),
             BottomTabPrefs.orderedKeys(emptyList()),
         )
+        assertEquals("library/history", BottomTabPrefs.routeForKey(BottomTabPrefs.KEY_HISTORY))
+        assertEquals("library/favorites", BottomTabPrefs.routeForKey(BottomTabPrefs.KEY_FAVORITES))
     }
 
     @Test
