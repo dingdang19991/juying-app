@@ -47,8 +47,8 @@
 
 ## 开源许可页
 
-- 按用户最终澄清，只移除包子漫画、Telegram 网页预览、Rhino 1.7.15、TDLib 1.8.71，以及“漫画与频道解析均为本应用独立实现”这句说明。
-- MangaDex API 与其适龄请求说明保留。AndroidX、Media3、Jellyfin FFmpeg Decoder、OkHttp、LibRtmp、Haze、Coil、Kotlin/coroutines、QuickJS、Gson、红果签名来源和其他原有条目均恢复保留。
+- 许可记录已重置为 1.0.0 Android / Android TV 清单，删除旧的 iOS、桌面端、小说、漫画历史说明和旧站点解析参考条目。
+- 当前清单保留 MangaDex API、AndroidX、Media3、Jellyfin FFmpeg Decoder、OkHttp、LibRtmp、Haze、Coil、Kotlin/coroutines、QuickJS、Gson 与红果签名来源。
 
 ## 构建、测试与设备验证
 
@@ -94,6 +94,8 @@
 - Release 为正式公开状态，包含 `juying-1.0.0-android.apk` 和 `SHA256SUMS.txt`。APK SHA-256 为 `d9b48b73320b23a5345114f3bc262742037729ee4ccf461799f8003c268a2dd0`，大小约 65.6 MB。
 - GitHub Actions 已验证 `applicationId=app.juying.android`、`versionName=1.0.0`、`versionCode=100` 和 APK 签名。
 - 下载回本地复核的证书 SHA-256 为 `7d28c6c082c48b8244a1ed1ad80352a2379f94dba2154e3d2050f93bb46a0473`，APK SHA-256 与 Release 的 `SHA256SUMS.txt` 一致。
+- 第三方许可与更新记录已重置为 1.0.0，旧 `docs/releases` 文件已清理，仅保留 `v1.0.0-android.md`。
+- 许可页改动后 `:app:testDebugUnitTest` 通过，Debug 单元测试构建成功。
 
 ## 平板底部导航
 

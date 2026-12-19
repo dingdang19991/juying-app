@@ -1,5 +1,5 @@
-# 开源许可条目修正记录
+# 1.0.0 Android / Android TV 开源许可记录
 
-开源许可页恢复此前保留的 Android 依赖和项目条目，只移除用户指定的四项：包子漫画、Telegram 网页预览、Rhino 1.7.15、TDLib 1.8.71。同步移除“漫画与频道解析均为本应用独立实现”的说明。MangaDex API 条目及其适龄请求说明保留，其他既有许可条目保留。
+当前开源许可页只记录 1.0.0 Android 手机、平板和 Android TV 构建的第三方组件与接口来源。已从许可页和第三方说明中移除包子漫画、Telegram 网页浏览、Rhino 1.7.15、TDLib 1.8.71、UAV-Downloader、yt-dlp、JMComic-Crawler-Python，以及 iOS、桌面端和小说/漫画历史说明。
 
-使用 JDK 21 执行 `android\gradlew.bat :app:testDebugUnitTest :app:assembleDebug --no-daemon`，测试和 Debug APK 构建通过。
+MangaDex API、AndroidX、Media3、Jellyfin FFmpeg Decoder、OkHttp、LibRtmp、Haze、Coil、Kotlin/coroutines、QuickJS、Gson 和红果签名来源仍按当前 Android 构建保留。
