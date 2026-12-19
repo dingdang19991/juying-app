@@ -22,9 +22,7 @@
 
 ## 下载与安装
 
-前往 [GitHub Releases](https://github.com/dingdang19991/juying-app/releases) 下载 Android APK。该 GitHub 仓库为私人仓库，下载需要有仓库访问权限。手机、平板和 Android TV 使用同一安装包。
-
-此版本使用独立的 Android 应用 ID `app.juying.android` 和新签名，可与原版并装。两者的应用数据相互隔离，原版的偏好设置和本地数据不会自动迁入。
+前往 [GitHub Releases](https://github.com/dingdang19991/juying-app/releases) 下载 Android APK。手机、平板和 Android TV 使用同一安装包。
 
 ## 构建
 
