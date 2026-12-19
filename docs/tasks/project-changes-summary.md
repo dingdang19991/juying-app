@@ -57,6 +57,7 @@
 - TV 模拟器已实际启动验证顶部导航、账号中心的红果登录入口和有效扫码二维码。
 - 旧 Release APK 约 65.6MB，Debug APK 约 85MB。Debug APK 多出的体积主要来自 Debug 测试夹具资源（拆包约 8.4MB）及未经过 Release 优化的 DEX。Release APK 仍约 65.6MB。
 - 正式版使用独立 release 签名密钥；密钥材料保存在 `E:\Tools\android\keystores`，不纳入 Git。新应用 ID 和新签名用于与原版并装，应用数据相互独立。
+- GitHub Actions 正式构建使用同一独立 release 密钥，证书 alias 为 `juying`。
 - Core 全量测试曾观察到 `PluginHostTest.manifestAndBundle` 的完整性断言失败，另有 25 项跳过。该失败不影响已通过的 Android app 单元测试及 APK 构建。
 
 ## Git 提交记录
@@ -85,6 +86,13 @@
 - 仓库简介聚焦 Android 与 Android TV 短剧播放。
 - 将本地 `main` 分支和全部 18 个现有 Git 提交推送到远端，源代码基线为 `d0dcb30`（`Document cumulative project changes`）。
 - 推送内容遵循当前 Git 跟踪状态；忽略的构建输出没有加入仓库。远端 `main` 与本地提交一致。
+
+## Android 正式 Release
+
+- 使用 GitHub Actions 的 Android 专用工作流构建，未再使用本地未完成的 Release 编译。
+- Release 已发布为 [`v1.0.0-android`](https://github.com/dingdang19991/juying-app/releases/tag/v1.0.0-android)，标题为“聚影 Android / Android TV 1.0.0”。
+- Release 为正式公开状态，包含 `juying-1.0.0-android.apk` 和 `SHA256SUMS.txt`。APK SHA-256 为 `d9b48b73320b23a5345114f3bc262742037729ee4ccf461799f8003c268a2dd0`，大小约 65.6 MB。
+- GitHub Actions 已验证 `applicationId=app.juying.android`、`versionName=1.0.0`、`versionCode=100` 和 APK 签名。
 
 ## 平板底部导航
 
