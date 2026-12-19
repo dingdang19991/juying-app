@@ -108,4 +108,5 @@
 
 - Release 开启 R8 代码压缩和资源压缩，APK 从约 65.6 MB 降至约 50.9 MB，减少约 22.47%。
 - 首页、搜索、分类、榜单和漫画滚动监听增加 `distinctUntilChanged()`，减少重复状态更新和无效重组。
+- 首页热度/播放量格式化改用无 `String.format` 分配的数值格式化，减少高频卡片渲染时的对象创建。
 - Debug 单元测试 106 项通过，Release 构建、签名校验、手机 Activity 和 TV Activity 启动检查通过。

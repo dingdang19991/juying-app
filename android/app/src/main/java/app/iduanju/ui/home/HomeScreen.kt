@@ -133,6 +133,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToLong
 
 /** Mirrors iOS HomeSource / HomeTab (HomeView.swift). */
 enum class HomeSource(val label: String) { hongguo("红果"), huangguo("黄果"), ai("AI剧") }
@@ -218,9 +219,14 @@ object BoardCache {
 }
 
 object HomeFmt {
+    private fun compact(value: Long, divisor: Long, suffix: String): String {
+        val tenths = (value.toDouble() * 10.0 / divisor).roundToLong()
+        return "${tenths / 10}.${tenths % 10}$suffix"
+    }
+
     fun count(n: Long): String = when {
-        n >= 100_000_000 -> String.format("%.1f亿", n / 100_000_000.0)
-        n >= 10_000 -> String.format("%.1f万", n / 10_000.0)
+        n >= 100_000_000 -> compact(n, 100_000_000, "亿")
+        n >= 10_000 -> compact(n, 10_000, "万")
         else -> n.toString()
     }
     fun metaLine(s: HGSeries): String = when {
