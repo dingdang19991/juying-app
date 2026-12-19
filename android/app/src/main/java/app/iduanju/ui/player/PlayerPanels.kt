@@ -261,7 +261,9 @@ private fun SpeedPanel(session: PlayerSession, close: () -> Unit) {
     val haptics = app.iduanju.ui.components.rememberHaptics()
     val allSteps = remember { listOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f, 2.5f, 3.0f) }
     val customSpeed = PlayerPrefs.getSpeed(androidx.compose.ui.platform.LocalContext.current)
-    val presets = remember(customSpeed) { listOf(0.75f, 1.0f, 1.25f, 1.5f, 2.0f, customSpeed) }
+    val presets = remember(customSpeed) {
+        listOf(0.75f, 1.0f, 1.25f, 1.5f, 2.0f).filterNot { kotlin.math.abs(it - customSpeed) < 0.01f } + customSpeed
+    }
     val current = if (session.holdLocked) session.holdSpeed else session.speed
     val currentIndex = remember(current) { allSteps.indices.minByOrNull { kotlin.math.abs(allSteps[it] - current) } ?: 2 }
     val isNormal = kotlin.math.abs(current - 1.0f) < 0.01f

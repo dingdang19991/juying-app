@@ -6,6 +6,11 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class AppReleaseMirrorTest {
+    @Test fun updateRepositoryUsesJuyingGithubRepo() {
+        assertEquals("dingdang19991/juying-app", AppRelease.REPO)
+        assertEquals("https://api.github.com/repos/dingdang19991/juying-app/releases?per_page=30", AppRelease.API)
+    }
+
     @Test fun `normalizes valid HTTPS mirror prefixes including trailing hash`() {
         assertNull(AppRelease.normalizeMirrorPrefix("   "))
         assertEquals("https://gh-proxy.com/", AppRelease.normalizeMirrorPrefix("https://gh-proxy.com/#"))
@@ -29,7 +34,7 @@ class AppReleaseMirrorTest {
 
     @Test fun `applies mirror prefix only to official GitHub release hosts`() {
         val api = AppRelease.API
-        val apk = "https://github.com/my-name-is-alan/iDuanJu/releases/download/v1.0.13-android/iDuanJu.apk"
+        val apk = "https://github.com/dingdang19991/juying-app/releases/download/v1.0.13-android/juying-app.apk"
         assertEquals("https://gh-proxy.com/$api", AppRelease.applyMirror(api, "https://gh-proxy.com/"))
         assertEquals("https://gh-proxy.com/$apk", AppRelease.applyMirror(apk, "https://gh-proxy.com/"))
         assertEquals("https://other.example.com/a.apk", AppRelease.applyMirror("https://other.example.com/a.apk", "https://gh-proxy.com/"))

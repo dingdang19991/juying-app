@@ -221,6 +221,7 @@ class PlayerSession internal constructor(
         private set
     var speed by mutableFloatStateOf(PlayerPrefs.getSpeed(ctx))
         private set
+    val configuredCustomSpeed: Float get() = PlayerPrefs.getSpeed(ctx)
     var holding by mutableStateOf(false)
         private set
     var holdSpeed by mutableFloatStateOf(2f)

@@ -31,8 +31,15 @@ import app.iduanju.ui.tv.theme.TvDimens
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** 原版倍速预设。 */
-val PLAYER_SPEEDS = listOf(0.75f, 1f, 1.25f, 1.5f, 2f, 3f)
+/** 常用倍速预设，末项由用户保存的自定义倍速替代。 */
+val PLAYER_SPEEDS = listOf(0.75f, 1f, 1.25f, 1.5f, 2f)
+
+fun playerSpeedOptions(customSpeed: Float): List<Pair<Float, String>> {
+    val presets = PLAYER_SPEEDS.filterNot { abs(it - customSpeed) < 0.01f }
+    return (presets + customSpeed).mapIndexed { index, speed ->
+        speed to if (index == presets.size) "自定义 · " + speedText(speed) else speedText(speed)
+    }
+}
 val TV_DANMAKU_OPACITIES = listOf(0.40f, 0.60f, 0.75f, 0.85f, 1.00f)
 private const val EPISODE_PREFIX = "player-ep"
 
@@ -98,8 +105,8 @@ internal class TvPlayerPanels(private val host: TvOverlayHost, private val sessi
 
     fun speed() {
         if (session.live) return
-        val options = PLAYER_SPEEDS.map { speed ->
-            TvMenuOption("speed:$speed", speedText(speed), isSelected = speed == session.speed) { session.applySpeed(speed) }
+        val options = playerSpeedOptions(session.configuredCustomSpeed).map { (speed, label) ->
+            TvMenuOption("speed:$speed", label, isSelected = speed == session.speed) { session.applySpeed(speed) }
         }
         open(TvOverlaySpec(
             "倍速", "选 1.0× 即恢复原速", autofocusKey = SPEED_MENU_FOCUS_KEY,

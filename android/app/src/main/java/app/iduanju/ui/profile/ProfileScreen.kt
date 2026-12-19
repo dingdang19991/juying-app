@@ -129,7 +129,7 @@ fun ProfileScreen() {
             ) {
                 if (!backupBusy) {
                     val stamp = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())
-                    exportBackupLauncher.launch("i短剧备份-$stamp.${AppBackup.FILE_EXTENSION}")
+                    exportBackupLauncher.launch("聚影备份-$stamp.${AppBackup.FILE_EXTENSION}")
                 }
             }
             RowDivider()
@@ -202,12 +202,18 @@ fun ProfileScreen() {
             }
             RowDivider()
             ActRow("清空播放缓存", ProfileIcons.trash, scope, notify) { withContext(Dispatchers.IO) { java.io.File(ctx.cacheDir, "hg-play").deleteRecursively() }; "播放缓存已清空" }
+            RowDivider()
+            LinkRow("GitHub原作者：my-name-is-alan", ProfileIcons.link, sub = "github.com/my-name-is-alan") {
+                runCatching {
+                    ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/my-name-is-alan")))
+                }.onFailure { notify("无法打开 GitHub") }
+            }
         }
     }
 
     val footerBlock: @Composable () -> Unit = {
         Text(
-            message ?: "所有数据由本机直连上游，观看记录和收藏只保存在本机。\ni短剧 $ver",
+            message ?: "所有数据由本机直连上游，观看记录和收藏只保存在本机。\n聚影 $ver",
             color = if (message != null) c.accent else c.secondary,
             fontSize = 12.sp,
             lineHeight = 18.sp,

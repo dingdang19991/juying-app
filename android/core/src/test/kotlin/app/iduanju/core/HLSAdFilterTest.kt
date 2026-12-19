@@ -82,9 +82,11 @@ class HLSAdFilterTest {
 
     @Test fun toggle() {
         val text = pl(segs("main", 0..9) + "#EXT-X-DISCONTINUITY" + segs("https://bf.example/video/adjump/a", 0..1, 5.0) + "#EXT-X-DISCONTINUITY" + segs("main", 10..19))
-        assertTrue(HLSAdFilter.enabled)
+        assertFalse(HLSAdFilter.enabled)
+        assertTrue(HLSAdFilter.apply(text, base).contains("adjump"))
+        HLSAdFilter.enabled = true
         assertFalse(HLSAdFilter.apply(text, base).contains("adjump"))
         HLSAdFilter.enabled = false
-        try { assertEquals(text, HLSAdFilter.apply(text, base)) } finally { HLSAdFilter.enabled = true }
+        try { assertEquals(text, HLSAdFilter.apply(text, base)) } finally { HLSAdFilter.enabled = false }
     }
 }
