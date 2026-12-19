@@ -35,13 +35,14 @@ import androidx.compose.ui.unit.sp
 import app.iduanju.IdjApp
 import app.iduanju.data.WatchProgress
 import app.iduanju.ui.components.*
+import app.iduanju.ui.home.rootBottomInset
 import app.iduanju.ui.profile.SubPage
 import app.iduanju.ui.theme.IdjThemeColors
 import coil.compose.AsyncImage
 
 /**
  * iOS LibraryListView parity:
- * - 我的收藏: long-press menu (立即播放 / 查看详情 / 移出收藏) + top-right 管理 mode with multi-select, corner ✕ delete,
+ * - 收藏: long-press menu (立即播放 / 查看详情 / 移出收藏) + top-right 管理 mode with multi-select, corner ✕ delete,
  *   and floating glass batch action dock (全选 / 删除所选 / 清空).
  * - 观看历史: rows with progress; ✕ or long press removes a record.
  */
@@ -61,8 +62,7 @@ fun LibraryListScreen(
     var editing by remember { mutableStateOf(false) }
     val selected = remember { mutableStateListOf<String>() }
     val grid = rememberLazyGridState()
-    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val bottom = navBottom + if (fav && editing) 92.dp else 24.dp
+    val bottom = rootBottomInset() + if (fav && editing) 92.dp else 24.dp
 
     val favItems by remember {
         derivedStateOf { lib.favorites.entries.sortedByDescending { it.value.third }.map { Triple(it.key, it.value.first, it.value.second) } }
@@ -88,7 +88,7 @@ fun LibraryListScreen(
                 lib.clearFavorites()
                 editing = false
                 selected.clear()
-                GlassToast.show("已清空我的收藏")
+                GlassToast.show("已清空收藏")
             } else {
                 lib.clearHistory()
             }
@@ -97,8 +97,9 @@ fun LibraryListScreen(
     )
 
     SubPage(
-        title = if (fav) "我的收藏" else "观看历史",
+        title = if (fav) "收藏" else "观看历史",
         onBack = onBack,
+        showBack = false,
         pinned = { grid.firstVisibleItemIndex > 0 || grid.firstVisibleItemScrollOffset > 4 },
         trailing = {
             if (fav && favItems.isNotEmpty()) {
@@ -160,7 +161,7 @@ fun LibraryListScreen(
                     // Floating glass management dock
                     AnimatedVisibility(
                         visible = editing && favItems.isNotEmpty(),
-                        modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp),
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp).padding(bottom = rootBottomInset() + 10.dp),
                         enter = Motion.riseEnter(reduceMotion),
                         exit = Motion.riseExit(reduceMotion),
                     ) {

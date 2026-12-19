@@ -66,7 +66,7 @@ import dev.chrisbanes.haze.hazeSource
  */
 @Composable
 internal fun SubPage(
-    title: String, onBack: () -> Unit, pinned: () -> Boolean, under: Boolean = true, trailing: @Composable () -> Unit = {},
+    title: String, onBack: () -> Unit, pinned: () -> Boolean, under: Boolean = true, showBack: Boolean = true, trailing: @Composable () -> Unit = {},
     content: @Composable BoxScope.(top: Dp) -> Unit,
 ) {
     val haze = remember { HazeState() }
@@ -75,18 +75,18 @@ internal fun SubPage(
     if (under) Box(Modifier.fillMaxSize().background(IdjThemeColors.bg)) {
         val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 44.dp
         Box(Modifier.fillMaxSize().then(if (app.iduanju.ui.components.GlassRenderSafety.canUseHazeBlur) Modifier.hazeSource(haze) else Modifier)) { content(top) }
-        SubPageHeader(title, onBack, on, haze, trailing)
+        SubPageHeader(title, onBack, on, haze, showBack, trailing)
     } else Column(Modifier.fillMaxSize().background(IdjThemeColors.bg)) {
-        SubPageHeader(title, onBack, on, null, trailing)
+        SubPageHeader(title, onBack, on, null, showBack, trailing)
         Box(Modifier.fillMaxWidth().weight(1f)) { content(0.dp) }
     }
 }
 
 @Composable
-private fun SubPageHeader(title: String, onBack: () -> Unit, pinned: Boolean, haze: HazeState?, trailing: @Composable () -> Unit) =
+private fun SubPageHeader(title: String, onBack: () -> Unit, pinned: Boolean, haze: HazeState?, showBack: Boolean, trailing: @Composable () -> Unit) =
     // The empty pointer input keeps taps on the bar from reaching the rows scrolling under it.
     Box(Modifier.fillMaxWidth().dsPinned(pinned, haze).pointerInput(Unit) {}.statusBarsPadding()) {
-        DSNavBar(title, leading = { BackButton(onClick = onBack) }, trailing = trailing)
+        DSNavBar(title, leading = { if (showBack) BackButton(onClick = onBack) }, trailing = trailing)
     }
 
 /** Sub-page scaffold: back button + centred title on the pinned glass header, scrolling column below. */
