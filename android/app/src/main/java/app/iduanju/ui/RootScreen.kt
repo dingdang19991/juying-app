@@ -246,7 +246,7 @@ fun RootScreen(initialRoute: String? = null) {
                                 }
                             },
                     ) {
-                        if (showChromeNav && metrics.useRail) {
+                        if (showChromeNav && metrics.useNavigationRail) {
                             GlassNavigationRail(
                                 selected = tab,
                                 items = navItems,
@@ -522,18 +522,21 @@ fun RootScreen(initialRoute: String? = null) {
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         androidx.compose.animation.AnimatedVisibility(
-                            visible = !metrics.useRail && showGlobalMiniBar,
+                            visible = !metrics.useNavigationRail && showGlobalMiniBar,
                             enter = miniPlayerEnter,
                             exit = miniPlayerExit,
                         ) {
                             CompositionLocalProvider(LocalAnimatedVisibilityScope provides this) {
                                 app.iduanju.music.MusicMiniPlayerBar(
-                                    modifier = Modifier.widthIn(max = 440.dp).fillMaxWidth().padding(horizontal = 14.dp),
+                                    modifier = Modifier
+                                        .widthIn(max = if (metrics.useRail) 560.dp else 440.dp)
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp),
                                 )
                             }
                         }
                         androidx.compose.animation.AnimatedVisibility(
-                            visible = showChromeNav && !metrics.useRail && !fullMusicVisible,
+                            visible = showChromeNav && !metrics.useNavigationRail && !fullMusicVisible,
                             enter = Motion.riseEnter(reduceMotion),
                             exit = Motion.riseExit(reduceMotion),
                         ) {
@@ -545,7 +548,7 @@ fun RootScreen(initialRoute: String? = null) {
                         }
                     }
                     androidx.compose.animation.AnimatedVisibility(
-                        visible = metrics.useRail && showGlobalMiniBar,
+                        visible = metrics.useNavigationRail && showGlobalMiniBar,
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
                             .navigationBarsPadding()
@@ -561,7 +564,7 @@ fun RootScreen(initialRoute: String? = null) {
                     }
                     GlassToastHost(
                         Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
-                            .padding(start = 20.dp, end = 20.dp, bottom = if (showChromeNav && !metrics.useRail) 82.dp else 28.dp),
+                            .padding(start = 20.dp, end = 20.dp, bottom = if (showChromeNav && !metrics.useNavigationRail) 82.dp else 28.dp),
                         backdrop = null,
                     )
                     app.iduanju.music.MusicNowPlayingOverlay(

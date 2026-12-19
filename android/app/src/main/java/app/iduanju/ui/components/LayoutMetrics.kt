@@ -11,7 +11,7 @@ enum class SizeTier { Compact, Medium, Expanded }
  * Unified responsive layout metrics shared across phone, foldable, split-screen, and Android Pad.
  * Breakpoints match iOS `LayoutMetrics` (Compact < 600, Medium 600..<840, Expanded >= 840).
  *
- * Tablet portrait (≈800×1280) lands in Medium, tablet landscape (≈1280×800 minus the rail) in Expanded.
+ * Tablet portrait (≈800×1280) lands in Medium and tablet landscape (≈1280×800) in Expanded.
  */
 @Immutable
 data class LayoutMetrics(
@@ -30,6 +30,8 @@ data class LayoutMetrics(
     val isLandscape: Boolean get() = widthDp > heightDp
     val isUltra: Boolean get() = widthDp >= 1180
     val useRail: Boolean get() = widthDp >= 840
+    /** Tablets use the centered bottom capsule; expanded non-tablet windows keep the side rail. */
+    val useNavigationRail: Boolean get() = useRail && !isTablet
     val railWidth: Dp get() = 72.dp
     val railStartInset: Dp get() = if (useRail) railWidth else 0.dp
     val useTwoPageReader: Boolean get() = widthDp >= 840 && isLandscape

@@ -268,10 +268,10 @@ internal fun ReportScrolled(scrolled: () -> Boolean) {
 @Composable
 internal fun ReportScrolled(list: LazyListState) = ReportScrolled { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 12 }
 
-/** Space the floating tab bar (beside the tablet rail: only the system bar) covers at the bottom of a root page. */
+/** Space the centered bottom capsule covers at the end of root pages. */
 @Composable
 internal fun rootBottomInset(): Dp =
-    WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + if (LocalLayoutMetrics.current.useRail) 8.dp else 72.dp
+    WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + if (LocalLayoutMetrics.current.useNavigationRail) 8.dp else 72.dp
 
 @Composable
 fun HomeScreen(onOpenDetail: (String) -> Unit, onSearch: () -> Unit = {}) {

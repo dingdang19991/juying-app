@@ -117,7 +117,7 @@ fun MusicHomePage(
     val bottomInset = if (isRootTab) rootBottomInset() else 24.dp
 
     val isWideLayout = metrics.useRail && metrics.widthDp >= 760
-    val mainContentWidthDp = (metrics.widthDp - if (metrics.useRail) metrics.railWidth.value.toInt() else 0).coerceAtLeast(320)
+    val mainContentWidthDp = (metrics.widthDp - if (metrics.useNavigationRail) metrics.railWidth.value.toInt() else 0).coerceAtLeast(320)
     val isMediumOrWide = mainContentWidthDp >= 580
     val isShortViewport = !isWideLayout && metrics.heightDp < 740
     val pad: Dp = if (metrics.useRail) 24.dp else 18.dp

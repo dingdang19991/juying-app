@@ -457,7 +457,7 @@ fun GlassTabBar(
 }
 
 /**
- * Vertical floating 72 dp Liquid Glass navigation rail for Expanded tablet / desktop widths (>= 840dp).
+ * Vertical floating navigation rail for expanded non-tablet windows (>= 840dp). Tablets use the bottom capsule.
  *
  * 72 dp slot = 8 dp gutters + a 56 dp glass pill column + independent 48 dp circular search button at top.
  */
