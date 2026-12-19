@@ -80,6 +80,30 @@ class PluginStore(private val ctx: Context,
             extraDomainsCache[it.id] = it.extraDomains
             refreshDanmakuCap(it.id)
         }
+        ensureBuiltInHongguo()
+    }
+
+    /** Installs the Android-bundled Hongguo source on first launch and after a bundled upgrade. */
+    private fun ensureBuiltInHongguo() {
+        val text = runCatching {
+            ctx.assets.open(BUILTIN_HONGGUO_ASSET).use { it.readBytes().toString(Charsets.UTF_8) }
+        }.getOrNull() ?: return
+        val bundle = runCatching { PluginBundle.parse(text) }.getOrElse {
+            android.util.Log.e("idj-plugin", "内置红果插件无效", it)
+            return
+        }
+        if (bundle.manifest.id != BUILTIN_HONGGUO_ID) {
+            android.util.Log.e("idj-plugin", "内置红果插件 ID 不匹配：${bundle.manifest.id}")
+            return
+        }
+        val current = plugins.firstOrNull { it.id == BUILTIN_HONGGUO_ID }
+        val bundleFile = File(root, "$BUILTIN_HONGGUO_ID/bundle.idjplugin")
+        val needsInstall = current == null || !bundleFile.isFile ||
+            PluginManifest.compare(bundle.manifest.version, current.version) > 0
+        if (needsInstall) {
+            runCatching { install(text, origin = "builtin") }
+                .onFailure { android.util.Log.e("idj-plugin", "内置红果插件安装失败", it) }
+        }
     }
 
     val allowInsecureImports: Boolean get() = sp.getBoolean(ALLOW_INSECURE, false)
@@ -709,6 +733,8 @@ class PluginStore(private val ctx: Context,
     }.filterNot { (_, m) -> m.id in NATIVE_BUNDLED_SKIP_IDS }
 
     companion object {
+        private const val BUILTIN_HONGGUO_ID = "com.iduanju.hongguo"
+        private const val BUILTIN_HONGGUO_ASSET = "builtins/hongguo.idjplugin"
         private val NATIVE_BUNDLED_SKIP_IDS = setOf("com.iduanju.hongguo", "com.iduanju.huangguo")
         const val KEY = "stv.plugins.index"
         const val SUBS = "stv.plugins.subscriptions"
