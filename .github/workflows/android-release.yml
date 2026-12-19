@@ -39,7 +39,9 @@ jobs:
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         working-directory: android
-        run: ./gradlew :app:assembleRelease --no-daemon --stacktrace
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleRelease --no-daemon --stacktrace
       - name: Verify package, version, and signature
         run: |
           set -euo pipefail
@@ -71,4 +73,5 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --title "聚影 Android / Android TV 1.0.0" \
             --notes-file docs/releases/v1.0.0-android.md
+
 
