@@ -23,9 +23,10 @@ Android 手机、平板和 Android TV 仅保留视频能力。保留长视频、
 
 - :app:testDebugUnitTest 与 :core:test 通过，合计 304 项，0 failures、0 errors，16 项网络探针跳过。
 - 新增分页测试覆盖每页 10 条、重复页和插件 SID 解包。
-- Release 构建成功，APK 为 11,825,829 bytes，SHA-256 ba76b2ad18a07478d19715e48a3b1093686767198695c9e3641ca80a51475753。
+- Release 构建成功，本地 APK 为 11,825,829 bytes，SHA-256 ba76b2ad18a07478d19715e48a3b1093686767198695c9e3641ca80a51475753；GitHub Release APK 为 11,825,820 bytes，SHA-256 c84018e19390e6b5d29c349debe7ab6832f237066235d4741d24a56eb5bccf6c。
 - APK 通过 applicationId、版本、签名校验，压缩包中未找到音乐、小说、漫画、Telegram、TDLib、Rhino 或 Gson 类/资源。安装到模拟器后手机 MainActivity 与 TV TvActivity 均启动成功。
 
 ## 未覆盖
 
 本轮没有实体平板或实体 Android TV 设备，UI 验收使用现有 Android 模拟器完成。固定六段同步协议的旧小说/Legado段仍保留格式测试，避免破坏跨设备归档读取。
+
