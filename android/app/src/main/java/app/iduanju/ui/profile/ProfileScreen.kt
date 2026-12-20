@@ -92,8 +92,7 @@ fun ProfileScreen() {
     val loginPlugins by remember {
         derivedStateOf {
             val adult = ia.settings.adultUnlocked
-            // Music plugin logins are kept out of the settings account cards.
-            ia.plugins.visible(adult).filter { it.type != "music" && ia.plugins.manifest(it.id)?.login == true }
+            ia.plugins.visible(adult).filter { ia.plugins.manifest(it.id)?.login == true }
         }
     }
     LaunchedEffect(loginPlugins.map { it.id }) {
@@ -308,9 +307,6 @@ fun ProfileScreen() {
             onDismiss = { loginPluginId = null },
             onLoggedIn = { name ->
                 notify("已登录：$name")
-                if (ia.plugins.manifest(pid)?.type == app.iduanju.core.plugin.PluginType.music) {
-                    scope.launch { ia.musicStore.syncCloudPlaylists() }
-                }
             },
         )
     }

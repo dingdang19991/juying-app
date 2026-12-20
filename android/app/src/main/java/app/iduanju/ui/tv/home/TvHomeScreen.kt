@@ -18,6 +18,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.iduanju.core.hongguo.HGSeries
 import app.iduanju.ui.Routes
 import app.iduanju.ui.home.BoardCache
+import app.iduanju.ui.home.HOME_BOARD_ITEM_LIMIT
 import app.iduanju.ui.home.HomeFeedState
 import app.iduanju.ui.tv.TvRoutes
 import app.iduanju.ui.tv.components.LocalTvOverlayHost
@@ -37,7 +38,6 @@ import app.iduanju.ui.tv.theme.TvDimens
 
 private const val CONTINUE_LIMIT = 10
 private const val RANKED_COUNT = 3
-private const val SHELF_CARD_LIMIT = 12
 private const val SHELF_BOARD_LIMIT = 6
 
 /**
@@ -165,7 +165,7 @@ private fun BoardShelves(page: TvHomePage, boards: List<TvHomeBoard>) {
         val items = BoardCache.items[board.id] ?: return@forEachIndexed
         val ranked = index == 0
         val heroOffset = if (ranked && items.size > HERO_PICKS) HERO_PICKS else 0
-        val cards = items.drop(heroOffset).take(SHELF_CARD_LIMIT)
+        val cards = items.drop(heroOffset).take((HOME_BOARD_ITEM_LIMIT - heroOffset).coerceAtLeast(0))
         if (cards.isEmpty()) return@forEachIndexed
         HomeShelfTitle(board.title)
         TvShelf(board.title, shelfScroll("${page.key}:${board.id}"), Modifier.padding(top = TvDimens.spaceSm),

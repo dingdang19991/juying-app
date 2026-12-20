@@ -33,8 +33,8 @@ import javax.crypto.spec.GCMParameterSpec
  * WebDAV multi-device sync (1:1 parity with iOS `WebDAVSync.swift`).
  *
  * Syncs `sync.idjbackup` Android device snapshots containing watch progress,
- * favorites, installed plugins + scripts/storage, subscriptions, Legado sources,
- * novels. Credentials stay in private prefs (password encrypted via Android Keystore) and are never exported.
+ * favorites, installed plugins + scripts/storage and subscriptions. Credentials stay in private prefs
+ * (password encrypted via Android Keystore) and are never exported.
  */
 class WebDAVSync(private val ctx: Context) {
     private val sp = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -172,19 +172,11 @@ class WebDAVSync(private val ctx: Context) {
 
             val outcome = withContext(Dispatchers.IO) { v2Flow(target).syncNow() }
             val mergedRemote = outcome.hasMergedRemote
-            val booksCount = outcome.books
             if (mergedRemote) lastPulled = outcome.pulled
 
             val ia = IdjApp.instance
-            val booksNow = if (booksCount > 0) booksCount else runCatching {
-                app.iduanju.core.novel.NovelCache(java.io.File(ctx.filesDir, "novel-cache-v2")).books().size +
-                    if (java.io.File(ctx.filesDir, "novel-local.txt").exists()) 1 else 0
-            }.getOrDefault(0)
-            val mfCount = ia.musicFreeStore.plugins.size
-            val bookPart = if (booksNow > 0) " · 小说 $booksNow" else ""
-            val mfPart = if (mfCount > 0) " · 音源 $mfCount" else ""
             val msg = (if (mergedRemote) "双向合并完成" else "首次上传完成") +
-                " · 插件 ${ia.plugins.plugins.size} · 进度 ${ia.library.history.size} · 收藏 ${ia.library.favorites.size}$bookPart$mfPart"
+                " · 插件 " + ia.plugins.plugins.size + " · 进度 " + ia.library.history.size + " · 收藏 " + ia.library.favorites.size
             recordStatus(msg, stampDate = true)
             msg
         } catch (e: CancellationException) {

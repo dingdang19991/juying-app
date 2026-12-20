@@ -128,7 +128,7 @@ class PlaybackClock {
 class TrackChoice(val label: String, val detail: String, val selected: Boolean, internal val group: Tracks.Group, internal val index: Int)
 
 /**
- * Everything the one player knows, for every source: short drama, long video, live playlists, novel video
+ * Everything the one player knows for short drama, long video and live playlists.
  * books. It owns loading (resolve → open → first frame), lines and qualities, the first-frame watchdog with automatic
  * switching, progress and the sleep timer; the composables only read it and call it. Main thread only.
  */
@@ -355,12 +355,6 @@ class PlayerSession internal constructor(
 
     internal fun start() {
         current = this
-        app.iduanju.music.AppAudioArbiter.videoHooks = object : app.iduanju.music.AppAudioArbiter.VideoHooks {
-            override fun pauseForMusicTakeover() {
-                player.playWhenReady = false
-            }
-        }
-        app.iduanju.music.AppAudioArbiter.claim(app.iduanju.music.AppAudioArbiter.Owner.VIDEO)
         player.addListener(listener)
         if (!queued) loadDetail()
         pollJob = scope.launch { poll() }
@@ -382,7 +376,6 @@ class PlayerSession internal constructor(
             current = null
             CencStore.focus(null)
             EpisodeCache.abandon(null)
-            app.iduanju.music.AppAudioArbiter.release(app.iduanju.music.AppAudioArbiter.Owner.VIDEO)
         }
         if (!queued) player.release()
     }

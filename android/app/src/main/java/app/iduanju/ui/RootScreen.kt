@@ -22,7 +22,6 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.LiveTv
-import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
@@ -119,10 +118,7 @@ fun RootScreen(initialRoute: String? = null) {
     }
     DisposableEffect(lifecycleOwner, webdav) {
         val obs = androidx.lifecycle.LifecycleEventObserver { _, event ->
-            if (event == androidx.lifecycle.Lifecycle.Event.ON_START) {
-                app.iduanju.music.AppAudioArbiter.appInForeground = true
-            } else if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) {
-                app.iduanju.music.AppAudioArbiter.appInForeground = false
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) {
                 rootScope.launch { webdav.autoSyncIfNeeded() }
             }
         }
@@ -161,7 +157,6 @@ fun RootScreen(initialRoute: String? = null) {
                 smallestWidthDp = cfg.smallestScreenWidthDp,
             )
         }
-        val musicPlayer = app.iduanju.IdjApp.instance.musicPlayer
         val showChromeNav = atRoot
         val navItems = remember(tabKeys, bottomTabLabels) {
             tabKeys.map<String, Pair<String, @Composable (Boolean) -> Unit>> { key ->
@@ -212,15 +207,6 @@ fun RootScreen(initialRoute: String? = null) {
             } else nav.navigate(r)
         }
         val reduceMotion = rememberSystemReduceMotion()
-        val fullMusicVisible = musicPlayer.showFullPlayer && musicPlayer.currentTrack != null
-        var musicDragDismissFraction by remember { mutableFloatStateOf(0f) }
-        val musicOverlayOpenProgress by animateFloatAsState(
-            targetValue = if (fullMusicVisible) 1f else 0f,
-            animationSpec = if (reduceMotion) tween(Motion.REDUCED_FADE) else tween(Motion.EXPAND_FULL, easing = Motion.ContinuityEase),
-            label = "musicOverlayBackdrop",
-        )
-        val effectiveMusicBackdrop = (musicOverlayOpenProgress * (1f - musicDragDismissFraction)).coerceIn(0f, 1f)
-
         val rootBg = IdjThemeColors.bg
         val rootBackdrop = rememberGlassBackdrop(rootBg)
 
@@ -237,14 +223,7 @@ fun RootScreen(initialRoute: String? = null) {
                     Row(
                         Modifier
                             .fillMaxSize()
-                            .background(rootBg)
-                            .graphicsLayer {
-                                if (!reduceMotion && effectiveMusicBackdrop > 0.001f) {
-                                    val s = 1f - 0.06f * effectiveMusicBackdrop // scales smoothly to 0.94f
-                                    scaleX = s
-                                    scaleY = s
-                                }
-                            },
+                            .background(rootBg),
                     ) {
                         if (showChromeNav && metrics.useNavigationRail) {
                             GlassNavigationRail(
@@ -463,74 +442,25 @@ fun RootScreen(initialRoute: String? = null) {
                     }
                     }
 
-                    // Mode c backdrop dim (30% dim synchronized with full music player open & drag-dismiss)
-                    if (effectiveMusicBackdrop > 0.001f) {
-                        Box(
-                            Modifier
-                                .fillMaxSize()
-                                .background(Color.Black.copy(alpha = 0.30f * effectiveMusicBackdrop)),
-                        )
-                    }
-
-                    val showGlobalMiniBar = musicPlayer.shouldShowGlobalMiniBar && !fullMusicVisible
-                    val miniPlayerEnter = fadeIn(tween(if (reduceMotion) Motion.REDUCED_FADE else Motion.SHORT, easing = Motion.ContinuityEase))
-                    val miniPlayerExit = Motion.outgoingFade(Motion.EXPAND_FULL, reduceMotion)
-                    Column(
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = showChromeNav && !metrics.useNavigationRail,
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .windowInsetsPadding(WindowInsets.navigationBars)
                             .padding(bottom = 6.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        enter = Motion.riseEnter(reduceMotion),
+                        exit = Motion.riseExit(reduceMotion),
                     ) {
-                        androidx.compose.animation.AnimatedVisibility(
-                            visible = !metrics.useNavigationRail && showGlobalMiniBar,
-                            enter = miniPlayerEnter,
-                            exit = miniPlayerExit,
-                        ) {
-                            CompositionLocalProvider(LocalAnimatedVisibilityScope provides this) {
-                                app.iduanju.music.MusicMiniPlayerBar(
-                                    modifier = Modifier
-                                        .widthIn(max = if (metrics.useRail) 560.dp else 440.dp)
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 14.dp),
-                                )
-                            }
-                        }
-                        androidx.compose.animation.AnimatedVisibility(
-                            visible = showChromeNav && !metrics.useNavigationRail && !fullMusicVisible,
-                            enter = Motion.riseEnter(reduceMotion),
-                            exit = Motion.riseExit(reduceMotion),
-                        ) {
-                            SwipeableGlassTabBar(
-                                selected = tab,
-                                items = navItems,
-                                onSelect = onSelectTab,
-                            )
-                        }
-                    }
-                    androidx.compose.animation.AnimatedVisibility(
-                        visible = metrics.useNavigationRail && showGlobalMiniBar,
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .navigationBarsPadding()
-                            .padding(end = 20.dp, bottom = 16.dp),
-                        enter = miniPlayerEnter,
-                        exit = miniPlayerExit,
-                    ) {
-                        CompositionLocalProvider(LocalAnimatedVisibilityScope provides this) {
-                            app.iduanju.music.MusicMiniPlayerBar(
-                                modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(),
-                            )
-                        }
+                        SwipeableGlassTabBar(
+                            selected = tab,
+                            items = navItems,
+                            onSelect = onSelectTab,
+                        )
                     }
                     GlassToastHost(
                         Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
                             .padding(start = 20.dp, end = 20.dp, bottom = if (showChromeNav && !metrics.useNavigationRail) 82.dp else 28.dp),
                         backdrop = null,
-                    )
-                    app.iduanju.music.MusicNowPlayingOverlay(
-                        onDismissDragProgress = { musicDragDismissFraction = it },
                     )
                     app.iduanju.update.UpdateDialog(updater)
                     app.iduanju.ui.components.SiteVerifyHostOverlay()

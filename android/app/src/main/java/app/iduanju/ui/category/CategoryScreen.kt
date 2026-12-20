@@ -45,7 +45,9 @@ import app.iduanju.core.hongguo.HGPanel
 import app.iduanju.core.hongguo.HGRankGenre
 import app.iduanju.core.hongguo.HGRankSub
 import app.iduanju.core.hongguo.HGSeries
+import app.iduanju.ui.home.BoardPageCursor
 import app.iduanju.ui.home.HomeFmt
+import app.iduanju.ui.home.collectUniqueBoardPages
 import app.iduanju.ui.home.rootBottomInset
 import app.iduanju.ui.theme.IdjThemeColors
 import coil.compose.AsyncImage
@@ -151,13 +153,16 @@ fun CategoryScreen(onOpenDetail: (String) -> Unit, onSearch: (() -> Unit)? = nul
 
     fun load(reset: Boolean) {
         if (loading && !reset) return
-        if (reset) { items.clear(); nextOffset = 0; session = null; hasMore = false; gen++ }
+        if (reset) { items.clear(); nextOffset = 0; session = null; vm.rankCursor.value = BoardPageCursor(); hasMore = false; gen++ }
         val myGen = gen
         val isFilter = filterMode
         val selectedIds = selected.values.filter { it.isNotEmpty() }.sorted()
-        val seenIds = items.mapNotNull { app.iduanju.core.plugin.PluginVideo.parseSid(it.seriesId)?.second }
         val requestOffset = nextOffset
         val requestSession = session
+        val requestCursor = if (isFilter) {
+            BoardPageCursor(page = maxOf(1, requestOffset / 12 + 1), offset = requestOffset, sessionId = requestSession)
+        } else vm.rankCursor.value
+        val existingItems = items.toList()
         val rPid = activeRankPlugin?.id
         val fPid = activeFilterPlugin?.id
         val catId = activeRankCat?.id.orEmpty()
@@ -166,29 +171,31 @@ fun CategoryScreen(onOpenDetail: (String) -> Unit, onSearch: (() -> Unit)? = nul
         loading = true; err = null
         scope.launch {
             try {
-                val p = withContext(Dispatchers.IO) {
+                val batch = withContext(Dispatchers.IO) {
                     if (!isFilter) {
                         val prov = ia.plugins.video(rPid!!)
-                        val pageNo = if (reset) 1 else maxOf(2, seenIds.size / 12 + 1)
-                        val res = prov.listBoard(catId, page = pageNo, offset = if (reset) null else requestOffset, sessionId = requestSession, seenIds = seenIds)
                         if (rankCats.isEmpty() && prov.categories.isNotEmpty()) {
                             withContext(Dispatchers.Main) {
                                 rankCats.clear()
                                 rankCats.addAll(prov.categories)
                             }
                         }
-                        res
+                        collectUniqueBoardPages(existingItems, requestCursor) { cursor, seen ->
+                            prov.listBoard(catId, cursor.page, cursor.offset, cursor.sessionId, seen)
+                        }
                     } else {
-                        ia.plugins.video(fPid!!).filteredList(selectedIds, requestOffset, requestSession, seenIds)
+                        val prov = ia.plugins.video(fPid!!)
+                        collectUniqueBoardPages(existingItems, requestCursor) { cursor, seen ->
+                            prov.filteredList(selectedIds, cursor.offset, cursor.sessionId, seen)
+                        }
                     }
                 }
                 if (myGen != gen) return@launch
-                val seen = items.mapTo(HashSet()) { it.seriesId }
-                val fresh = p.items.filter { seen.add(it.seriesId) }
-                items.addAll(fresh)
-                nextOffset = p.nextOffset ?: (nextOffset + fresh.size)
-                session = p.sessionId
-                hasMore = p.hasMore && fresh.isNotEmpty()
+                if (!isFilter) vm.rankCursor.value = batch.cursor
+                items.addAll(batch.items)
+                nextOffset = batch.cursor.offset
+                session = batch.cursor.sessionId
+                hasMore = batch.hasMore
             } catch (e: Exception) { if (myGen == gen) err = e.message ?: "加载失败" }
             if (myGen == gen) loading = false
         }
@@ -581,6 +588,7 @@ class CategoryState : androidx.lifecycle.ViewModel() {
     val selected = androidx.compose.runtime.mutableStateMapOf<String, String>()
     val names = androidx.compose.runtime.mutableStateMapOf<String, String>()
     val items = androidx.compose.runtime.mutableStateListOf<HGSeries>()
+    internal val rankCursor = mutableStateOf(BoardPageCursor())
     val nextOffset = androidx.compose.runtime.mutableIntStateOf(0)
     val session = mutableStateOf<String?>(null)
     val hasMore = mutableStateOf(false)

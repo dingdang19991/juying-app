@@ -120,3 +120,10 @@
 - 更新 Android TV WebDAV mock 目录与默认目录 `juying` 对齐，10 项定向同步 instrumentation 全部通过。
 - `:app:testDebugUnitTest` 100 项通过，`:core:test` 250 项通过、24 项可选用例跳过，均无失败。
 - GitHub Actions 已更新 `v1.0.0-android` 发布资产，APK 从上一版 50,880,077 bytes 缩至 12,464,630 bytes，SHA-256 为 `621134cc059ccdd460813f02240a8109d1cd09c60f30589f5660dbca67d2062c`，签名与现有发行证书一致。
+
+## 视频版进一步清理与榜单分页
+
+- 删除 Android/Android TV 小说阅读器、Legado 运行时、音乐播放器、音乐/小说插件类型、服务、账号书架同步与非视频测试。保留视频播放和固定六段同步协议的兼容段名。
+- 移除 Rhino、Gson、OkHttp DoH、xmlpull/KXml2 依赖及许可证条目。APK 包内容扫描未发现这些已删除模块。
+- 找剧分页保存独立游标并跨重复页继续请求，插件榜单 seenIds 统一解包。首页共享缓存每榜收集前 12 条唯一内容，首榜 Hero 与货架合计 12 条。
+- :app:testDebugUnitTest 与 :core:test 共 304 项通过，16 项网络探针跳过，0 failures、0 errors。Release APK 为 11,825,829 bytes，SHA-256 为 ba76b2ad18a07478d19715e48a3b1093686767198695c9e3641ca80a51475753。

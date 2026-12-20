@@ -1,7 +1,5 @@
 package app.iduanju.data
 
-import app.iduanju.music.MusicStore
-import app.iduanju.novel.NovelProgressStore
 import app.iduanju.plugin.PluginStore
 
 /**
@@ -14,7 +12,11 @@ import app.iduanju.plugin.PluginStore
 internal object SyncPrefKeys {
     const val PREFS_IDJ = "idj"
     private const val PREFS_LIBRARY = "library"
-    private const val PREFS_NOVEL = "novel"
+    private val retiredPrefs = setOf("novel", "stv_music_fx_v1", "idj_music_lx", "musicfree", "idj_musicfree")
+    private val retiredMusicKeys = setOf(
+        "stv.music.favorites", "stv.music.recents", "stv.music.playlists", "stv.music.cloudPlaylists",
+        "stv.music.sources", "stv.music.nas", "stv.music.settings", "stv.music.syncMeta",
+    )
     private val retiredFeatureKeys = setOf(
         "stv.tg.channels", "stv.tg.rules", "stv.tg.filterMode", "stv.tg.heuristics", "stv.tg.baseUrl",
         "stv.manga.favorites", "stv.manga.favMeta", "stv.manga.progress", "stv.manga.progressMeta",
@@ -24,27 +26,20 @@ internal object SyncPrefKeys {
     private val deviceLocalKeys = mapOf(
         PREFS_IDJ to setOf(
             "stv.onboarding.done", "update.lastCheck", "update.ignoredTag", "stv.danmaku.did", "stv.danmaku.iid",
-            "hg.purePlayerDevice", "dev.playerSystemProxy", "playbackCacheMB", MusicStore.CLOUD_PLAYLISTS_KEY,
+            "hg.purePlayerDevice", "dev.playerSystemProxy", "playbackCacheMB",
             SettingsStore.KEY_LAST_AUTO_REFRESH_SUBS_AT,
             "stv.cms.sites", "stv.home.showTVBox", "stv.sources.enableCMS", "stv.tvbox.allowJar", "stv.tvbox.blockJarSo",
         ),
-        PREFS_NOVEL to setOf("rankSource"),
     )
-    private val deviceLocalPrefixes = mapOf(
-        PREFS_IDJ to listOf("stv.huangguo."),
-        PREFS_NOVEL to listOf("cloudShelf."),
-    )
+    private val deviceLocalPrefixes = mapOf(PREFS_IDJ to listOf("stv.huangguo."))
 
     private val timestampKeys = mapOf(
         PREFS_LIBRARY to setOf("history", "historyMeta", "fav", "favMeta", "search", "searchMeta"),
         PREFS_IDJ to setOf(
-            MusicStore.FAVORITES_KEY, MusicStore.RECENTS_KEY, MusicStore.PLAYLISTS_KEY,
-            MusicStore.NAS_KEY, MusicStore.SOURCES_KEY, MusicStore.SYNC_META_KEY,
             "stv.contentFilter.cjk", "stv.contentFilter.latin", "stv.contentFilter.nonConsent", "stv.contentFilter.updatedAt",
         ),
-        PREFS_NOVEL to setOf(NovelProgressStore.KEY_BOOK_PROGRESS, NovelProgressStore.KEY_SHELF_META, "last"),
     )
-    private val timestampPrefixes = mapOf(PREFS_NOVEL to listOf("reader.time."))
+    private val timestampPrefixes = emptyMap<String, List<String>>()
 
     /** 插件索引例外：超过便携大小上限的插件只在原生索引里，这部分仍走原生段，见 [ConfigDocWriter]。 */
     private val portableOwnedKeys = mapOf(
@@ -68,7 +63,7 @@ internal object SyncPrefKeys {
 
     /** 参与三方合并的普通设置键。 */
     fun isThreeWayScalar(prefName: String, key: String): Boolean =
-        !(prefName == PREFS_IDJ && key in retiredFeatureKeys) &&
+        prefName !in retiredPrefs && !(prefName == PREFS_IDJ && (key in retiredFeatureKeys || key in retiredMusicKeys || key.startsWith("stv.music."))) &&
             !isDeviceLocal(prefName, key) && !isTimestampMerged(prefName, key) && key !in portableOwnedKeys[prefName].orEmpty()
 
     private fun matches(

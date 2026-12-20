@@ -28,13 +28,9 @@ internal object ConfigSyncNames {
     const val PORTABLE = "portable"
     const val TOMBSTONES = "configTombstones"
     const val NATIVE_PREFS = "androidPrefsBase64"
-    const val LEGADO = "legadoSourcesBase64"
     const val PLUGIN_FILES = "pluginFiles"
     const val HOME_PREFS = "homePrefs"
     const val HOME_FOLDERS = "homeFolders"
-    const val MUSIC = "music"
-    const val PREFER_LX_SOURCE = "preferLXSource"
-    const val PORTABLE_PREFER_LX = "music.preferLXSource"
     const val GROUP_PORTABLE = "portable"
     private const val NATIVE_GROUP_PREFIX = "android:"
     val PORTABLE_SCALARS = listOf("adStripEnabled", "adultUnlocked")
@@ -43,7 +39,6 @@ internal object ConfigSyncNames {
     /** cookies 不参与比较，恢复时沿用原有的 cookie 合并。 */
     val PLUGIN_BUNDLES = CollectionSpec("pluginBundles", listOf("id"), setOf("cookies"))
     val HOME_FOLDER_ITEMS = CollectionSpec("homeFolders", listOf("id"))
-    val LEGADO_SOURCES = CollectionSpec("legadoSources", listOf("bookSourceUrl", "sourceUrl"))
 
     /** portable 段里直接是数组的集合：归档字段名 → 规格。 */
     val PORTABLE_ARRAYS = linkedMapOf(
@@ -63,9 +58,8 @@ internal object ConfigDocExtractor {
         val portable = root.optJSONObject(ConfigSyncNames.PORTABLE) ?: JSONObject()
         ArchiveCodec.decodeNative(root)?.let { native -> addNative(native, groups, collections) }
         addPortable(portable, groups, collections)
-        ArchiveCodec.decodeLegado(root)?.let { collections[ConfigSyncNames.LEGADO_SOURCES.name] = itemsOf(it, ConfigSyncNames.LEGADO_SOURCES) }
         val tombstones = SyncDocumentJson.parseTombstones(portable.optJSONObject(ConfigSyncNames.TOMBSTONES)).toMutableMap().apply {
-            listOf("tgChannels", "mangaFavorites", "mangaFavMeta", "mangaProgress", "mangaProgressMeta").forEach(::remove)
+            listOf("tgChannels", "mangaFavorites", "mangaFavMeta", "mangaProgress", "mangaProgressMeta", "legadoSources", "novelBooks", "novelProgress", "music", "musicFreePlugins", "musicFreeSubscriptions").forEach(::remove)
         }
         return SyncDocument(groups, collections.filterValues { it.isNotEmpty() }, tombstones)
     }
@@ -104,9 +98,6 @@ internal object ConfigDocExtractor {
             }
         }
         val scalars = LinkedHashMap(selectedValues(portable, ConfigSyncNames.PORTABLE_SCALARS))
-        portable.optJSONObject(ConfigSyncNames.MUSIC)?.let { music ->
-            CanonicalJson.field(music, ConfigSyncNames.PREFER_LX_SOURCE)?.let { scalars[ConfigSyncNames.PORTABLE_PREFER_LX] = it }
-        }
         groups[ConfigSyncNames.GROUP_PORTABLE] = SyncGroup(isComplete = false, values = scalars)
     }
 
@@ -122,16 +113,9 @@ internal object ConfigDocExtractor {
 
 /** 归档里几段 Base64 内容的编解码（纯 JVM，不依赖 android.util.Base64，便于单测）。 */
 internal object ArchiveCodec {
-    private const val BYTE_ORDER_MARK = "﻿"
     private const val STRING_TYPE = "s"
 
     fun decodeNative(root: JSONObject): JSONObject? = decodeObject(root.optString(ConfigSyncNames.NATIVE_PREFS))
-
-    /** 书源可能是数组，也可能是单个对象（与 AppBackup.mergeLegadoSources 一致）。 */
-    fun decodeLegado(root: JSONObject): JSONArray? {
-        val text = decodeText(root.optString(ConfigSyncNames.LEGADO))?.trim()?.removePrefix(BYTE_ORDER_MARK) ?: return null
-        return runCatching { if (text.startsWith("[")) JSONArray(text) else JSONArray().put(JSONObject(text)) }.getOrNull()
-    }
 
     /** 原生设置的一项 `{"t":"s","v":"[...]"}` 里的数组。 */
     fun entryArray(entry: JSONObject?): JSONArray? {

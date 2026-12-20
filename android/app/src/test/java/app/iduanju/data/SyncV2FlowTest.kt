@@ -194,9 +194,7 @@ class SyncV2FlowTest {
 
     @Test
     fun pushOnlyKeepsPeerSegmentsAndSkipsUnchangedPut() = runBlockingTest {
-        val peer = remoteArchive()
-            .put("defaultsPlistBase64", b64("peer-plist"))
-            .put("novelFiles", org.json.JSONObject().put("ios/book.epub", b64("epub")))
+        val peer = remoteArchive().put("defaultsPlistBase64", b64("peer-plist"))
         transport.storeV1(textBytes(peer))
         flow.syncNow()
         transport.reset()
@@ -204,7 +202,6 @@ class SyncV2FlowTest {
         assertEquals("无变化时仅上传必须零 PUT", 0, flow.pushOnly())
         assertTrue("仅上传零变化不得有任何 PUT：${transport.log}", transport.log.none { it.startsWith("PUT") })
         assertNotNull("pushOnly 也要保留对端 plist", gateway.lastExportCarryover?.defaultsPlistBase64)
-        assertTrue("pushOnly 也要保留对端小说文件", gateway.lastExportCarryover?.extraNovelFiles?.containsKey("ios/book.epub") == true)
     }
 
     @Test

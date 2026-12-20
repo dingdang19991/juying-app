@@ -76,6 +76,7 @@ class PluginStore(private val ctx: Context,
     init {
         allowInsecureURLs = sp.getBoolean(ALLOW_INSECURE, false)
         try { val a = JSONArray(sp.getString(KEY, "[]")); for (i in 0 until a.length()) plugins.add(Installed.of(a.getJSONObject(i))) } catch (_: Exception) {}
+        if (plugins.removeAll { !isPlayableVideoType(it.type) }) save()
         plugins.forEach {
             extraDomainsCache[it.id] = it.extraDomains
             refreshDanmakuCap(it.id)
@@ -145,11 +146,6 @@ class PluginStore(private val ctx: Context,
             isPlayableVideoType(it.type) && (capability == null || hasCapability(it.id, capability))
         }
 
-    fun musicPlugins(capability: String? = null): List<Installed> =
-        plugins.filter {
-            it.enabled && it.type == "music" && (capability == null || hasCapability(it.id, capability))
-        }
-
     private fun refreshDanmakuCap(id: String, bundle: PluginBundle? = null) {
         if (bundle != null) {
             manifestCache[id] = bundle.manifest
@@ -187,6 +183,7 @@ class PluginStore(private val ctx: Context,
         onMainSync {
             plugins.clear()
             runCatching { val a = JSONArray(sp.getString(KEY, "[]")); for (i in 0 until a.length()) plugins.add(Installed.of(a.getJSONObject(i))) }
+            if (plugins.removeAll { !isPlayableVideoType(it.type) }) save()
             plugins.forEach {
                 extraDomainsCache[it.id] = it.extraDomains
                 refreshDanmakuCap(it.id)
@@ -573,14 +570,7 @@ class PluginStore(private val ctx: Context,
     }
 
     /** Novel plugin runtime (shares the QuickJS instance with [video]) — idj1 `type: "novel"`. */
-    fun novel(id: String): PluginNovel = PluginNovel(video(id).inst)
-
     /** Enabled `type: "novel"` plugins, optionally filtered by a declared capability (e.g. `accountBookshelf`). */
-    fun novelPlugins(adultUnlocked: Boolean = false, capability: String? = null): List<Installed> =
-        visible(adultUnlocked).filter {
-            it.type == "novel" && (capability == null || hasCapability(it.id, capability))
-        }
-
     /** Media allow-list for idjimg:// refs (manifest media + http + extra domains); null when the plugin is missing or disabled. */
     fun mediaPolicy(id: String): app.iduanju.core.plugin.DomainPolicy? {
         if (plugins.none { it.id == id && it.enabled }) return null
@@ -755,13 +745,10 @@ class PluginStore(private val ctx: Context,
         }
         private val KNOWN_OPTIONAL_EXPORTS = listOf(
             "danmaku", "filterPanel", "peopleRank", "person", "suggestions",
-            "charts", "playlists", "searchPlaylists", "playlistDetail", "daily", "fm", "lyrics", "artist", "album", "accountPlaylists",
             "authQrStart", "authQrPoll",
             "accountProfile", "accountLogout", "accountHistory", "accountReportProgress",
             "accountFavorites", "accountSetFavorite",
             // type: "novel" (SPEC_ZH §6.6)
-            "chapters", "content", "contentBatch", "reviews", "paragraphComments", "audioPlay",
-            "accountBookshelf", "accountSetBookshelf", "accountReportNovelProgress",
         )
         private val http: okhttp3.OkHttpClient get() = app.iduanju.core.plugin.PluginInstallHttp.client
 

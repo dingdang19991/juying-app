@@ -24,11 +24,12 @@ class ConfigSyncAdapterTest {
         assertTrue(idj.isComplete)
         assertEquals(setOf("stv.danmaku.opacity"), idj.values.keys)
         assertEquals(setOf("lineChoice"), doc.groups.getValue("android:library").values.keys)
-        assertEquals(setOf("reader.offset.s|u.3"), doc.groups.getValue("android:novel").values.keys)
         assertTrue(AppBackup.BACKUP_PREFS.all { doc.groups.containsKey("android:$it") })
         assertTrue(doc.collections.keys.none { it.contains("tg") || it.contains("manga") })
         assertFalse(SyncPrefKeys.isThreeWayScalar("idj", "stv.tg.channels"))
         assertFalse(SyncPrefKeys.isThreeWayScalar("idj", "stv.manga.favorites"))
+        assertFalse(SyncPrefKeys.isThreeWayScalar("idj", "stv.music.favorites"))
+        assertFalse(SyncPrefKeys.isThreeWayScalar("novel", "reader.offset.old"))
     }
 
     @Test
@@ -67,6 +68,7 @@ class ConfigSyncAdapterTest {
         assertFalse(idj.has("gate.adult"))
         assertFalse(idj.has("stv.tg.rules"))
         assertFalse(idj.has("stv.manga.favorites"))
+        assertFalse(idj.has("stv.music.favorites"))
         assertEquals(listOf("big"), pluginIndexIds(idj))
         assertTrue(decodeNative(remote).getJSONObject("library").has("history"))
     }
@@ -83,23 +85,6 @@ class ConfigSyncAdapterTest {
 
         assertRetiredFieldsRemoved(remote.getJSONObject("portable"))
         assertFalse(remote.getJSONObject("portable").getJSONObject("configTombstones").has("tgChannels"))
-    }
-
-    @Test
-    fun preferLXSourceSurvivesStaleRemoteAndAdoptsRemoteChange() {
-        val baseArchive = archive(nativePrefs(), portable().put("music", JSONObject().put("preferLXSource", true)))
-        val base = SyncBaseline.hash(ConfigDocExtractor.extract(baseArchive))
-        val localOff = ConfigDocExtractor.extract(archive(nativePrefs(), portable().put("music", JSONObject().put("preferLXSource", false))))
-        val staleRemote = archive(nativePrefs(), portable().put("music", JSONObject().put("preferLXSource", true)))
-        val mergedLocal = merger.merge(localOff, base, ConfigDocExtractor.extract(staleRemote), NOW)
-        ConfigDocWriter.apply(staleRemote, mergedLocal)
-        assertFalse(staleRemote.getJSONObject("portable").getJSONObject("music").getBoolean("preferLXSource"))
-
-        val localUnchanged = ConfigDocExtractor.extract(baseArchive)
-        val remoteOff = archive(nativePrefs(), portable().put("music", JSONObject().put("preferLXSource", false)))
-        val mergedRemote = merger.merge(localUnchanged, base, ConfigDocExtractor.extract(remoteOff), NOW)
-        ConfigDocWriter.apply(remoteOff, mergedRemote)
-        assertFalse(remoteOff.getJSONObject("portable").getJSONObject("music").getBoolean("preferLXSource"))
     }
 
     @Test
@@ -125,6 +110,7 @@ class ConfigSyncAdapterTest {
             .put("stv.tg.filterMode", stringEntry("fold"))
             .put("stv.manga.favorites", stringEntry("[]"))
             .put("stv.manga.progress", stringEntry("[]"))
+            .put("stv.music.favorites", stringEntry("[]"))
             .put("gate.adult", JSONObject().put("t", "b").put("v", true))
             .put("stv.danmaku.opacity", JSONObject().put("t", "f").put("v", 0.5))
             .put("stv.onboarding.done", JSONObject().put("t", "b").put("v", true)))
@@ -142,6 +128,11 @@ class ConfigSyncAdapterTest {
         .put("mangaFavMeta", JSONObject())
         .put("mangaProgress", JSONArray())
         .put("mangaProgressMeta", JSONObject())
+        .put("music", JSONObject().put("favorites", JSONArray()).put("preferLXSource", true))
+        .put("novelBooks", JSONArray())
+        .put("novelProgress", JSONArray())
+        .put("novelMeta", JSONObject())
+        .put("legadoSourcesBase64", Base64Codec.encode("[]".toByteArray()))
         .put("configTombstones", JSONObject().put("tgChannels", JSONObject().put("old-channel", NOW)))
         .put("pluginBundles", JSONArray().put(JSONObject().put("id", "p1").put("enabled", true).put("bundleText", "{}")
             .put("cookies", JSONArray().put(JSONObject().put("name", "sid")))))
@@ -151,7 +142,7 @@ class ConfigSyncAdapterTest {
         .put("adultUnlocked", false)
 
     private fun assertRetiredFieldsRemoved(portable: JSONObject) {
-        for (key in listOf("tgChannels", "mangaFavorites", "mangaFavMeta", "mangaProgress", "mangaProgressMeta")) {
+        for (key in listOf("tgChannels", "mangaFavorites", "mangaFavMeta", "mangaProgress", "mangaProgressMeta", "music", "novelBooks", "novelProgress", "novelMeta")) {
             assertFalse("$key must not be written to 1.0.0 archives", portable.has(key))
         }
     }

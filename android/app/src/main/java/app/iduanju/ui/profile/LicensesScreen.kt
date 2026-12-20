@@ -24,7 +24,6 @@ fun LicensesScreen(onBack: () -> Unit) {
         license("Coil", "Apache License 2.0", "封面与图片加载。")
         license("Kotlin · kotlinx.coroutines", "Apache License 2.0 · JetBrains", null)
         license("QuickJS", "MIT License", "插件脚本运行时（经 QuickJS 包装库），沙箱封装为本应用代码。")
-        license("Gson 2.11.0", "Apache License 2.0 · Google Inc.", "JSON 序列化库，未修改；来源 github.com/google/gson。")
         license("hongguo-open-player", "GPL-3.0-only · zfdang (commit 3f687c5)",
             "红果播放签名（Argus 551 / Ladon）参考其 src/server/native/argus.js 移植，Android 与 Android TV 共用。")
         license("红果当前播放器签名", "Apache-2.0 变换来源 · OpenHongguo 05aa580 / gateway 0613b49",

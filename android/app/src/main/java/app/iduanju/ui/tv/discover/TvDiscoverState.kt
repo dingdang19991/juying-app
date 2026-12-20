@@ -7,6 +7,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.iduanju.core.hongguo.HGPanel
 import app.iduanju.core.hongguo.HGSeries
+import app.iduanju.ui.home.BoardPageCursor
+import app.iduanju.ui.home.collectUniqueBoardPages
 import app.iduanju.ui.tv.source.TvSource
 import kotlinx.coroutines.CancellationException
 
@@ -90,15 +92,16 @@ class TvDiscoverState : androidx.lifecycle.ViewModel() {
         rankLoading = true
         rankError = null
         try {
-            val response = source.rank(board, rankPage, rankOffset, rankSession, rankItems.map { it.seriesId })
+            val batch = collectUniqueBoardPages(
+                existingItems = rankItems,
+                cursor = BoardPageCursor(rankPage, rankOffset ?: 0, rankSession),
+            ) { cursor, seen -> source.rank(board, cursor.page, cursor.offset, cursor.sessionId, seen) }
             if (generation != rankGeneration) return
-            val seen = rankItems.mapTo(hashSetOf()) { it.seriesId }
-            val fresh = response.items.filter { seen.add(it.seriesId) }
-            rankItems = rankItems + fresh
-            rankHasMore = response.hasMore && fresh.isNotEmpty()
-            rankPage++
-            rankOffset = response.nextOffset
-            rankSession = response.sessionId ?: rankSession
+            rankItems = rankItems + batch.items
+            rankHasMore = batch.hasMore
+            rankPage = batch.cursor.page
+            rankOffset = batch.cursor.offset
+            rankSession = batch.cursor.sessionId
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

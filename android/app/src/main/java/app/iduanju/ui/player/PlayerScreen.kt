@@ -38,7 +38,7 @@ import app.iduanju.ui.theme.IdjTheme
 import kotlinx.coroutines.delay
 
 /**
- * The player of the app: short drama, long video, live playlists and (with [queue]) novel video books.
+ * The player of the app for short drama, long video and live playlists.
  *
  * [startEp] is the episode number (`HGEpisode.ep`), the channel number of live lists. Playback itself lives in
  * [PlayerSession], which survives recompositions and rotation; this composable only lays out surface, gestures, chrome
@@ -68,10 +68,6 @@ private fun PlayerContent(seriesId: String, startEp: Int, onBack: () -> Unit, qu
     val pip = remember(session, activity) { PlayerPip(ctx, activity, session, ui) }
     val switchSeries by rememberUpdatedState(onSwitchSeries)
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
-    DisposableEffect(Unit) {
-        app.iduanju.IdjApp.instance.musicPlayer.enterImmersive("video")
-        onDispose { app.iduanju.IdjApp.instance.musicPlayer.leaveImmersive("video") }
-    }
     DisposableEffect(session, lifecycleOwner, activity) {
         session.beforePrepare = { enhance.sync(activity); enhance.install() }
         session.onEffectFailure = { enhance.onFailure() }

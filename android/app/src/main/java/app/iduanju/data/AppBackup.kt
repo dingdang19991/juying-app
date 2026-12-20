@@ -4,29 +4,9 @@ import android.content.Context
 import android.util.Base64
 import app.iduanju.IdjApp
 import app.iduanju.core.hls.HLSAdFilter
-import app.iduanju.core.novel.LegadoCookies
-import app.iduanju.core.novel.LegadoLogin
-import app.iduanju.core.novel.LegadoReplaceStore
-import app.iduanju.core.novel.NovelCache
-import app.iduanju.core.novel.NovelChapter
-import app.iduanju.core.novel.NovelHit
 import app.iduanju.core.plugin.DomainRule
 import app.iduanju.core.plugin.PluginBundle
 import app.iduanju.core.plugin.PluginSubscription
-import app.iduanju.music.LXDeclaredPlatform
-import app.iduanju.music.LXMusicSourceConfig
-import app.iduanju.music.MusicEntitlement
-import app.iduanju.music.MusicFreePluginConfig
-import app.iduanju.music.MusicFreeSubscription
-import app.iduanju.music.MusicNASConfig
-import app.iduanju.music.MusicPlaylist
-import app.iduanju.music.MusicSourceKind
-import app.iduanju.music.MusicSourcePref
-import app.iduanju.music.MusicStore
-import app.iduanju.music.MusicSyncMeta
-import app.iduanju.music.MusicTrack
-import app.iduanju.novel.NovelProgressStore
-import app.iduanju.novel.NovelSyncBus
 import app.iduanju.plugin.PluginStore
 import app.iduanju.ui.home.BoardCache
 import app.iduanju.ui.home.HomeCacheRevision
@@ -38,8 +18,6 @@ import app.iduanju.ui.home.homeRefreshGate
 import app.iduanju.ui.home.toFingerprint
 import app.iduanju.ui.profile.invalidateActorRanking
 import app.iduanju.ui.search.clearSearchHotCache
-import com.google.gson.Gson
-import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -65,7 +43,6 @@ object AppBackup {
         val plugins: Int = 0,
         val favorites: Int = 0,
         val history: Int = 0,
-        val bookSources: Int = 0,
         val books: Int = 0,
         /** 本次真正从云端拉下来的观看进度（远端比本地新或本地没有），电视端「最近一次从云端合并」用它接着看。 */
         val pulled: List<WatchProgress> = emptyList(),
@@ -76,7 +53,6 @@ object AppBackup {
                 if (plugins > 0) parts += "插件 $plugins 个"
                 if (favorites > 0) parts += "收藏 $favorites 部"
                 if (history > 0) parts += "历史 $history 条"
-                if (bookSources > 0) parts += "书源 $bookSources 个"
                 if (books > 0) parts += "书籍 $books 本"
                 return if (parts.isEmpty()) "已恢复备份设置" else "已恢复：" + parts.joinToString(" · ")
             }
@@ -94,15 +70,6 @@ object AppBackup {
         val obj = JSONObject(String(decodeArchive(rawData), Charsets.UTF_8))
         val plist = obj.optString("defaultsPlistBase64", "").takeIf { it.isNotEmpty() }
         val pluginsIndex = obj.optString("pluginsIndexBase64", "").takeIf { it.isNotEmpty() }
-        val extraNovels = LinkedHashMap<String, String>()
-        obj.optJSONObject("novelFiles")?.let { nf ->
-            nf.keys().forEach { k ->
-                if (isSafeRelativePath(k) && k != "novel-local.txt" && !k.startsWith("android-books/")) {
-                    val v = nf.optString(k, "")
-                    if (v.isNotEmpty()) extraNovels[k] = v
-                }
-            }
-        }
         val extraPlugins = LinkedHashMap<String, Map<String, String>>()
         obj.optJSONObject("pluginFiles")?.let { pf ->
             pf.keys().forEach { dir ->
@@ -121,12 +88,9 @@ object AppBackup {
         RemoteCarryover(
             defaultsPlistBase64 = plist,
             pluginsIndexBase64 = pluginsIndex,
-            extraNovelFiles = extraNovels,
             extraPluginFiles = extraPlugins,
         )
     }.getOrNull()
-
-    internal val gson = Gson()
 
     class BackupException(message: String) : Exception(message)
 
@@ -139,7 +103,7 @@ object AppBackup {
         return false
     }
 
-    internal val BACKUP_PREFS = listOf("idj", "library", "novel", "danmaku", "player", "stv_music_fx_v1", "idj_player_prefs")
+    internal val BACKUP_PREFS = listOf("idj", "library", "danmaku", "player", "idj_player_prefs")
 
     suspend fun createBackupData(ctx: Context, preserving: RemoteCarryover? = null): ByteArray {
         val root = createBackupJson(ctx, preserving)

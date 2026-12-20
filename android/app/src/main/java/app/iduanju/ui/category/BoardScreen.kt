@@ -43,6 +43,8 @@ import app.iduanju.ui.components.PosterSkeleton
 import app.iduanju.ui.components.continuitySharedElement
 import app.iduanju.ui.components.dsPinned
 import app.iduanju.ui.home.BoardSpec
+import app.iduanju.ui.home.BoardPageCursor
+import app.iduanju.ui.home.collectUniqueBoardPages
 import app.iduanju.ui.theme.IdjThemeColors
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
@@ -86,14 +88,16 @@ fun BoardScreen(board: BoardSpec, onBack: () -> Unit, onOpenDetail: (String) -> 
         loading = true; err = null
         vm.viewModelScope.launch {
             try {
-                val p = withContext(Dispatchers.IO) { board.fetch(page = page, offset = nextOffset, sessionId = sessionId, seenIds = items.map { it.seriesId }) }
-                val seen = items.mapTo(HashSet()) { it.seriesId }
-                val fresh = p.items.filter { seen.add(it.seriesId) }
-                items.addAll(fresh)
-                page += 1
-                nextOffset = p.nextOffset ?: (nextOffset + fresh.size)
-                if (!p.sessionId.isNullOrEmpty()) sessionId = p.sessionId
-                hasMore = p.hasMore && fresh.isNotEmpty()
+                val batch = withContext(Dispatchers.IO) {
+                    collectUniqueBoardPages(items.toList(), BoardPageCursor(page, nextOffset, sessionId)) { cursor, seen ->
+                        board.fetch(cursor.page, cursor.offset, cursor.sessionId, seen)
+                    }
+                }
+                items.addAll(batch.items)
+                page = batch.cursor.page
+                nextOffset = batch.cursor.offset
+                sessionId = batch.cursor.sessionId
+                hasMore = batch.hasMore
             } catch (e: Exception) { err = (e as? app.iduanju.core.plugin.PluginException)?.friendly ?: (e.message ?: "加载失败") }
             loading = false
         }

@@ -16,6 +16,8 @@
 - 开源许可页和 THIRD_PARTY_NOTICES.md 已按 1.0.0 Android / Android TV 依赖重整。
 - Android / Android TV 已删除独立漫画 reader/provider、漫画插件类型与 Telegram / TDLib 浏览、账号、图片和媒体路由。保留红果漫剧、直播/M3U/TVBox、小说行内插图和通用插件图片变换。
 - 新建 WebDAV 同步归档不再写漫画与 Telegram 字段；旧归档导入和同步写回会丢弃这些字段与墓碑。
+- Android / Android TV 已进一步收敛为视频版，删除小说阅读器、音乐播放器、音乐/小说插件类型、Rhino/Gson/DoH/XMLPull 依赖。Media3 视频音频焦点、红果漫剧、长视频、直播、M3U/TVBox 和视频插件保留。
+- 找剧榜单改为独立 page/offset/session 游标，去重后继续抓取后续页。手机与 TV 首页榜单共享前 12 条唯一短剧缓存，首榜按 Hero 5 + 货架 7 展示。
 
 ## 验证
 
@@ -24,3 +26,4 @@
 - JDK 21 下 `:app:assembleRelease` 通过。本地 APK 为 12,464,677 bytes，签名 SHA-256 为 `7d28c6c082c48b8244a1ed1ad80352a2379f94dba2154e3d2050f93bb46a0473`。
 - GitHub Actions Android Release 工作流成功更新 `v1.0.0-android`。正式资产为 12,464,630 bytes，SHA-256 为 `621134cc059ccdd460813f02240a8109d1cd09c60f30589f5660dbca67d2062c`，applicationId 为 `app.juying.android`，版本为 `1.0.0` / code `100`，签名与本地构建一致。
 - 从 GitHub Release 下载的 APK 通过 SHA-256、签名和包信息校验，并在模拟器启动 `MainActivity` 与 TV `TvActivity`。本记录不代表平板或实体电视实机验收。
+- 本轮 Release APK 为 11,825,829 bytes，SHA-256 为 ba76b2ad18a07478d19715e48a3b1093686767198695c9e3641ca80a51475753。APK 包内未发现音乐、小说、漫画、Telegram、TDLib、Rhino 或 Gson 类/资源。

@@ -13,7 +13,7 @@ import org.json.JSONObject
 /**
  * 恢复 R' 之前把本机对齐到合并结果 M（规格「删除本机存在但 M 里没有的条目和键」）：
  * - 原生设置：删掉 M 里没有的键；
- * - 存在原生设置里的集合（插件订阅、书源）：直接写成 M，恢复时的并集合并就不会把删掉的加回来；
+ * - 存在原生设置里的集合（插件订阅）：直接写成 M，恢复时的并集合并就不会把删掉的加回来；
  * - 插件：通过各自的 store 删除 M 里没有的条目。
  */
 internal object ConfigLocalApplier {
@@ -32,7 +32,6 @@ internal object ConfigLocalApplier {
         withContext(Dispatchers.IO) {
             removeNativeKeys(ctx, local, merged)
             writePrefsCollections(ctx, local, merged)
-            writeLegadoSources(ctx, local, merged)
             removedIds(local, merged, ConfigSyncNames.PLUGIN_BUNDLES).forEach { app.plugins.remove(it) }
         }
     }
@@ -64,13 +63,4 @@ internal object ConfigLocalApplier {
         editor.commit()
     }
 
-    private fun writeLegadoSources(ctx: Context, local: SyncDocument, merged: SyncDocument) {
-        val name = ConfigSyncNames.LEGADO_SOURCES.name
-        if (local.collections[name] == merged.collections[name]) return
-        val sources = ConfigDocWriter.toArray(merged.collections[name]).toString()
-        ctx.getSharedPreferences(NOVEL_PREFS, Context.MODE_PRIVATE).edit().putString(LEGADO_SOURCES_KEY, sources).commit()
-    }
-
-    private const val NOVEL_PREFS = "novel"
-    private const val LEGADO_SOURCES_KEY = "sources"
 }

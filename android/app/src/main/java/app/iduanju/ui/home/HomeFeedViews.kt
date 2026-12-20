@@ -528,16 +528,9 @@ private fun BoardShelf(b: BoardSpec, first: Boolean, onOpen: (String) -> Unit) {
     val useTabletMatrix = first && metrics.tier != SizeTier.Compact
     val cols = metrics.posterCols
     // 第一个榜单一律跳过 hero 里已展示的剧；平板端首榜按列数整行截断为无框海报矩阵，消除第二行大面积空位。
-    val list = remember(items, first, useTabletMatrix, cols, metrics.shelfItemCount) {
-        val rem = items?.drop(if (first) HERO_PICKS else 0)
-        if (rem == null) null
-        else if (useTabletMatrix) {
-            val fullRows = (rem.size / cols) * cols
-            val count = if (fullRows > 0) minOf(fullRows, cols * 2) else cols
-            rem.take(count)
-        } else {
-            rem.take(metrics.shelfItemCount)
-        }
+    val list = remember(items, first) {
+        val heroOffset = if (first) HERO_PICKS else 0
+        items?.drop(heroOffset)?.take((HOME_BOARD_ITEM_LIMIT - heroOffset).coerceAtLeast(0))
     }
     val cell = metrics.shelfCardWidth
     val gap = if (metrics.tier == SizeTier.Compact) 10.dp else 14.dp

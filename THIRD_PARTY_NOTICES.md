@@ -12,7 +12,6 @@
 - **Haze 1.5.0** — Apache License 2.0。用于液态玻璃和背景材质效果，作者 Chris Banes。
 - **Coil 2.7.0** — Apache License 2.0。用于封面与图片加载。
 - **Kotlin / kotlinx.coroutines 1.9.0** — Apache License 2.0。用于 Kotlin 运行时和协程。
-- **Gson 2.11.0** — Apache License 2.0。用于 JSON 序列化，来源为 github.com/google/gson。
 - **desugar_jdk_libs_nio 2.1.5** — Apache License 2.0。用于旧版 Android 的 Java API 兼容。
 
 ## JavaScript 插件运行时

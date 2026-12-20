@@ -8,8 +8,7 @@ import java.security.MessageDigest
 /** idj1 plugin manifest (docs/plugins/SPEC_ZH.md) — 1:1 with iOS PluginManifest. Only idj1 is accepted. */
 enum class PluginType(val label: String, val required: List<String>) {
     video("长视频", listOf("detail", "play")), shortdrama("短剧", listOf("detail", "play")),
-    live("直播", listOf("play")),
-    music("音乐", listOf("play")), novel("小说", listOf("detail", "chapters", "content"));
+    live("直播", listOf("play"));
 }
 
 class PluginException(val code: String, message: String) : Exception(message) {
@@ -100,7 +99,7 @@ data class PluginManifest(
                 }
             }
         }
-        if (type == null) p += "type 只能是 video/shortdrama/live/music/novel"
+        if (type == null) p += "type 只能是 video/shortdrama/live"
         type?.required?.forEach { if (it !in capabilities) p += "type=${type.name} 必须实现 $it" }
         for (s in settings) {
             if (!Regex("^[a-zA-Z][a-zA-Z0-9_]{0,31}$").matches(s.key)) p += "settings.key 不合法：${s.key}"

@@ -529,7 +529,7 @@ class SettingsStore(ctx: Context) {
             if (t.startsWith("site:")) return t.removePrefix("site:")
             if (t.startsWith("builtin:")) return t.removePrefix("builtin:")
             if (t.startsWith("plugin:")) return t
-            if (t in setOf("hongguo", "channels", "manga", "novel", "music")) return t
+            if (t in setOf("hongguo", "channels", "manga")) return t
             return "plugin:$t"
         }
     }

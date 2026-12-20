@@ -31,8 +31,10 @@ class PluginHostTest {
         assertTrue(bad.problems().any { it.startsWith("id") }); assertTrue(bad.problems().any { it.startsWith("域名格式不对") })
         val noPlay = PluginManifest.decode(manifestJSON.replace("\"play\"]", "\"search\"]"))
         assertTrue(noPlay.problems().contains("type=video 必须实现 play"))
-        val comicManifest = manifestJSON.replace("\"video\"", "\"comic\"")
-        assertTrue(PluginManifest.decode(comicManifest).problems().any { it.startsWith("type 只能是") })
+        for (type in listOf("comic", "telegram", "music", "novel")) {
+            val unsupported = manifestJSON.replace("\"video\"", "\"$type\"")
+            assertTrue("Android must reject $type plugins", PluginManifest.decode(unsupported).problems().any { it.startsWith("type 只能是") })
+        }
         try { PluginManifest.decode(JSONObject(manifestJSON).put("compat", "tvbox")); fail() } catch (e: PluginException) { assertTrue(e.message!!.contains("idj1")) }
         val b = PluginBundle.parse(JSONObject().put("manifest", JSONObject(manifestJSON)).put("files", JSONObject().put("main.js", "export default { home() {} }")).toString())
         assertTrue(PluginGlue.script(b.source).contains("globalThis.__plugin = { home"))
@@ -43,19 +45,16 @@ class PluginHostTest {
             ?.listFiles { f -> f.name.endsWith(".idjplugin") }.orEmpty()
         assertEquals("STV/Resources/Plugins must not contain bundled third-party plugins", 0, bundledFiles.size)
 
-        // Every supported external packed plugin in local-plugins/ must parse + validate, including hongguo v2.
-        // Old manga bundles are expected to be rejected now that Android no longer supports comic plugins.
+        // Optional local video plugin packs are fixtures outside the repository.
         val localFiles = File("../../local-plugins").takeIf { it.isDirectory }
             ?.listFiles { f -> f.name.endsWith(".idjplugin") }.orEmpty()
         org.junit.Assume.assumeTrue("Optional ignored local-plugins/ test bundles are unavailable", localFiles.isNotEmpty())
         var foundHongguo = false
-        val foundMusic = HashSet<String>()
-        val foundNovels = HashSet<String>()
         localFiles.forEach { f ->
             val raw = f.readText()
             val rawManifest = runCatching { JSONObject(raw).optJSONObject("manifest") }.getOrNull()
-            if (rawManifest?.optString("type") == "comic") {
-                assertTrue("Android must reject retired comic plugin ${f.name}", runCatching { PluginBundle.parse(raw) }.isFailure)
+            if (rawManifest?.optString("type") !in setOf("video", "shortdrama", "live")) {
+                assertTrue("Android must reject unsupported media plugin bundles", runCatching { PluginBundle.parse(raw) }.isFailure)
                 return@forEach
             }
             val pb = PluginBundle.parse(raw)
@@ -75,32 +74,10 @@ class PluginHostTest {
                     "accountHistory", "accountReportProgress", "accountFavorites", "accountSetFavorite",
                 )
                 assertTrue("missing caps: ${requiredCaps - pb.manifest.capabilities}", pb.manifest.capabilities.containsAll(requiredCaps))
-            } else if (pb.manifest.type == PluginType.music) {
-                foundMusic += pb.manifest.id
-                assertFalse(pb.manifest.adult)
-                assertTrue(pb.manifest.capabilities.containsAll(setOf("play", "search", "charts", "lyrics")))
-            } else if (pb.manifest.type == PluginType.novel) {
-                foundNovels += pb.manifest.id
-                assertFalse(pb.manifest.adult)
-                // SPEC_ZH §6.6: 小说插件必须实现详情 → 目录 → 正文这条链路。
-                assertTrue(
-                    "novel plugin ${pb.manifest.id} missing exports",
-                    pb.manifest.capabilities.containsAll(setOf("detail", "chapters", "content")),
-                )
+
             }
         }
         assertTrue("local-plugins/hongguo.idjplugin must be present", foundHongguo)
-        assertEquals(
-            setOf("com.iduanju.music.netease", "com.iduanju.music.qq", "com.iduanju.music.kugou", "com.iduanju.music.qishui", "com.iduanju.music.catalog"),
-            foundMusic,
-        )
-        // local-plugins/ 是 .gitignore 的本地目录：有小说插件就按 §6.6 校验，没有也不算失败。
-        if (foundNovels.isNotEmpty()) {
-            assertTrue(
-                "unexpected novel packs: $foundNovels",
-                foundNovels.all { it == "com.iduanju.novel.fanqie" },
-            )
-        }
     }
 
     @Test fun pluginEntryIntegrityIsCheckedWithoutLocalFixtures() {

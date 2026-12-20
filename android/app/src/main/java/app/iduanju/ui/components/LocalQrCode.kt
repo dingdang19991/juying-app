@@ -1,4 +1,4 @@
-package app.iduanju.music
+package app.iduanju.ui.components
 
 import android.graphics.Bitmap
 import android.graphics.Color as AndroidColor

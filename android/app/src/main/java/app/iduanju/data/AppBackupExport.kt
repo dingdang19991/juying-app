@@ -4,30 +4,10 @@ import android.content.Context
 import android.util.Base64
 import app.iduanju.IdjApp
 import app.iduanju.core.hls.HLSAdFilter
-import app.iduanju.core.novel.LegadoCookies
-import app.iduanju.core.novel.LegadoLogin
-import app.iduanju.core.novel.LegadoReplaceStore
-import app.iduanju.core.novel.NovelCache
-import app.iduanju.core.novel.NovelChapter
-import app.iduanju.core.novel.NovelHit
 import app.iduanju.core.plugin.DomainRule
 import app.iduanju.core.plugin.PluginBundle
 import app.iduanju.core.plugin.PluginSubscription
 import app.iduanju.core.sync.SyncV2Archive
-import app.iduanju.music.LXDeclaredPlatform
-import app.iduanju.music.LXMusicSourceConfig
-import app.iduanju.music.MusicEntitlement
-import app.iduanju.music.MusicFreePluginConfig
-import app.iduanju.music.MusicFreeSubscription
-import app.iduanju.music.MusicNASConfig
-import app.iduanju.music.MusicPlaylist
-import app.iduanju.music.MusicSourceKind
-import app.iduanju.music.MusicSourcePref
-import app.iduanju.music.MusicStore
-import app.iduanju.music.MusicSyncMeta
-import app.iduanju.music.MusicTrack
-import app.iduanju.novel.NovelProgressStore
-import app.iduanju.novel.NovelSyncBus
 import app.iduanju.plugin.PluginStore
 import app.iduanju.ui.home.BoardCache
 import app.iduanju.ui.home.HomeCacheRevision
@@ -39,8 +19,6 @@ import app.iduanju.ui.home.homeRefreshGate
 import app.iduanju.ui.home.toFingerprint
 import app.iduanju.ui.profile.invalidateActorRanking
 import app.iduanju.ui.search.clearSearchHotCache
-import com.google.gson.Gson
-import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -102,102 +80,8 @@ internal suspend fun AppBackup.createBackupJsonImpl(
         // 3. Legacy tvboxFiles placeholder (kept empty for Sync v2 & cross-platform backup wire compatibility)
         root.put("tvboxFiles", JSONObject())
 
-        // 4. Legado book sources (stored as JSON array in SharedPreferences "novel" -> "sources")
-        val novelSp = ctx.getSharedPreferences("novel", Context.MODE_PRIVATE)
-        val rawSources = novelSp.getString("sources", null)
-        if (!rawSources.isNullOrBlank() && rawSources != "[]") {
-            val bytes = rawSources.toByteArray(Charsets.UTF_8)
-            if (bytes.size <= (32 shl 20)) {
-                root.put("legadoSourcesBase64", b64(bytes))
-            }
-        }
-
-        // 5. Local novel file + Android web novel shelf metadata (`novel-cache-v2/*/book.json`, skipping chapter bodies)
-        val novelFiles = JSONObject()
-        if (!forDocOnly) {
-            var novelBytes = 0
-            if (!excludeSyncV2LargeFiles) {
-                val localTxt = File(ctx.filesDir, "novel-local.txt")
-                if (localTxt.isFile && localTxt.length() <= (12 shl 20)) {
-                    runCatching {
-                        val bytes = localTxt.readBytes()
-                        novelFiles.put("novel-local.txt", b64(bytes))
-                        novelBytes += bytes.size
-                    }
-                }
-            }
-            val novelCache = NovelCache(File(ctx.filesDir, "novel-cache-v2"))
-            for ((dirName, bookJsonFile) in novelCache.listBookJsonFiles()) {
-                if (!isSafeSingleName(dirName)) continue
-                val sz = bookJsonFile.length().toInt()
-                if (sz <= (4 shl 20) && novelBytes + sz <= (24 shl 20)) {
-                    runCatching {
-                        val bytes = bookJsonFile.readBytes()
-                        novelFiles.put("android-books/$dirName/book.json", b64(bytes))
-                        novelBytes += bytes.size
-                    }
-                }
-            }
-            // Carry over iOS local novel files untouched when syncing cross-platform.
-            preserving?.extraNovelFiles?.forEach { (rel, b64Data) ->
-                if (!novelFiles.has(rel) && isSafeRelativePath(rel)) {
-                    novelFiles.put(rel, b64Data)
-                }
-            }
-        }
-        root.put("novelFiles", novelFiles)
-
         root
     }
-}
-
-internal fun AppBackup.toPortableTrackJson(t: MusicTrack): JSONObject = JSONObject()
-    .put("id", t.id)
-    .put("source", t.source.id)
-    .put("sourceTrackId", t.sourceTrackId)
-    .put("title", t.title)
-    .put("artist", t.artist)
-    .put("album", t.album)
-    .put("coverURL", t.coverURL)
-    .put("durationSec", t.duration)
-    .put("qualityLabel", t.qualityLabel)
-    .put("entitlement", when (t.entitlement) {
-        MusicEntitlement.PREVIEW -> "preview"
-        else -> "full"
-    })
-    .apply {
-        t.streamURL?.let { put("streamURL", it) }
-        t.artistId?.let { put("artistId", it) }
-        t.albumId?.let { put("albumId", it) }
-        t.extraMeta?.get("pluginId")?.let { put("pluginId", it) }
-        t.extraMeta?.get("extraHash")?.let { put("extraHash", it) }
-    }
-
-internal fun AppBackup.fromPortableTrackJson(o: JSONObject): MusicTrack {
-    val ent = when (o.optString("entitlement").lowercase()) {
-        "preview" -> MusicEntitlement.PREVIEW.name
-        "full" -> MusicEntitlement.FULL.name
-        else -> MusicEntitlement.UNKNOWN.name
-    }
-    val extra = LinkedHashMap<String, String>()
-    o.optString("pluginId").takeIf { it.isNotBlank() && it != "null" }?.let { extra["pluginId"] = it }
-    o.optString("extraHash").takeIf { it.isNotBlank() && it != "null" }?.let { extra["extraHash"] = it }
-    return MusicTrack(
-        id = o.optString("id"),
-        title = o.optString("title"),
-        artist = o.optString("artist"),
-        album = o.optString("album"),
-        coverURL = o.optString("coverURL"),
-        duration = o.optDouble("durationSec", 0.0),
-        sourceId = o.optString("source", MusicSourceKind.NETEASE.id).lowercase(),
-        sourceTrackId = o.optString("sourceTrackId"),
-        streamURL = o.optString("streamURL").takeIf { it.isNotBlank() && it != "null" },
-        qualityLabel = o.optString("qualityLabel", "SQ").ifBlank { "SQ" },
-        entitlementName = ent,
-        extraMeta = extra.takeIf { it.isNotEmpty() },
-        artistId = o.optString("artistId").takeIf { it.isNotBlank() && it != "null" },
-        albumId = o.optString("albumId").takeIf { it.isNotBlank() && it != "null" },
-    )
 }
 
 private fun AppBackup.buildPortable(ctx: Context, app: IdjApp): JSONObject {
@@ -267,198 +151,6 @@ private fun AppBackup.buildPortable(ctx: Context, app: IdjApp): JSONObject {
     }
     out.put("pluginBundles", bundles)
 
-    // Novels: shelf books + per-book reading progress + readTime + deletion tombstones
-    val novelSp = ctx.getSharedPreferences("novel", Context.MODE_PRIVATE)
-    val novelCache = NovelCache(File(ctx.filesDir, "novel-cache-v2"))
-    val savedBooks = runCatching { novelCache.books() }.getOrDefault(emptyList())
-    val progMap = NovelProgressStore.readAll(novelSp)
-    val lastObj = runCatching { JSONObject(novelSp.getString("last", "{}") ?: "{}") }.getOrDefault(JSONObject())
-    val lastSrc = lastObj.optString("source")
-    val lastUrl = lastObj.optString("url")
-    val lastCh = lastObj.optInt("chapter", -1)
-
-    val novelBooksArr = JSONArray()
-    val novelProgArr = JSONArray()
-    var chapterBudget = 24000
-    for (saved in savedBooks) {
-        val cKey = "web|${saved.source}|${saved.book.url}"
-        val pKey = "${saved.source}|${saved.book.url}"
-        val cover = saved.details?.cover?.takeIf { it.isNotBlank() } ?: saved.book.cover
-        val author = saved.details?.author?.takeIf { it.isNotBlank() } ?: saved.book.author
-        val bJson = JSONObject()
-            .put("key", cKey)
-            .put("title", saved.book.name)
-            .put("format", "web")
-            .put("sourceURL", saved.source)
-            .put("bookURL", saved.book.url)
-            .put("tocURL", saved.book.url)
-            .put("addedAtMs", saved.addedAt)
-        if (author.isNotBlank()) bJson.put("author", author)
-        if (cover.isNotBlank()) bJson.put("coverURL", cover)
-        if (saved.chapters.isNotEmpty() && chapterBudget > 0) {
-            val count = minOf(saved.chapters.size, chapterBudget)
-            chapterBudget -= count
-            val chArr = JSONArray()
-            for (i in 0 until count) {
-                val ch = saved.chapters[i]
-                chArr.put(JSONObject().put("title", ch.title).put("url", ch.url))
-            }
-            bJson.put("chapters", chArr)
-        }
-        novelBooksArr.put(bJson)
-
-        val rec = progMap[pKey]
-        val readTimeMs = novelSp.getLong("reader.time.$pKey", 0L)
-        if (rec != null || (saved.source == lastSrc && saved.book.url == lastUrl && lastCh >= 0) || readTimeMs > 0L) {
-            val ch = rec?.chapter ?: if (saved.source == lastSrc && saved.book.url == lastUrl && lastCh >= 0) lastCh else 0
-            val off = rec?.offset ?: novelSp.getInt("reader.offset.$pKey.$ch", 0)
-            val ts = rec?.updatedAt?.takeIf { it > 0L } ?: saved.addedAt.takeIf { it > 0L } ?: System.currentTimeMillis()
-            val chTitle = rec?.chapterTitle?.takeIf { it.isNotBlank() } ?: saved.chapters.getOrNull(ch)?.title.orEmpty()
-            val pJson = JSONObject()
-                .put("key", cKey)
-                .put("chapter", ch)
-                .put("offset", off)
-                .put("updatedAtMs", ts)
-            if (chTitle.isNotBlank()) pJson.put("chapterTitle", chTitle)
-            if (readTimeMs > 0L) pJson.put("readTimeSec", readTimeMs / 1000.0)
-            novelProgArr.put(pJson)
-        }
-    }
-    out.put("novelBooks", novelBooksArr)
-    out.put("novelProgress", novelProgArr)
-    val delBooks = NovelProgressStore.readDeletedBooks(novelSp)
-    out.put("novelMeta", JSONObject().put("deletedBooks", JSONObject().apply { delBooks.forEach { (k, v) -> put(k, v) } }))
-
-    // Legado replace rules
-    val replaceRules = LegadoReplaceStore.all()
-    if (replaceRules.isNotEmpty()) {
-        out.put("legadoReplaceRulesJson", LegadoReplaceStore.exportJson())
-    }
-
-    // Legado source login state + cookies
-    val legadoStates = LegadoLogin.exportAuthStatesForSync()
-    val legadoCookies = LegadoCookies.snapshotAll()
-    if (legadoStates.isNotEmpty() || legadoCookies.isNotEmpty()) {
-        val authObj = JSONObject()
-        if (legadoStates.isNotEmpty()) {
-            val stObj = JSONObject()
-            for ((src, m) in legadoStates) {
-                val sItem = JSONObject()
-                m["loginInfo"]?.takeIf { it.isNotBlank() }?.let { sItem.put("loginInfo", it) }
-                m["loginHeader"]?.takeIf { it.isNotBlank() }?.let { sItem.put("loginHeader", it) }
-                m["webLogin"]?.takeIf { it.isNotBlank() }?.let { sItem.put("webLogin", it) }
-                m["_updatedAtMs"]?.toLongOrNull()?.takeIf { it > 0L }?.let { sItem.put("updatedAtMs", it) }
-                m["_loggedOutAtMs"]?.toLongOrNull()?.takeIf { it > 0L }?.let { sItem.put("loggedOutAtMs", it) }
-                if (sItem.length() > 0) stObj.put(src, sItem)
-            }
-            if (stObj.length() > 0) authObj.put("states", stObj)
-        }
-        if (legadoCookies.isNotEmpty()) {
-            val cArr = JSONArray()
-            for (c in legadoCookies) {
-                val co = JSONObject()
-                    .put("name", c.name)
-                    .put("value", c.value)
-                    .put("domain", c.domain)
-                    .put("path", c.path)
-                    .put("secure", c.secure)
-                c.expiresMs?.let { co.put("expiresMs", it) }
-                cArr.put(co)
-            }
-            authObj.put("cookies", cArr)
-        }
-        out.put("legadoAuth", authObj)
-    }
-
-    // Music (favorites, recents, playlists, NAS, account logins/cookies, LX custom sources)
-    val ms = app.musicStore
-    val lx = app.lxMusicStore
-    val musicObj = JSONObject()
-    musicObj.put("favorites", JSONArray(ms.favorites.map(this::toPortableTrackJson)))
-    musicObj.put("recents", JSONArray(ms.recents.map(this::toPortableTrackJson)))
-    musicObj.put("playlists", JSONArray(ms.playlists.map { pl ->
-        JSONObject()
-            .put("id", pl.id)
-            .put("name", pl.name)
-            .put("subtitle", pl.subtitle)
-            .put("createdAtMs", pl.createdAtMs)
-            .put("coverURL", pl.coverURL)
-            .put("tracks", JSONArray(pl.tracks.map(this::toPortableTrackJson)))
-    }))
-    musicObj.put("nasConfigs", JSONArray(ms.nasConfigs.map { n ->
-        JSONObject()
-            .put("id", n.id)
-            .put("kind", n.kind.id)
-            .put("name", n.name)
-            .put("serverURL", n.serverURL)
-            .put("username", n.username)
-            .put("password", n.passwordOrToken)
-            .put("enabled", n.enabled)
-    }))
-    musicObj.put("sources", JSONArray(ms.sourcePrefs.map { s ->
-        JSONObject()
-            .put("id", s.id)
-            .put("kind", s.kind.id)
-            .put("enabled", s.enabled)
-            .apply {
-                s.customCookie?.takeIf { it.isNotBlank() }?.let { put("customCookie", it) }
-                s.accountNickname?.takeIf { it.isNotBlank() }?.let { put("accountNickname", it) }
-                s.accountAvatarURL?.takeIf { it.isNotBlank() }?.let { put("accountAvatarURL", it) }
-                ms.syncMeta.sourceUpdatedAt[s.kind.id]?.takeIf { it > 0L }?.let { put("updatedAtMs", it) }
-                ms.syncMeta.sourceLoggedOutAt[s.kind.id]?.takeIf { it > 0L }?.let { put("loggedOutAtMs", it) }
-            }
-    }))
-    musicObj.put("syncMeta", runCatching { JSONObject(gson.toJson(ms.syncMeta)) }.getOrDefault(JSONObject()))
-    musicObj.put("lxSources", JSONArray(lx.sources.map { item ->
-        JSONObject()
-            .put("id", item.id)
-            .put("name", item.name)
-            .put("description", item.description)
-            .put("version", item.version)
-            .put("author", item.author)
-            .put("homepage", item.homepage)
-            .apply { item.sourceURL?.let { put("sourceURL", it) } }
-            .put("script", item.script)
-            .put("enabled", item.enabled)
-            .put("sources", JSONObject().apply {
-                item.sources.forEach { (pk, pl) ->
-                    put(pk, JSONObject().put("name", pl.name).put("type", pl.type).put("actions", JSONArray(pl.actions)).put("qualitys", JSONArray(pl.qualitys)))
-                }
-            })
-            .put("addedAtMs", item.addedAt)
-    }))
-    musicObj.put("preferLXSource", lx.preferLXSource)
-    val mf = app.musicFreeStore
-    if (mf.plugins.isNotEmpty()) {
-        musicObj.put("musicFreePlugins", JSONArray(mf.plugins.map { item ->
-            JSONObject()
-                .put("id", item.id)
-                .put("name", item.name)
-                .put("version", item.version)
-                .put("author", item.author)
-                .apply {
-                    item.srcUrl?.let { put("srcUrl", it) }
-                    item.sourceURL?.let { put("sourceURL", it) }
-                }
-                .put("script", item.script)
-                .put("enabled", item.enabled)
-                .put("capabilities", JSONArray(item.capabilities))
-                .put("supportedSearchType", JSONArray(item.supportedSearchType))
-                .put("addedAtMs", item.addedAt)
-        }))
-    }
-    if (mf.subscriptions.isNotEmpty()) {
-        musicObj.put("musicFreeSubscriptions", JSONArray(mf.subscriptions.map { sub ->
-            JSONObject()
-                .put("id", sub.id)
-                .put("url", sub.url)
-                .put("name", sub.name)
-                .put("updatedAtMs", sub.updatedAt)
-                .put("pluginCount", sub.pluginCount)
-        }))
-    }
-    out.put("music", musicObj)
-
     // Hongguo Web Account login state + cookies
     app.hgWebAccount.exportPortableAuthJson()?.let { out.put("hongguoAccount", it) }
 
@@ -523,13 +215,13 @@ private fun AppBackup.buildPortable(ctx: Context, app: IdjApp): JSONObject {
 
 
 internal fun AppBackup.shouldBackupPrefKey(prefName: String, key: String): Boolean {
+    if (prefName in setOf("novel", "stv_music_fx_v1", "idj_music_lx", "musicfree")) return false
+    if (prefName == "idj" && key.startsWith("stv.music.")) return false
     if (prefName == "idj" && (key.startsWith("stv.tg.") || key.startsWith("stv.manga."))) return false
     // WebDAV credentials never leave device; Hongguo auth syncs cleanly via `portable.hongguoAccount`.
     if (key.startsWith("stv.hg.web.") || key.startsWith("hg.web.") || key.startsWith("stv.webdav.") || key.startsWith("webdav.")) return false
     // 设备 ID、引导页、更新检查、缓存等只属于本机，不导出也不导入
     if (SyncPrefKeys.isDeviceLocal(prefName, key)) return false
-    // Legado sources are exported separately in `legadoSourcesBase64` to avoid duplicating multi-MB blobs.
-    if (prefName == "novel" && key == "sources") return false
     return true
 }
 

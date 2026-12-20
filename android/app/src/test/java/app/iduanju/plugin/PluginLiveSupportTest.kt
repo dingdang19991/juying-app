@@ -113,17 +113,11 @@ class PluginLiveSupportTest {
         assertTrue(PluginStore.isPlayableVideoType("live"))
         assertTrue(PluginStore.isPlayableVideoType("video"))
         assertTrue(PluginStore.isPlayableVideoType("shortdrama"))
-        assertFalse(PluginStore.isPlayableVideoType("comic"))
-        assertFalse(PluginStore.isPlayableVideoType("novel"))
-        assertFalse(PluginStore.isPlayableVideoType("music"))
         assertFalse(PluginStore.isPlayableVideoType(""))
 
         assertFalse(PluginStore.isVodType("live"))
         assertTrue(PluginStore.isVodType("video"))
         assertTrue(PluginStore.isVodType("shortdrama"))
-        assertFalse(PluginStore.isVodType("comic"))
-        assertFalse(PluginStore.isVodType("novel"))
-        assertFalse(PluginStore.isVodType("music"))
     }
 
     @Test

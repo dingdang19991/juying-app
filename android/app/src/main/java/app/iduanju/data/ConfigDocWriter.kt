@@ -24,14 +24,19 @@ internal object ConfigDocWriter {
         portable.remove("mangaFavMeta")
         portable.remove("mangaProgress")
         portable.remove("mangaProgressMeta")
+        portable.remove("music")
+        portable.remove("musicFreePlugins")
+        portable.remove("musicFreeSubscriptions")
+        portable.remove("novelBooks")
+        portable.remove("novelProgress")
+        portable.remove("novelMeta")
+        remoteRoot.remove("legadoSourcesBase64")
         val bundledPluginIds = bundledPluginIds(portable, merged)
         writePortableArrays(portable, merged)
         writeHomePrefs(portable, merged)
         val portableValues = merged.groups[ConfigSyncNames.GROUP_PORTABLE]?.values.orEmpty()
         writeScalars(portable, portableValues, ConfigSyncNames.PORTABLE_SCALARS)
-        writeMusicScalars(portable, portableValues)
         writeNative(remoteRoot, merged, bundledPluginIds)
-        writeLegado(remoteRoot, merged)
         remoteRoot.optJSONObject(ConfigSyncNames.PLUGIN_FILES)?.let { files -> bundledPluginIds.forEach { files.remove(it) } }
         putTombstones(remoteRoot, merged.tombstones)
     }
@@ -91,16 +96,6 @@ internal object ConfigDocWriter {
         keys.forEach { key -> values[key]?.let { CanonicalJson.putInto(target, key, it) } ?: target.remove(key) }
     }
 
-    private fun writeMusicScalars(portable: JSONObject, values: Map<String, String>) {
-        val preferLx = values[ConfigSyncNames.PORTABLE_PREFER_LX]
-        if (preferLx != null) {
-            val music = portable.optJSONObject(ConfigSyncNames.MUSIC) ?: JSONObject().also { portable.put(ConfigSyncNames.MUSIC, it) }
-            CanonicalJson.putInto(music, ConfigSyncNames.PREFER_LX_SOURCE, preferLx)
-        } else {
-            portable.optJSONObject(ConfigSyncNames.MUSIC)?.remove(ConfigSyncNames.PREFER_LX_SOURCE)
-        }
-    }
-
     /** 原生段：时间戳键原样保留，三方合并的键取 M，其余（portable 承载、设备本地）删去。 */
     private fun writeNative(root: JSONObject, merged: SyncDocument, bundledPluginIds: Set<String>) {
         val remoteNative = ArchiveCodec.decodeNative(root)
@@ -135,8 +130,4 @@ internal object ConfigDocWriter {
         return if (kept.length() > 0) ArchiveCodec.stringEntry(kept.toString()) else null
     }
 
-    private fun writeLegado(root: JSONObject, merged: SyncDocument) {
-        val sources = merged.collections[ConfigSyncNames.LEGADO_SOURCES.name]
-        if (sources.isNullOrEmpty()) root.remove(ConfigSyncNames.LEGADO) else root.put(ConfigSyncNames.LEGADO, ArchiveCodec.encodeText(toArray(sources).toString()))
-    }
 }

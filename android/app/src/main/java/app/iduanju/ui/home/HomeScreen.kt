@@ -209,7 +209,11 @@ object BoardCache {
         return scope.launch {
             try {
                 android.util.Log.i("IDJ", "board fetch ${b.id}")
-                val r = withContext(Dispatchers.IO) { b.fetch(page = 1).items }
+                val r = withContext(Dispatchers.IO) {
+                    collectUniqueBoardPages(emptyList(), requiredNewItems = HOME_BOARD_ITEM_LIMIT) { cursor, seenIds ->
+                        b.fetch(cursor.page, cursor.offset, cursor.sessionId, seenIds)
+                    }.items.take(HOME_BOARD_ITEM_LIMIT)
+                }
                 items[b.id] = r.distinctBy { it.seriesId }; failed.remove(b.id)
             } catch (e: kotlinx.coroutines.CancellationException) { throw e
             } catch (e: Exception) { failed[b.id] = e.message ?: "加载失败"; android.util.Log.w("IDJ", "board ${b.id} failed: $e") }

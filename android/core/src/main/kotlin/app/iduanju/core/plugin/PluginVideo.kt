@@ -109,10 +109,11 @@ class PluginVideo(val inst: PluginInstance, private val extraDomains: List<Strin
     /** Board paging supporting both page-number plugins and offset/sessionId rank plugins. */
     fun listBoard(categoryId: String, page: Int = 1, offset: Int? = null, sessionId: String? = null, seenIds: List<String> = emptyList()): HGPage {
         if (categoryId.isEmpty()) return list("", page)
+        val contentIds = contentIdsForPlugin(pid, seenIds)
         val arg = JSONObject().put("id", categoryId).put("page", page).put("filters", JSONObject())
-        if (offset != null && seenIds.isNotEmpty()) arg.put("offset", offset)
+        if (offset != null && contentIds.isNotEmpty()) arg.put("offset", offset)
         if (!sessionId.isNullOrEmpty()) arg.put("sessionId", sessionId)
-        if (seenIds.isNotEmpty()) arg.put("seenIds", JSONArray(seenIds.take(200)))
+        if (contentIds.isNotEmpty()) arg.put("seenIds", JSONArray(contentIds.take(200)))
         return page(inst.call("category", arg), page)
     }
 
@@ -141,12 +142,13 @@ class PluginVideo(val inst: PluginInstance, private val extraDomains: List<Strin
     /** Optional multi-dimensional filtered query (`category({ id: "__filter", filters, offset, sessionId, seenIds })`). */
     fun filteredList(filterIds: List<String>, offset: Int = 0, sessionId: String? = null, seenIds: List<String> = emptyList()): HGPage {
         val p = maxOf(1, offset / 12 + 1)
+        val contentIds = contentIdsForPlugin(pid, seenIds)
         val arg = JSONObject()
             .put("id", "__filter")
             .put("page", p)
             .put("filters", JSONArray(filterIds))
             .put("offset", offset)
-            .put("seenIds", JSONArray(seenIds.take(200)))
+            .put("seenIds", JSONArray(contentIds.take(200)))
         if (!sessionId.isNullOrEmpty()) arg.put("sessionId", sessionId)
         return page(inst.call("category", arg), p)
     }
@@ -687,6 +689,10 @@ class PluginVideo(val inst: PluginInstance, private val extraDomains: List<Strin
         fun isPlugin(id: String) = id.startsWith("plugin:")
         fun sid(pid: String, id: String) = "plugin:$pid:${b64(id)}"
         fun parseSid(s: String): Pair<String, String>? { val p = s.split(":"); return if (p.size == 3 && p[0] == "plugin") runCatching { p[1] to unb64(p[2]) }.getOrNull() else null }
+        internal fun contentIdsForPlugin(pluginId: String, seenIds: List<String>): List<String> = seenIds.mapNotNull { id ->
+            val parsed = parseSid(id) ?: return@mapNotNull id
+            parsed.second.takeIf { parsed.first == pluginId }
+        }.distinct()
         fun epVid(pid: String, id: String, ep: String) = "plugin:$pid:${b64(id)}:${b64(ep)}"
         fun parseEp(s: String): Triple<String, String, String>? { val p = s.split(":"); return if (p.size == 4 && p[0] == "plugin") runCatching { Triple(p[1], unb64(p[2]), unb64(p[3])) }.getOrNull() else null }
         fun pluginId(s: String): String? = s.split(":").takeIf { it.size >= 3 && it[0] == "plugin" }?.get(1)

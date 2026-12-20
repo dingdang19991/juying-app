@@ -1,22 +1,7 @@
 package app.iduanju.data
 
-import app.iduanju.core.novel.LegadoCookies
-import app.iduanju.core.novel.LegadoLogin
-import app.iduanju.core.novel.NovelCache
-import app.iduanju.core.novel.NovelChapter
-import app.iduanju.core.novel.NovelHit
-import app.iduanju.core.novel.NovelSources
-import app.iduanju.music.MusicNASConfig
-import app.iduanju.music.MusicPlaylist
-import app.iduanju.music.MusicSourceKind
-import app.iduanju.music.MusicSourcePref
-import app.iduanju.music.MusicStore
-import app.iduanju.music.MusicSyncMeta
-import app.iduanju.music.MusicTrack
 import org.junit.Assert.*
 import org.junit.Test
-import java.io.File
-import java.nio.file.Files
 
 class SyncMergeTest {
 
@@ -238,101 +223,6 @@ class SyncMergeTest {
             listOf("com.iduanju.hongguo:79999", "com.iduanju.hongguo:71001", "com.iduanju.hongguo:71002"),
             withLocal.map { it.seriesId },
         )
-    }
-
-    @Test
-    fun musicMergePreservesNewerLoginAndRecentsAndHonorsLogout() {
-        val tLocal = MusicTrack("t1", "歌1", "歌手1")
-        val tRemote = MusicTrack("t2", "歌2", "歌手2")
-        val localSrc = listOf(
-            MusicSourcePref("netease", MusicSourceKind.NETEASE.id, true, "MUSIC_U=fresh_local", "本地用户", null),
-        )
-        val staleRemoteSrc = listOf(
-            MusicSourcePref("netease", MusicSourceKind.NETEASE.id, true, null, null, null),
-        )
-
-        // Pulling stale remote backup without login MUST NOT wipe local login or local recents
-        val merged = MusicStore.mergeState(
-            localFavs = listOf(tLocal),
-            localRecents = listOf(tLocal),
-            localPlaylists = listOf(MusicPlaylist("pl1", "我的歌单", "1 首", tracks = listOf(tLocal), createdAtMs = 1000L)),
-            localNas = listOf(MusicNASConfig("n1", MusicSourceKind.NAVIDROME.id, "NAS", "https://nas.test", "u", "p")),
-            localSources = localSrc,
-            localMeta = MusicSyncMeta(
-                favAdded = mapOf("t1" to 2000L),
-                recentsPlayedAt = mapOf("t1" to 2000L),
-                sourceUpdatedAt = mapOf("netease" to 2000L),
-            ),
-            incomingFavs = listOf(tRemote),
-            incomingRecents = listOf(tRemote),
-            incomingPlaylists = emptyList(),
-            incomingNas = emptyList(),
-            incomingSources = staleRemoteSrc,
-            incomingMeta = MusicSyncMeta(
-                favAdded = mapOf("t2" to 1500L),
-                recentsPlayedAt = mapOf("t2" to 1500L),
-                sourceLoggedOutAt = mapOf("netease" to 1000L), // older logout < local login 2000L
-            ),
-        )
-        assertEquals("MUSIC_U=fresh_local", merged.sources.first { it.kind == MusicSourceKind.NETEASE }.customCookie)
-        assertEquals(listOf("t1", "t2"), merged.recents.map { it.id })
-        assertEquals(listOf("t1", "t2"), merged.favorites.map { it.id })
-        assertEquals(1, merged.playlists.size)
-        assertEquals(1, merged.nas.size)
-
-        // Newer explicit logout at t=3000 DOES propagate and log out local device
-        val afterLogout = MusicStore.mergeState(
-            localFavs = merged.favorites,
-            localRecents = merged.recents,
-            localPlaylists = merged.playlists,
-            localNas = merged.nas,
-            localSources = merged.sources,
-            localMeta = merged.meta,
-            incomingFavs = emptyList(),
-            incomingRecents = emptyList(),
-            incomingPlaylists = emptyList(),
-            incomingNas = emptyList(),
-            incomingSources = staleRemoteSrc,
-            incomingMeta = MusicSyncMeta(sourceLoggedOutAt = mapOf("netease" to 3000L)),
-        )
-        assertNull(afterLogout.sources.first { it.kind == MusicSourceKind.NETEASE }.customCookie)
-    }
-
-    @Test
-    fun novelCacheAndLegadoAuthMergeCorrectly() {
-        val dir = Files.createTempDirectory("idj-sync-ut").toFile()
-        try {
-            NovelSources.configureStorage(dir)
-            val cache = NovelCache(File(dir, "novel-cache-v2"))
-            val src = "https://book.example.invalid"
-            val hit = NovelHit("测试小说", "作者", "$src/b/1", "https://img/1.jpg")
-            cache.saveBook(src, hit, listOf(NovelChapter("第1章", "$src/c/1", 0)), addedAtMs = 1000L)
-            val files = cache.listBookJsonFiles()
-            assertEquals(1, files.size)
-            val rawJson = files.first().second.readText()
-
-            // Restore into a second cache directory representing Device B
-            val cacheB = NovelCache(File(dir, "novel-cache-b"))
-            assertTrue(cacheB.mergeBookJson(rawJson))
-            val restored = cacheB.books()
-            assertEquals(1, restored.size)
-            assertEquals("测试小说", restored.first().book.name)
-            assertEquals(1000L, restored.first().addedAt)
-
-            // Legado auth + cookie merge
-            LegadoLogin.mergeAuthStatesFromSync(
-                mapOf(src to mapOf("loginInfo" to "{\"u\":\"alice\"}", "_updatedAtMs" to "2000")),
-            )
-            assertEquals("{\"u\":\"alice\"}", LegadoLogin.exportAuthStatesForSync()[src]?.get("loginInfo"))
-
-            LegadoCookies.mergeStored(
-                listOf(LegadoCookies.Stored("sid", "abc", "book.example.invalid", "/", true, null)),
-            )
-            assertTrue(LegadoCookies.snapshotAll().any { it.name == "sid" && it.value == "abc" })
-        } finally {
-            LegadoCookies.clearForTest()
-            dir.deleteRecursively()
-        }
     }
 
 }
