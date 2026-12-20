@@ -19,4 +19,7 @@
 - `:core:test`：274 项中 250 项通过，24 项可选网络或本地夹具用例跳过，0 项失败。
 - `:app:connectedDebugAndroidTest`：TV 同步定向测试 10 项全部通过。
 - `:app:assembleRelease`：JDK 21 下通过，Release APK 安装并启动 `MainActivity` 与 `TvActivity`。
-- APK：`app.juying.android`，versionName `1.0.0`，versionCode `100`，大小 12,464,677 bytes，签名 SHA-256 `7d28c6c082c48b8244a1ed1ad80352a2379f94dba2154e3d2050f93bb46a0473`。相较之前 50,880,077 bytes 的 Release APK，减少约 75.5%。APK 压缩包中未找到 TDLib 文件，定义包列表中未找到漫画或 Telegram 包。
+- 本地 Release APK 为 12,464,677 bytes，签名 SHA-256 `7d28c6c082c48b8244a1ed1ad80352a2379f94dba2154e3d2050f93bb46a0473`。
+- GitHub Actions 已重建并更新 `v1.0.0-android`。正式 APK 为 12,464,630 bytes，SHA-256 `621134cc059ccdd460813f02240a8109d1cd09c60f30589f5660dbca67d2062c`，applicationId 为 `app.juying.android`，versionName `1.0.0`，versionCode `100`。签名与本地构建相同。
+- 相较之前 50,880,077 bytes 的 Release APK，正式资产减少约 75.5%。APK 压缩包中未找到 TDLib 文件，定义包列表中未找到漫画或 Telegram 包。
+- 从 GitHub Release 下载的 APK 已按 SHA-256、包信息和签名校验，并在模拟器安装启动。

@@ -21,5 +21,6 @@
 
 - `:app:testDebugUnitTest` 通过 100 项测试；`:core:test` 共 274 项，250 项通过、24 项可选网络/本地夹具用例跳过，未失败。
 - TV 同步 instrumentation 定向运行 10 项全部通过。
-- JDK 21 下 `:app:assembleRelease` 通过，APK 为 12,464,677 bytes，applicationId 为 `app.juying.android`，版本为 `1.0.0` / code `100`，签名 SHA-256 为 `7d28c6c082c48b8244a1ed1ad80352a2379f94dba2154e3d2050f93bb46a0473`。
-- 手机 `MainActivity` 与 TV `TvActivity` 均在模拟器启动成功；本记录不代表平板或实体电视实机验收。
+- JDK 21 下 `:app:assembleRelease` 通过。本地 APK 为 12,464,677 bytes，签名 SHA-256 为 `7d28c6c082c48b8244a1ed1ad80352a2379f94dba2154e3d2050f93bb46a0473`。
+- GitHub Actions Android Release 工作流成功更新 `v1.0.0-android`。正式资产为 12,464,630 bytes，SHA-256 为 `621134cc059ccdd460813f02240a8109d1cd09c60f30589f5660dbca67d2062c`，applicationId 为 `app.juying.android`，版本为 `1.0.0` / code `100`，签名与本地构建一致。
+- 从 GitHub Release 下载的 APK 通过 SHA-256、签名和包信息校验，并在模拟器启动 `MainActivity` 与 TV `TvActivity`。本记录不代表平板或实体电视实机验收。

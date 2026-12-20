@@ -118,4 +118,5 @@
 - 删除备份和 WebDAV 适配层对漫画/频道数据的导入导出，旧归档字段按忽略/清理路径处理，其他历史、收藏、插件、音乐和书源同步保留。
 - 保留红果“漫剧”视频榜单、普通直播/M3U/TVBox 播放和 Legado 文本书正文中的行内插图。这些使用通用视频/小说阅读能力，不是独立漫画 reader/provider。
 - 更新 Android TV WebDAV mock 目录与默认目录 `juying` 对齐，10 项定向同步 instrumentation 全部通过。
-- `:app:testDebugUnitTest` 100 项通过，`:core:test` 250 项通过、24 项可选用例跳过，均无失败。签名 Release 构建成功，APK 从上一版 50,880,077 bytes 缩至 12,464,677 bytes，签名与现有发行证书一致。
+- `:app:testDebugUnitTest` 100 项通过，`:core:test` 250 项通过、24 项可选用例跳过，均无失败。
+- GitHub Actions 已更新 `v1.0.0-android` 发布资产，APK 从上一版 50,880,077 bytes 缩至 12,464,630 bytes，SHA-256 为 `621134cc059ccdd460813f02240a8109d1cd09c60f30589f5660dbca67d2062c`，签名与现有发行证书一致。
