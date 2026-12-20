@@ -14,7 +14,7 @@
 - 默认播放倍速为 1.0x，片源管理提供 0.75x、1.0x、1.25x、1.5x、2.0x、3.0x 固定预设，去广告默认关闭。
 - 启动页使用黑色背景和更新后的应用图标，WebDAV 默认目录为 juying。
 - 开源许可页和 THIRD_PARTY_NOTICES.md 已按 1.0.0 Android / Android TV 依赖重整。
-- Android / Android TV 已删除独立漫画 reader/provider、漫画插件类型与 Telegram / TDLib 浏览、账号、图片和媒体路由。保留红果漫剧、直播/M3U/TVBox、小说行内插图和通用插件图片变换。
+- Android / Android TV 已删除独立漫画 reader/provider、漫画插件类型与 Telegram / TDLib 浏览、账号、图片和媒体路由。保留红果漫剧、直播/M3U/TVBox 和通用视频插件图片变换。
 - 新建 WebDAV 同步归档不再写漫画与 Telegram 字段；旧归档导入和同步写回会丢弃这些字段与墓碑。
 - Android / Android TV 已进一步收敛为视频版，删除小说阅读器、音乐播放器、音乐/小说插件类型、Rhino/Gson/DoH/XMLPull 依赖。Media3 视频音频焦点、红果漫剧、长视频、直播、M3U/TVBox 和视频插件保留。
 - 找剧榜单改为独立 page/offset/session 游标，去重后继续抓取后续页。手机与 TV 首页榜单共享前 12 条唯一短剧缓存，每榜 12 张独立于 Hero 并标完整名次。
