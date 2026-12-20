@@ -8,7 +8,7 @@
 
 应用内置红果短剧插件，打开后即可使用红果内容入口。应用本身不提供或托管视频内容，其他片源由用户自行管理。
 
-本项目改编自 [my-name-is-alan](https://github.com/fish2018) 的源码，并在此基础上进行 Android 与 Android TV 定制开发。
+本项目改编自 [my-name-is-alan](https://github.com/my-name-is-alan) 的源码，并在此基础上进行 Android 与 Android TV 定制开发。
 
 ## 功能
 
