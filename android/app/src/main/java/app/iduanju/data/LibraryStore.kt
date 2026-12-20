@@ -607,17 +607,10 @@ class LibraryStore(ctx: Context) {
             else -> maxOf(1L, (minOf(maxOf(total, 1), SYNTHETIC_CLOUD_TS_MAX.toInt()) - index).toLong())
         }
 
-        /** Normalizes legacy iOS `hg:` and slash-separated `tg:` SIDs into canonical Android/cross-platform form. */
+        /** Normalizes legacy iOS `hg:` SIDs into the canonical cross-platform form. */
         fun normalizePortableSid(sid: String): String {
             if (sid.startsWith("hg:")) {
                 return "huangguo:" + sid.removePrefix("hg:").replace('/', '~')
-            }
-            if (sid.startsWith("tg:")) {
-                val rest = sid.removePrefix("tg:")
-                val parts = rest.split('/')
-                if (parts.size == 3 && parts[1].toIntOrNull() != null && parts[2].toIntOrNull() != null) {
-                    return "tg:${parts[0]}:${parts[1]}:${parts[2]}"
-                }
             }
             return sid
         }

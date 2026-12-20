@@ -19,7 +19,7 @@ import java.io.File
 
 private const val USERNAME = "demo@tv.com"
 private const val PASSWORD = "pass"
-private const val BLOB_DIR = "/dav/iDuanJu/sync2/blobs/"
+private const val BLOB_DIR = "/dav/juying/sync2/blobs/"
 
 /**
  * 同步 v2（`shared/sync/sync-v2.md`）在电视端的整条流程：v1 只读回退与迁移、只传变化段、只下载缺缓存段、
@@ -31,10 +31,12 @@ class TvSyncV2Test {
     private val sync get() = app.webdav
     private lateinit var dav: MockWebDav
     private var savedAdStrip = true
+    private var savedAdultUnlocked = false
 
     @Before fun setUp() {
         sync.clearConfig()
         savedAdStrip = app.settings.adStripEnabled
+        savedAdultUnlocked = app.settings.adultUnlocked
         dav = MockWebDav(USERNAME, PASSWORD).apply { seedFolder() }
         sync.serverURL = dav.start()
         sync.username = USERNAME
@@ -45,7 +47,7 @@ class TvSyncV2Test {
     @After fun tearDown() {
         sync.clearConfig()
         app.settings.adStripEnabled = savedAdStrip
-        app.tg.remove("idjsyncv2")
+        app.settings.adultUnlocked = savedAdultUnlocked
         dav.shutdown()
     }
 
@@ -107,7 +109,7 @@ class TvSyncV2Test {
         app.settings.adStripEnabled = !app.settings.adStripEnabled
         sync.syncNow()
         val second = requireNotNull(dav.manifest())
-        app.tg.add("idjsyncv2")
+        app.settings.adultUnlocked = !app.settings.adultUnlocked
         dav.deletedPaths.clear()
 
         sync.syncNow()
@@ -115,7 +117,7 @@ class TvSyncV2Test {
 
         assertEquals("previous 应被覆盖为更新前的当前 manifest", second.encode().toList(), dav.previousManifestBytes()?.toList())
         val orphans = first.blobHashes() - second.blobHashes() - third.blobHashes()
-        assertEquals("只删除前一代独有的 blob", orphans.map { "/dav/iDuanJu/sync2/blobs/$it" }.toSet(), dav.deletedPaths.toSet())
+        assertEquals("只删除前一代独有的 blob", orphans.map { "/dav/juying/sync2/blobs/$it" }.toSet(), dav.deletedPaths.toSet())
         assertTrue("当前与前一代引用的段都必须仍在", (second.blobHashes() + third.blobHashes()).all { dav.hasBlob(it) })
     }
 

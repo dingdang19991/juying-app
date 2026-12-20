@@ -8,7 +8,7 @@ import java.security.MessageDigest
 /** idj1 plugin manifest (docs/plugins/SPEC_ZH.md) — 1:1 with iOS PluginManifest. Only idj1 is accepted. */
 enum class PluginType(val label: String, val required: List<String>) {
     video("长视频", listOf("detail", "play")), shortdrama("短剧", listOf("detail", "play")),
-    comic("漫画", listOf("detail", "pages")), live("直播", listOf("play")),
+    live("直播", listOf("play")),
     music("音乐", listOf("play")), novel("小说", listOf("detail", "chapters", "content"));
 }
 
@@ -100,7 +100,7 @@ data class PluginManifest(
                 }
             }
         }
-        if (type == null) p += "type 只能是 video/shortdrama/comic/live/music/novel"
+        if (type == null) p += "type 只能是 video/shortdrama/live/music/novel"
         type?.required?.forEach { if (it !in capabilities) p += "type=${type.name} 必须实现 $it" }
         for (s in settings) {
             if (!Regex("^[a-zA-Z][a-zA-Z0-9_]{0,31}$").matches(s.key)) p += "settings.key 不合法：${s.key}"
@@ -234,7 +234,12 @@ data class PluginBundle(val manifest: PluginManifest, val files: Map<String, Str
             val m = PluginManifest.decode(o.optJSONObject("manifest") ?: throw PluginException("E_INSTALL", "不是合法的 .idjplugin（需要 {\"manifest\":…, \"files\":{…}}）"))
             val p = m.problems(); if (p.isNotEmpty()) throw PluginException.invalidManifest(p)
             val f = o.optJSONObject("files") ?: JSONObject()
-            return PluginBundle(m, f.keys().asSequence().associateWith { f.optString(it) })
+            val files = f.keys().asSequence().associateWith { f.optString(it) }
+            val source = files[m.entry] ?: throw PluginException("E_INSTALL", "安装失败：缺少入口文件 ${m.entry}")
+            if (m.integrityHash != null && m.integrityHash != PluginManifest.fileHash(source.toByteArray(Charsets.UTF_8))) {
+                throw PluginException("E_INSTALL", "插件入口文件完整性校验失败")
+            }
+            return PluginBundle(m, files)
         }
     }
 }

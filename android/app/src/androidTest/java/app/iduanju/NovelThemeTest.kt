@@ -60,7 +60,6 @@ class NovelThemeTest {
     }
     private fun verify(dark:Boolean){
         val style=if(dark)"dark" else "light"
-        app.iduanju.ui.home.HomeJump.label="小说"
         ui.setContent{IdjTheme(dark=dark){app.iduanju.ui.RootScreen()}}
         ui.onNodeWithText("我的书架").assertIsDisplayed()
         screenshot("$style-04-shelf-fixture")

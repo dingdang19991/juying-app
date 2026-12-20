@@ -4,7 +4,6 @@ import android.content.Context
 import android.util.Base64
 import app.iduanju.IdjApp
 import app.iduanju.core.hls.HLSAdFilter
-import app.iduanju.core.manga.MangaItem
 import app.iduanju.core.novel.LegadoCookies
 import app.iduanju.core.novel.LegadoLogin
 import app.iduanju.core.novel.LegadoReplaceStore
@@ -15,8 +14,6 @@ import app.iduanju.core.plugin.DomainRule
 import app.iduanju.core.plugin.PluginBundle
 import app.iduanju.core.plugin.PluginSubscription
 import app.iduanju.core.sync.SyncV2Archive
-import app.iduanju.core.tg.TGChannel
-import app.iduanju.manga.MangaStore
 import app.iduanju.music.LXDeclaredPlatform
 import app.iduanju.music.LXMusicSourceConfig
 import app.iduanju.music.MusicEntitlement
@@ -269,23 +266,6 @@ private fun AppBackup.buildPortable(ctx: Context, app: IdjApp): JSONObject {
         }
     }
     out.put("pluginBundles", bundles)
-
-    // Telegram channels
-    out.put("tgChannels", JSONArray(app.tg.channels.map { it.toJSON() }))
-
-    // Manga favorites (with tombstones) & progress (with tombstones)
-    out.put("mangaFavorites", JSONArray(app.manga.favorites.map { it.json() }))
-    out.put("mangaFavMeta", app.manga.favMeta().toJSON())
-    out.put("mangaProgress", JSONArray(app.manga.recent.take(100).map { p ->
-        JSONObject()
-            .put("item", p.item.json())
-            .put("chapterId", p.chapterId)
-            .put("chapterTitle", p.chapterTitle)
-            .put("page", p.page)
-            .put("pages", p.pages)
-            .put("updatedAtMs", p.at)
-    }))
-    out.put("mangaProgressMeta", app.manga.progressMeta().toJSON())
 
     // Novels: shelf books + per-book reading progress + readTime + deletion tombstones
     val novelSp = ctx.getSharedPreferences("novel", Context.MODE_PRIVATE)
@@ -543,6 +523,7 @@ private fun AppBackup.buildPortable(ctx: Context, app: IdjApp): JSONObject {
 
 
 internal fun AppBackup.shouldBackupPrefKey(prefName: String, key: String): Boolean {
+    if (prefName == "idj" && (key.startsWith("stv.tg.") || key.startsWith("stv.manga."))) return false
     // WebDAV credentials never leave device; Hongguo auth syncs cleanly via `portable.hongguoAccount`.
     if (key.startsWith("stv.hg.web.") || key.startsWith("hg.web.") || key.startsWith("stv.webdav.") || key.startsWith("webdav.")) return false
     // 设备 ID、引导页、更新检查、缓存等只属于本机，不导出也不导入

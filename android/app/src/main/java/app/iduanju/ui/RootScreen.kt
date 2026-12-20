@@ -263,7 +263,7 @@ fun RootScreen(initialRoute: String? = null) {
                                 if (metrics.useRail || !app.iduanju.ui.components.GlassRenderSafety.canUseBackdropBlur) Modifier else Modifier.glassBackdropSource(rootBackdrop, rootBg)
                             ),
                             // Directional tab transitions + continuity push/pop (respects LocalReduceMotion).
-                            // Keep underlying page 100% opaque when popping back from dark player / manga reader.
+                            // Keep the underlying page 100% opaque when popping back from dark media pages.
                             enterTransition = {
                                 val from = initialState.destination.route
                                 val to = targetState.destination.route
@@ -376,44 +376,6 @@ fun RootScreen(initialRoute: String? = null) {
                                 }
                             }
                         composable("profile") { ProfileScreen() }
-                        composable("tg/tdlib") {
-                            app.iduanju.tg.TDLibSettingsScreen(
-                                onBack = { nav.popBackStack() },
-                                onOpenChat = { chatId, title ->
-                                    nav.navigate("tg/chat/$chatId/" + android.net.Uri.encode(title))
-                                },
-                            )
-                        }
-                        composable(
-                            "tg/chat/{chatId}/{title}",
-                            arguments = listOf(
-                                navArgument("chatId") { type = NavType.LongType },
-                                navArgument("title") { type = NavType.StringType },
-                            ),
-                        ) { e ->
-                            val args = requireNotNull(e.arguments)
-                            app.iduanju.tg.TDChatScreen(
-                                chatId = args.getLong("chatId"),
-                                title = android.net.Uri.decode(args.getString("title").orEmpty()),
-                                onBack = { nav.popBackStack() },
-                                onPlay = { sid -> nav.navigate(Routes.player(sid, 1)) },
-                            )
-                        }
-                        composable(
-                            "tg/preview/{username}?msgId={msgId}",
-                            arguments = listOf(
-                                navArgument("username") { type = NavType.StringType },
-                                navArgument("msgId") { type = NavType.IntType; defaultValue = 0 },
-                            ),
-                        ) { e ->
-                            val args = requireNotNull(e.arguments)
-                            app.iduanju.tg.TGChannelPreviewScreen(
-                                username = android.net.Uri.decode(args.getString("username").orEmpty()),
-                                focusMsgId = args.getInt("msgId"),
-                                onBack = { nav.popBackStack() },
-                                onPlay = { sid -> nav.navigate(Routes.player(sid, 1)) },
-                            )
-                        }
                         composable("webdav") { app.iduanju.ui.profile.WebDAVSyncScreen(onBack = { nav.popBackStack() }) }
                         composable("hongguo-login") { app.iduanju.ui.profile.HongguoLoginScreen(onBack = { nav.popBackStack() }) }
                         composable("sources") { app.iduanju.ui.profile.SourcesScreen(onBack = { nav.popBackStack() }) }

@@ -483,7 +483,7 @@ class PluginNovel(private val inst: PluginInstance) {
     }
 }
 
-/** Minimal category carrier shared with the plugin video/comic providers (`CMSCategory` keeps its own shape). */
+/** Minimal category carrier shared with the plugin video provider (`CMSCategory` keeps its own shape). */
 data class PluginOutCategory(val id: String, val name: String, val isRank: Boolean, val group: String?)
 
 /**

@@ -19,6 +19,11 @@ internal object ConfigDocWriter {
 
     fun apply(remoteRoot: JSONObject, merged: SyncDocument) {
         val portable = portableOf(remoteRoot)
+        portable.remove("tgChannels")
+        portable.remove("mangaFavorites")
+        portable.remove("mangaFavMeta")
+        portable.remove("mangaProgress")
+        portable.remove("mangaProgressMeta")
         val bundledPluginIds = bundledPluginIds(portable, merged)
         writePortableArrays(portable, merged)
         writeHomePrefs(portable, merged)

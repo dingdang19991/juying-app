@@ -116,7 +116,7 @@ internal fun NovelReaderScreen(
     var showPluginComments by remember(bookKey){mutableStateOf(false)}
     var pluginToneId by remember(bookKey){mutableStateOf<String?>(null)}
     val hasReviews = remember(source?.id) { source != null && LegadoReview.isEnabled(source) }
-    val hasImages = remember(body, source?.id) { source?.isImage == true || body.contains("<img", ignoreCase = true) }
+    val hasImages = remember(body) { body.contains("<img", ignoreCase = true) }
     var endChapter by remember(bookKey){mutableIntStateOf(-1)};var page by remember{mutableIntStateOf(1)};var pages by remember{mutableIntStateOf(1)}
     var pageView by remember{mutableStateOf<NovelPageView?>(null)}
     var autoTurn by remember{mutableStateOf(false)};var brightness by remember{mutableFloatStateOf(.5f)}

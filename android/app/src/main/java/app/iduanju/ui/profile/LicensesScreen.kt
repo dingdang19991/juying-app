@@ -29,7 +29,6 @@ fun LicensesScreen(onBack: () -> Unit) {
             "红果播放签名（Argus 551 / Ladon）参考其 src/server/native/argus.js 移植，Android 与 Android TV 共用。")
         license("红果当前播放器签名", "Apache-2.0 变换来源 · OpenHongguo 05aa580 / gateway 0613b49",
             "当前 Medusa 封装移植自 get_video_streaming，KS/自定义变换源自 OpenHongguo，已按原生合成向量验证。源码、修改范围和许可见仓库 THIRD_PARTY_NOTICES.md。")
-        license("MangaDex API", null, "MangaDex API 仅请求全年龄 / 轻度分级内容。")
     }
 }
 

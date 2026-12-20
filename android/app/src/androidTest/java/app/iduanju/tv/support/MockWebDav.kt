@@ -103,7 +103,7 @@ class MockWebDav(username: String, password: String) {
     @Synchronized
     fun seedFolder() {
         collections += "/dav"
-        collections += "/dav/iDuanJu"
+        collections += "/dav/juying"
     }
 
     /** 另一台设备上传了新文件：内容替换，ETag 随之变化。 */
@@ -173,10 +173,10 @@ class MockWebDav(username: String, password: String) {
     fun shutdown() = server.shutdown()
 
     companion object {
-        const val CLOUD_PATH = "/dav/iDuanJu/sync.idjbackup"
-        const val MANIFEST_PATH = "/dav/iDuanJu/sync2/manifest.json"
-        const val PREVIOUS_PATH = "/dav/iDuanJu/sync2/manifest.previous.json"
-        const val BLOB_PREFIX = "/dav/iDuanJu/sync2/blobs/"
+        const val CLOUD_PATH = "/dav/juying/sync.idjbackup"
+        const val MANIFEST_PATH = "/dav/juying/sync2/manifest.json"
+        const val PREVIOUS_PATH = "/dav/juying/sync2/manifest.previous.json"
+        const val BLOB_PREFIX = "/dav/juying/sync2/blobs/"
         private const val PRECONDITION_FAILED = 412
         private const val NO_CONTENT = 204
 

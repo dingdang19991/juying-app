@@ -22,7 +22,6 @@
 
 ## 播放协议和接口来源
 
-- **MangaDex API** — 使用 MangaDex 公开 API，仅请求全年龄和轻度分级内容。应用没有捆绑 MangaDex 的代码或内容。
 - **红果播放签名** — hongguo-open-player 的 Argus 551 / Ladon 参考实现按 GPL-3.0-only 标注，当前端口与改动范围见 STV/Resources/Licenses/HGCurrentPlayer-NOTICE.md。
 - **红果当前播放器变换** — OpenHongguo 的 Apache-2.0 变换来源和 my-name-is-alan/get_video_streaming 的协议实现参考见 STV/Resources/Licenses/HGCurrentPlayer-Apache-2.0.txt 与 HGCurrentPlayer-NOTICE.md。
 - **TVBox / CatVod 接口** — Android 端的配置、站点、直播、代理和脚本宿主代码为本项目实现，不捆绑第三方站点配置、spider、JAR 或 Python 源码。

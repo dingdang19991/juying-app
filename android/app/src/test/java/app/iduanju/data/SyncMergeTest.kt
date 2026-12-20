@@ -1,13 +1,11 @@
 package app.iduanju.data
 
-import app.iduanju.core.manga.MangaItem
 import app.iduanju.core.novel.LegadoCookies
 import app.iduanju.core.novel.LegadoLogin
 import app.iduanju.core.novel.NovelCache
 import app.iduanju.core.novel.NovelChapter
 import app.iduanju.core.novel.NovelHit
 import app.iduanju.core.novel.NovelSources
-import app.iduanju.manga.MangaStore
 import app.iduanju.music.MusicNASConfig
 import app.iduanju.music.MusicPlaylist
 import app.iduanju.music.MusicSourceKind
@@ -60,7 +58,7 @@ class SyncMergeTest {
     }
 
     @Test
-    fun favoritesAndMangaDeletionTombstonesPropagate() {
+    fun favoriteDeletionTombstonesPropagate() {
         val localFavs = mapOf(
             "75001" to Triple("剧A", "", 1000L),
             "75002" to Triple("剧B", "", 1000L),
@@ -76,23 +74,15 @@ class SyncMergeTest {
         )
         assertFalse(mergedFavs.containsKey("75001"))
         assertTrue(mergedFavs.containsKey("75002"))
-
-        val m1 = MangaItem("baozi", "m1", "漫画1", "")
-        val m2 = MangaItem("baozi", "m2", "漫画2", "")
-        val (mergedManga, _) = MangaStore.mergeFavoritesState(
-            localItems = listOf(m1, m2),
-            localMeta = MangaStore.FavMeta(added = mapOf(m1.id to 1000L, m2.id to 1000L)),
-            incomingItems = listOf(m2),
-            incomingMeta = MangaStore.FavMeta(added = mapOf(m2.id to 1000L), deleted = mapOf(m1.id to 2000L)),
-        )
-        assertEquals(listOf(m2.id), mergedManga.map { it.id })
     }
 
     @Test
-    fun crossPlatformSidNormalizationMatchesIosFormat() {
+    fun playbackSidNormalizationKeepsUnsupportedLegacyIdsOutOfHongguoRoutes() {
         assertEquals("huangguo:video:abc~123", LibraryStore.normalizePortableSid("hg:video:abc/123"))
-        assertEquals("tg:chan:99:0", LibraryStore.normalizePortableSid("tg:chan/99/0"))
-        assertEquals("tg:chan:99:0", LibraryStore.normalizePortableSid("tg:chan:99:0"))
+        assertEquals("com.iduanju.hongguo:123", LibraryStore.normalizePortableSid("com.iduanju.hongguo:123"))
+        assertEquals("tg:channel/99/0", LibraryStore.normalizePortableSid("tg:channel/99/0"))
+        assertTrue(Catalog.isLegacyRemoved("tg:channel/99/0"))
+        assertTrue(Catalog.isLegacyRemoved("td:123:99:0"))
     }
 
     @Test
@@ -345,30 +335,4 @@ class SyncMergeTest {
         }
     }
 
-    @Test
-    fun mangaProgressTombstonePreventsResurrectionAndAllowsReRead() {
-        val m1 = MangaItem("p.com.test", "m1", "漫画A", "")
-        val m2 = MangaItem("p.com.test", "m2", "漫画B", "")
-        val p1 = MangaStore.Progress(m1, "c1", "第1话", 2, 10, 1000L)
-        val p2 = MangaStore.Progress(m2, "c2", "第2话", 5, 12, 1500L)
-
-        val (merged, meta) = MangaStore.mergeProgressState(
-            localItems = listOf(p1, p2),
-            localMeta = MangaStore.ProgressMeta(),
-            incomingItems = listOf(p2),
-            incomingMeta = MangaStore.ProgressMeta(deleted = mapOf(m1.id to 2000L)),
-        )
-        assertEquals(listOf(m2.id), merged.map { it.item.id })
-        assertEquals(2000L, meta.deleted[m1.id])
-
-        val p1Revived = MangaStore.Progress(m1, "c3", "第3话", 1, 8, 3000L)
-        val (revived, metaRevived) = MangaStore.mergeProgressState(
-            localItems = listOf(p1Revived, p2),
-            localMeta = meta,
-            incomingItems = listOf(p2),
-            incomingMeta = MangaStore.ProgressMeta(deleted = mapOf(m1.id to 2000L)),
-        )
-        assertEquals(listOf(m1.id, m2.id), revived.map { it.item.id })
-        assertNull(metaRevived.deleted[m1.id])
-    }
 }

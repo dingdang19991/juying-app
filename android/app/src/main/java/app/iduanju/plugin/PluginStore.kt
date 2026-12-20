@@ -535,6 +535,7 @@ class PluginStore(private val ctx: Context,
         live[id]?.takeIf { it.inst.broken == null }?.let { return it }
         val text = File(root, "$id/bundle.idjplugin").takeIf { it.exists() }?.readText() ?: throw PluginException("E_INTERNAL", "插件未安装")
         val b = PluginBundle.parse(text)
+        if (b.manifest.type == null) throw PluginException("E_UNSUPPORTED", "该插件类型已不受 Android 支持")
         refreshDanmakuCap(id, b)
         val initialExtra = extraDomains(id)
         val host = PluginHost(b.manifest, File(root, id), extraDomains = initialExtra, log = { log(id, it) }).apply {
@@ -580,11 +581,6 @@ class PluginStore(private val ctx: Context,
             it.type == "novel" && (capability == null || hasCapability(it.id, capability))
         }
 
-    /** Comic plugin as a manga provider (shares the QuickJS instance with [video]). */
-    fun comic(id: String): app.iduanju.core.plugin.PluginComic {
-        val v = video(id); val m = v.inst.bundle.manifest
-        return app.iduanju.core.plugin.PluginComic(v.inst, m.name, m.description ?: "JS 插件")
-    }
     /** Media allow-list for idjimg:// refs (manifest media + http + extra domains); null when the plugin is missing or disabled. */
     fun mediaPolicy(id: String): app.iduanju.core.plugin.DomainPolicy? {
         if (plugins.none { it.id == id && it.enabled }) return null
@@ -724,7 +720,7 @@ class PluginStore(private val ctx: Context,
         return install(M3UImport.bundle(channels, title, M3UImport.importId(url ?: text), author = "M3U 导入"), origin)
     }
 
-    /** iOS bundles adult comic plugins under 推荐插件 (never auto-installed). */
+    /** Lists the bundled plugin suggestions available on Android. */
     fun bundled(): List<String> = runCatching { ctx.assets.list("plugins")?.filter { it.endsWith(".idjplugin") }?.sorted() ?: emptyList() }.getOrDefault(emptyList())
     fun bundledText(name: String): String = ctx.assets.open("plugins/$name").use { it.readBytes().toString(Charsets.UTF_8) }
     /** (file, manifest) for 推荐插件; unparsable files and native built-in duplicates are skipped. */

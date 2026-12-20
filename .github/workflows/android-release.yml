@@ -63,15 +63,29 @@ jobs:
           path: |
             dist/juying-1.0.0-android.apk
             dist/SHA256SUMS.txt
-      - name: Create GitHub Release
+      - name: Publish or update GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           set -euo pipefail
-          gh release create "$TAG" dist/juying-1.0.0-android.apk dist/SHA256SUMS.txt \
-            --repo "$GITHUB_REPOSITORY" \
-            --title "聚影 Android / Android TV 1.0.0" \
-            --notes-file docs/releases/v1.0.0-android.md
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" \
+              dist/juying-1.0.0-android.apk \
+              dist/SHA256SUMS.txt \
+              --repo "$GITHUB_REPOSITORY" \
+              --clobber
+            gh release edit "$TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "聚影 Android / Android TV 1.0.0" \
+              --notes-file docs/releases/v1.0.0-android.md
+          else
+            gh release create "$TAG" \
+              dist/juying-1.0.0-android.apk \
+              dist/SHA256SUMS.txt \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "聚影 Android / Android TV 1.0.0" \
+              --notes-file docs/releases/v1.0.0-android.md
+          fi
 
 

@@ -19,7 +19,6 @@ data class NovelSource(val json: JSONObject) {
     val isRSS: Boolean get() = json.optString("_idjSourceKind") == "rss" || (json.has("sourceUrl") && (!json.has("bookSourceUrl") || json.has("ruleArticles") || json.has("sortUrl")))
     val bookSourceType: Int get() = json.optInt("bookSourceType", 0)
     val isMedia: Boolean get() = !isRSS && bookSourceType in listOf(LegadoSourceType.audio, LegadoSourceType.video)
-    val isImage: Boolean get() = !isRSS && bookSourceType == LegadoSourceType.image
     val isFile: Boolean get() = !isRSS && bookSourceType == LegadoSourceType.file
     val mainJs: String get() = json.optString("mainJs").takeUnless { it == "null" }.orEmpty()
     val isJsSource: Boolean get() = mainJs.isNotBlank()
@@ -132,7 +131,7 @@ object NovelSources {
         rows.filter { NovelSource(it).isRSS }.forEach {
             it.put("_idjSourceKind", "rss").put("bookSourceUrl", it.optString("sourceUrl")).put("bookSourceName", it.optString("sourceName", it.optString("sourceUrl")))
         }
-        fun isUnsupported(row: JSONObject): Boolean = row.optInt("bookSourceType", 0) !in listOf(0, 1, 2, 3, 4)
+        fun isUnsupported(row: JSONObject): Boolean = row.optInt("bookSourceType", 0) !in listOf(0, 1, 3, 4)
         val unsupported = rows.count { isUnsupported(it) }
         val valid = rows.filter { !isUnsupported(it) && it.optString("bookSourceUrl").isNotBlank() }.map { NovelSource(it) }.distinctBy { it.id }
         return ImportReport(valid, unsupported, array.length() - rows.count { isUnsupported(it) || it.optString("bookSourceUrl").isNotBlank() })
@@ -1301,7 +1300,7 @@ object NovelSources {
 
     /**
      * Converts HTML content into clean paragraphs while preserving inline `<img src="resolvedUrl"/>`
-     * lines for illustrated novels and manga (`bookSourceType == 2`).
+     * lines for illustrated text chapters when their content contains inline images.
      */
     fun cleanContentPreservingImages(raw: String, baseUrl: String, keepImages: Boolean = true): String {
         if (raw.isBlank()) return ""

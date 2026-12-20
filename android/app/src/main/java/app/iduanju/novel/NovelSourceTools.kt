@@ -646,7 +646,7 @@ internal fun NovelReviewSheet(
     }
 }
 
-// MARK: - 7. Inline Decoded Chapter Image Renderer (`<img src="..."/>` & Manga type=2)
+// MARK: - 7. Inline chapter image renderer (`<img src="..."/>`)
 
 internal sealed class ChapterSegment {
     data class TextBlock(val text: String) : ChapterSegment()

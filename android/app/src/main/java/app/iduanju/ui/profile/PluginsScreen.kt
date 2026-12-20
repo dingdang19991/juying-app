@@ -81,17 +81,16 @@ internal enum class PluginWorkbenchMode(val label: String) {
 
 internal data class BucketStyle(val key: String, val label: String, val icon: ImageVector, val tint: Color)
 
-internal val BUCKET_ORDER = listOf("shortdrama", "novel", "comic", "music", "video", "live", "other")
+internal val BUCKET_ORDER = listOf("shortdrama", "novel", "music", "video", "live", "other")
 
 internal fun bucketKeyFor(type: String): String = when (type) {
-    "shortdrama", "novel", "comic", "music", "video", "live" -> type
+    "shortdrama", "novel", "music", "video", "live" -> type
     else -> "other"
 }
 
 internal fun bucketStyle(c: IdjColors, key: String): BucketStyle = when (key) {
     "shortdrama" -> BucketStyle(key, "短剧", Icons.Outlined.Bolt, c.accent)
     "novel" -> BucketStyle(key, "小说", Icons.AutoMirrored.Outlined.MenuBook, if (c.dark) Color(0xFF60A5FA) else Color(0xFF2563EB))
-    "comic" -> BucketStyle(key, "漫画", Icons.Outlined.CollectionsBookmark, if (c.dark) Color(0xFFA78BFA) else Color(0xFF7C3AED))
     "music" -> BucketStyle(key, "音乐", Icons.Outlined.MusicNote, c.favorite)
     "video" -> BucketStyle(key, "长视频", Icons.Outlined.Movie, c.accentWarm)
     "live" -> BucketStyle(key, "直播", Icons.Outlined.LiveTv, c.danger)
@@ -916,7 +915,7 @@ private fun LazyListScope.channelWorkbenchItems(
             Spacer(Modifier.height(10.dp))
             Group(
                 "推荐插件（App 内置）",
-                footer = if (visibleBundled.isEmpty()) "App 内置了 ${bundled.size} 个成人视频与漫画插件，在「片源管理」打开成人内容后显示。" else null,
+                footer = if (visibleBundled.isEmpty()) "App 内置了 ${bundled.size} 个成人视频插件，在「片源管理」打开成人内容后显示。" else null,
             ) {
                 if (missingBundled.size > 1) {
                     LinkRow("一键安装全部推荐（${missingBundled.size}）", ProfileIcons.add) {

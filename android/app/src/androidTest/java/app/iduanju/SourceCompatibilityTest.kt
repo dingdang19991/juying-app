@@ -36,9 +36,9 @@ class SourceCompatibilityTest {
    val input=ui.onNode(hasSetTextAction())
    input.performTextInput("""{"bookSourceUrl":"https://compat-audio.invalid","bookSourceType":2}""")
    ui.onNode(hasText("导入书源") and hasClickAction()).performClick()
-   ui.waitUntil(10000){ui.onAllNodesWithText("暂不支持漫画",substring=true).fetchSemanticsNodes().isNotEmpty()}
+   ui.waitUntil(10000){ui.onAllNodesWithText("暂不支持该书源类型",substring=true).fetchSemanticsNodes().isNotEmpty()}
    ui.onNodeWithTag("novel.import.sheet").assertIsDisplayed()
-   ui.onNode(hasText("暂不支持漫画",substring=true) and hasAnyAncestor(hasTestTag("novel.import.sheet"))).performScrollTo().assertIsDisplayed()
+   ui.onNode(hasText("暂不支持该书源类型",substring=true) and hasAnyAncestor(hasTestTag("novel.import.sheet"))).performScrollTo().assertIsDisplayed()
    shotDevice("source-android-unsupported-audio.png")
    input.performScrollTo().performTextClearance();input.performTextInput("""{"sites":[],"spider":"https://example.org/spider.jar"}""")
    ui.onNode(hasText("导入书源") and hasClickAction()).performClick()

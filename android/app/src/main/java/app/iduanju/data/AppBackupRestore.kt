@@ -4,7 +4,6 @@ import android.content.Context
 import android.util.Base64
 import app.iduanju.IdjApp
 import app.iduanju.core.hls.HLSAdFilter
-import app.iduanju.core.manga.MangaItem
 import app.iduanju.core.novel.LegadoCookies
 import app.iduanju.core.novel.LegadoLogin
 import app.iduanju.core.novel.LegadoReplaceStore
@@ -14,8 +13,6 @@ import app.iduanju.core.novel.NovelHit
 import app.iduanju.core.plugin.DomainRule
 import app.iduanju.core.plugin.PluginBundle
 import app.iduanju.core.plugin.PluginSubscription
-import app.iduanju.core.tg.TGChannel
-import app.iduanju.manga.MangaStore
 import app.iduanju.music.LXDeclaredPlatform
 import app.iduanju.music.LXMusicSourceConfig
 import app.iduanju.music.MusicEntitlement
@@ -198,8 +195,6 @@ internal suspend fun AppBackup.restoreImpl(ctx: Context, parsed: JSONObject): Re
         app.plugins.reloadFromDisk()
         app.pluginAccounts.reloadFromPrefs()
         app.library.reloadFromPrefs()
-        app.manga.reloadFromPrefs()
-        app.tg.reloadFromPrefs()
         app.settings.reloadFromPrefs()
         app.musicStore.reloadFromPrefs()
         app.lxMusicStore.reloadFromDisk()
@@ -379,44 +374,6 @@ private fun AppBackup.mergePortable(ctx: Context, app: IdjApp, portable: JSONObj
             app.getSharedPreferences("idj", Context.MODE_PRIVATE).edit()
                 .putString(PluginStore.SUBS, JSONArray(app.plugins.subscriptions.map { it.toJSON() }).toString()).apply()
         }
-    }
-
-    // TG channels
-    portable.optJSONArray("tgChannels")?.let { arr ->
-        for (i in 0 until arr.length()) {
-            val o = arr.optJSONObject(i) ?: continue
-            val u = o.optString("username").ifEmpty { o.optString("id") }
-            if (u.isNotBlank()) app.tg.add(u, o.optBoolean("isAdult", false))
-        }
-    }
-
-    // Manga favorites (with tombstones) & progress
-    val incMangaFavs = ArrayList<MangaItem>()
-    portable.optJSONArray("mangaFavorites")?.let { arr ->
-        for (i in 0 until arr.length()) {
-            val o = arr.optJSONObject(i) ?: continue
-            runCatching { MangaItem.from(o) }.getOrNull()?.let { incMangaFavs += it }
-        }
-    }
-    val incMangaFavMeta = MangaStore.FavMeta.fromJSON(portable.optJSONObject("mangaFavMeta"))
-    if (incMangaFavs.isNotEmpty() || incMangaFavMeta.deleted.isNotEmpty()) {
-        app.manga.mergePortableFavorites(incMangaFavs, incMangaFavMeta)
-    }
-    val incMangaProg = ArrayList<MangaStore.Progress>()
-    portable.optJSONArray("mangaProgress")?.let { arr ->
-        for (i in 0 until arr.length()) {
-            val o = arr.optJSONObject(i) ?: continue
-            val itemObj = o.optJSONObject("item") ?: continue
-            val item = runCatching { MangaItem.from(itemObj) }.getOrNull() ?: continue
-            incMangaProg += MangaStore.Progress(
-                item, o.optString("chapterId"), o.optString("chapterTitle"),
-                o.optInt("page"), o.optInt("pages"), o.optLong("updatedAtMs", 0L),
-            )
-        }
-    }
-    val incMangaProgMeta = MangaStore.ProgressMeta.fromJSON(portable.optJSONObject("mangaProgressMeta"))
-    if (incMangaProg.isNotEmpty() || incMangaProgMeta.deleted.isNotEmpty()) {
-        app.manga.mergePortableProgress(incMangaProg, incMangaProgMeta)
     }
 
     // Novels: cross-platform shelf books + per-book reading progress + readTime + deletion tombstones
@@ -862,8 +819,7 @@ private fun AppBackup.mergeAndroidPrefs(ctx: Context, allPrefs: JSONObject) {
                 name == "library" && (k == "history" || k == "historyMeta" || k == "fav" || k == "favMeta" || k == "search" || k == "searchMeta") -> {
                     // Handled atomically after the key loop so collections and their LWW tombstones always merge together.
                 }
-                name == "idj" && (k == "stv.manga.favorites" || k == "stv.manga.favMeta" || k == "stv.manga.progress" || k == "stv.manga.progressMeta" ||
-                    k == MusicStore.FAVORITES_KEY || k == MusicStore.RECENTS_KEY || k == MusicStore.PLAYLISTS_KEY ||
+                name == "idj" && (k == MusicStore.FAVORITES_KEY || k == MusicStore.RECENTS_KEY || k == MusicStore.PLAYLISTS_KEY ||
                     k == MusicStore.NAS_KEY || k == MusicStore.SOURCES_KEY || k == MusicStore.SYNC_META_KEY ||
                     k == "stv.contentFilter.cjk" || k == "stv.contentFilter.latin" || k == "stv.contentFilter.nonConsent" || k == "stv.contentFilter.updatedAt") -> {
                     // Handled atomically after the key loop.
@@ -882,14 +838,6 @@ private fun AppBackup.mergeAndroidPrefs(ctx: Context, allPrefs: JSONObject) {
                 }
                 name == "idj" && k == PluginStore.SUBS && type == "s" -> {
                     val merged = mergeJsonArrayByKey(entry.optString("v", "[]"), sp.getString(k, "[]") ?: "[]", "url")
-                    ed.putString(k, merged)
-                }
-                name == "idj" && k == "stv.tg.channels" && type == "s" -> {
-                    val merged = mergeJsonArrayByKey(entry.optString("v", "[]"), sp.getString(k, "[]") ?: "[]", "username")
-                    ed.putString(k, merged)
-                }
-                name == "idj" && k == "stv.tg.rules" && type == "s" -> {
-                    val merged = mergeJsonArrayByKey(entry.optString("v", "[]"), sp.getString(k, "[]") ?: "[]", "id")
                     ed.putString(k, merged)
                 }
                 else -> when (type) {
@@ -952,27 +900,6 @@ private fun AppBackup.mergeAndroidPrefs(ctx: Context, allPrefs: JSONObject) {
             }
         }
         if (name == "idj") {
-            if (incoming.has("stv.manga.favorites") || incoming.has("stv.manga.favMeta")) {
-                val localFavs = parseMangaItemsJson(sp.getString("stv.manga.favorites", "[]") ?: "[]")
-                val localMeta = MangaStore.FavMeta.fromJSON(sp.getString("stv.manga.favMeta", null))
-                val incFavs = parseMangaItemsJson(incoming.optJSONObject("stv.manga.favorites")?.optString("v", "[]") ?: "[]")
-                val incMeta = MangaStore.FavMeta.fromJSON(incoming.optJSONObject("stv.manga.favMeta")?.optString("v", null))
-                val (merged, mergedMeta) = MangaStore.mergeFavoritesState(localFavs, localMeta, incFavs, incMeta)
-                ed.putString("stv.manga.favorites", JSONArray(merged.map { it.json() }).toString())
-                ed.putString("stv.manga.favMeta", mergedMeta.toJSON().toString())
-            }
-            if (incoming.has("stv.manga.progress") || incoming.has("stv.manga.progressMeta")) {
-                val localProg = parseMangaProgressJson(sp.getString("stv.manga.progress", "[]") ?: "[]")
-                val localPMeta = MangaStore.ProgressMeta.fromJSON(sp.getString("stv.manga.progressMeta", null))
-                val incProg = parseMangaProgressJson(incoming.optJSONObject("stv.manga.progress")?.optString("v", "[]") ?: "[]")
-                val incPMeta = MangaStore.ProgressMeta.fromJSON(incoming.optJSONObject("stv.manga.progressMeta")?.optString("v", null))
-                val (merged, mergedMeta) = MangaStore.mergeProgressState(localProg, localPMeta, incProg, incPMeta)
-                ed.putString("stv.manga.progress", JSONArray(merged.map { p ->
-                    JSONObject().put("item", p.item.json()).put("chapterId", p.chapterId).put("chapterTitle", p.chapterTitle)
-                        .put("page", p.page).put("pages", p.pages).put("at", p.at)
-                }).toString())
-                ed.putString("stv.manga.progressMeta", mergedMeta.toJSON().toString())
-            }
             if (incoming.has(MusicStore.FAVORITES_KEY) || incoming.has(MusicStore.RECENTS_KEY) ||
                 incoming.has(MusicStore.PLAYLISTS_KEY) || incoming.has(MusicStore.NAS_KEY) ||
                 incoming.has(MusicStore.SOURCES_KEY) || incoming.has(MusicStore.SYNC_META_KEY)
@@ -1093,29 +1020,6 @@ private fun AppBackup.parseFavJson(raw: String): Map<String, Triple<String, Stri
             val v = obj.optJSONObject(rawK) ?: return@forEach
             val k = LibraryStore.normalizePortableSid(rawK)
             out[k] = Triple(v.optString("title"), v.optString("cover"), v.optLong("at", 0L))
-        }
-    }
-    return out
-}
-
-private fun AppBackup.parseMangaItemsJson(raw: String): List<MangaItem> {
-    val out = ArrayList<MangaItem>()
-    runCatching {
-        val arr = JSONArray(raw)
-        for (i in 0 until arr.length()) arr.optJSONObject(i)?.let { out += MangaItem.from(it) }
-    }
-    return out
-}
-
-private fun AppBackup.parseMangaProgressJson(raw: String): List<MangaStore.Progress> {
-    val out = ArrayList<MangaStore.Progress>()
-    runCatching {
-        val arr = JSONArray(raw)
-        for (i in 0 until arr.length()) {
-            val o = arr.optJSONObject(i) ?: continue
-            val itemObj = o.optJSONObject("item") ?: continue
-            val item = MangaItem.from(itemObj)
-            out += MangaStore.Progress(item, o.optString("chapterId"), o.optString("chapterTitle"), o.optInt("page"), o.optInt("pages"), o.optLong("at", 0L))
         }
     }
     return out

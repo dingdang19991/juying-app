@@ -48,7 +48,7 @@ data class LayoutMetrics(
             SizeTier.Compact -> 16.dp
         }
 
-    /** Portrait poster grid columns (home, category, manga, library, search results). */
+    /** Portrait poster grid columns (home, category, library and search results). */
     val posterCols: Int
         get() = when {
             widthDp >= 1180 -> 6
@@ -116,7 +116,6 @@ data class LayoutMetrics(
             SizeTier.Medium -> 560.dp
             SizeTier.Expanded -> 640.dp
         }
-    val mangaMaxWidth: Dp get() = if (tier == SizeTier.Compact) Dp.Unspecified else 760.dp
 }
 
 val LocalLayoutMetrics = staticCompositionLocalOf {

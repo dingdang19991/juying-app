@@ -16,13 +16,15 @@ manga18fx/
 
 ## 2. manifest.json 逐项说明
 
+Android / Android TV 1.0.0 的插件宿主支持 `video`、`shortdrama`、`live`、`music` 与 `novel`，不支持 `comic` 类型。其他平台的能力以各自实现为准。
+
 | 字段 | 必填 | 说明 |
 |---|---|---|
 | `schema` | ✓ | 固定 `1` |
 | `id` | ✓ | 反向域名，全局唯一，如 `com.yourname.manga18fx`。装好后不能改，改了算另一个插件 |
 | `name` / `version` | ✓ | 显示名；版本号 `x.y.z`，升级必须变大 |
 | `author` | ✓ | `{ "name": "...", "contact": "..." }` |
-| `type` | ✓ | `video` 长视频 · `shortdrama` 短剧（竖屏、多集） · `comic` 漫画 · `live` 直播 · `music` 音乐 · `novel` 小说（见 §6.6） |
+| `type` | ✓ | `video` 长视频 · `shortdrama` 短剧（竖屏、多集） · `comic` 漫画（Android / Android TV 不支持） · `live` 直播 · `music` 音乐 · `novel` 小说（见 §6.6） |
 | `adult` | ✓ | 必须显式写 `true/false`。`true` 的插件只在「片源管理」打开成人内容并通过 Face ID 后才出现 |
 | `minAppVersion` | ✓ | 低于这个版本的 App 拒绝安装 |
 | `entry` | ✓ | 入口脚本文件名 |

@@ -707,7 +707,7 @@ private fun HomePluginsEmptyPage() {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             EmptyState(
                 "暂未安装片源插件",
-                note = "App 保持纯净，不内置第三方片源与插件。请前往「我的 → 插件」导入 .idjplugin 插件包或添加订阅，也可向右滑动使用频道、漫画与小说。",
+                note = "App 不内置第三方片源。请前往「设置 → 插件」导入 .idjplugin 插件包或添加订阅。",
                 icon = Icons.Filled.FilterList,
             )
             GlassButton("前往安装插件") { go("plugins") }
@@ -741,7 +741,7 @@ private fun MobileOnboardingSheet(
             Triple(Icons.Rounded.Add, "零内置纯净空壳", "不内置任何第三方源，支持导入 .idjplugin 沙箱插件与订阅链接。"),
             Triple(Icons.Rounded.Refresh, "与 PC / iOS 100% 备份互通", "支持导出或导入 .idjbackup 备份与 WebDAV 双向同步，一键复刻片源、进度与音乐库。"),
             Triple(Icons.Rounded.DragHandle, "频道拖动排序与收起", "点击首页右上角「频道」，长按行或直接按住右侧 ≡ 拖动排序、收起不常用频道。"),
-            Triple(Icons.Rounded.Tune, "全局播放偏好与影音体验", "可在设置中固定默认倍速与弹幕外观，同时畅享漫画、小说与译梦聚合音乐。"),
+            Triple(Icons.Rounded.Tune, "全局播放偏好与影音体验", "可在设置中调整默认倍速、弹幕外观与音乐播放偏好。"),
         )
     }
     GlassBottomSheet(onDismiss, title = "欢迎使用 聚影", doneText = "跳过", scroll = true) {

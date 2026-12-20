@@ -4,7 +4,6 @@ import android.content.Context
 import android.util.Base64
 import app.iduanju.IdjApp
 import app.iduanju.core.hls.HLSAdFilter
-import app.iduanju.core.manga.MangaItem
 import app.iduanju.core.novel.LegadoCookies
 import app.iduanju.core.novel.LegadoLogin
 import app.iduanju.core.novel.LegadoReplaceStore
@@ -14,8 +13,6 @@ import app.iduanju.core.novel.NovelHit
 import app.iduanju.core.plugin.DomainRule
 import app.iduanju.core.plugin.PluginBundle
 import app.iduanju.core.plugin.PluginSubscription
-import app.iduanju.core.tg.TGChannel
-import app.iduanju.manga.MangaStore
 import app.iduanju.music.LXDeclaredPlatform
 import app.iduanju.music.LXMusicSourceConfig
 import app.iduanju.music.MusicEntitlement
@@ -57,8 +54,7 @@ import java.util.zip.Inflater
  * Full-fidelity local backup & smart-merge restore (`.idjbackup`).
  *
  * Binary framing (`IDJB\x01` + raw deflate RFC 1951) and JSON schema are 100% compatible with iOS `AppBackup.swift`,
- * including the `portable` cross-platform payload so iOS <-> Android WebDAV sync merges watch progress, favorites,
- * installed plugins, subscriptions, Legado book sources, manga & TG channels seamlessly.
+ * including the portable payload for playback history, favorites, installed plugins, subscriptions and book sources.
  */
 object AppBackup {
     const val FILE_EXTENSION = "idjbackup"

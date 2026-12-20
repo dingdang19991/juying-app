@@ -1,6 +1,6 @@
 # Android 进度 — 聚影 1.0.0
 
-当前记录只对应 Android 手机、平板和 Android TV 的 1.0.0 源码与正式版。旧的 1.5/1.6、iOS、macOS、Windows、小说和漫画阶段进度已移除。
+当前记录只对应 Android 手机、平板和 Android TV 的 1.0.0 源码与正式版。正式版不包含独立漫画/漫画插件和 Telegram 频道浏览功能。
 
 ## 1.0.0 已完成
 
@@ -14,10 +14,12 @@
 - 默认播放倍速为 1.0x，片源管理提供 0.75x、1.0x、1.25x、1.5x、2.0x、3.0x 固定预设，去广告默认关闭。
 - 启动页使用黑色背景和更新后的应用图标，WebDAV 默认目录为 juying。
 - 开源许可页和 THIRD_PARTY_NOTICES.md 已按 1.0.0 Android / Android TV 依赖重整。
+- Android / Android TV 已删除独立漫画 reader/provider、漫画插件类型与 Telegram / TDLib 浏览、账号、图片和媒体路由。保留红果漫剧、直播/M3U/TVBox、小说行内插图和通用插件图片变换。
+- 新建 WebDAV 同步归档不再写漫画与 Telegram 字段；旧归档导入和同步写回会丢弃这些字段与墓碑。
 
 ## 验证
 
-- GitHub Actions Android 正式构建通过，Release 为 v1.0.0-android。
-- APK 已验证 applicationId、版本号、聚影应用名称、签名和 SHA-256。
-- app:testDebugUnitTest 最近一次运行通过 106 项测试，app:assembleDebug 构建通过。
-- 连接设备为手机模拟器，本记录没有把手机结果冒充平板实机验证。
+- `:app:testDebugUnitTest` 通过 100 项测试；`:core:test` 共 274 项，250 项通过、24 项可选网络/本地夹具用例跳过，未失败。
+- TV 同步 instrumentation 定向运行 10 项全部通过。
+- JDK 21 下 `:app:assembleRelease` 通过，APK 为 12,464,677 bytes，applicationId 为 `app.juying.android`，版本为 `1.0.0` / code `100`，签名 SHA-256 为 `7d28c6c082c48b8244a1ed1ad80352a2379f94dba2154e3d2050f93bb46a0473`。
+- 手机 `MainActivity` 与 TV `TvActivity` 均在模拟器启动成功；本记录不代表平板或实体电视实机验收。

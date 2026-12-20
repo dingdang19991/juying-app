@@ -32,9 +32,9 @@ import javax.crypto.spec.GCMParameterSpec
 /**
  * WebDAV multi-device sync (1:1 parity with iOS `WebDAVSync.swift`).
  *
- * Syncs `sync.idjbackup` (cross-platform iOS <-> Android smart-merge snapshot) containing watch progress,
+ * Syncs `sync.idjbackup` Android device snapshots containing watch progress,
  * favorites, installed plugins + scripts/storage, subscriptions, Legado sources,
- * novels & manga. Credentials stay in private prefs (password encrypted via Android Keystore) and are never exported.
+ * novels. Credentials stay in private prefs (password encrypted via Android Keystore) and are never exported.
  */
 class WebDAVSync(private val ctx: Context) {
     private val sp = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

@@ -31,33 +31,34 @@ class PluginHostTest {
         assertTrue(bad.problems().any { it.startsWith("id") }); assertTrue(bad.problems().any { it.startsWith("域名格式不对") })
         val noPlay = PluginManifest.decode(manifestJSON.replace("\"play\"]", "\"search\"]"))
         assertTrue(noPlay.problems().contains("type=video 必须实现 play"))
+        val comicManifest = manifestJSON.replace("\"video\"", "\"comic\"")
+        assertTrue(PluginManifest.decode(comicManifest).problems().any { it.startsWith("type 只能是") })
         try { PluginManifest.decode(JSONObject(manifestJSON).put("compat", "tvbox")); fail() } catch (e: PluginException) { assertTrue(e.message!!.contains("idj1")) }
         val b = PluginBundle.parse(JSONObject().put("manifest", JSONObject(manifestJSON)).put("files", JSONObject().put("main.js", "export default { home() {} }")).toString())
         assertTrue(PluginGlue.script(b.source).contains("globalThis.__plugin = { home"))
         try { PluginGlue.script("import x from 'y'\nexport default {}"); fail() } catch (_: PluginException) {}
-        // Shorthand flat-string integrity (e.g. moytv plugin packs)
-        val src = "export default { home() {} }"
-        val goodHash = PluginManifest.fileHash(src.toByteArray())
-        val goodStr = JSONObject().put("manifest", JSONObject(manifestJSON).put("integrity", goodHash)).put("files", JSONObject().put("main.js", src)).toString()
-        assertEquals(goodHash, PluginBundle.parse(goodStr).manifest.integrityHash)
-        val badStr = JSONObject().put("manifest", JSONObject(manifestJSON).put("integrity", "sha256-AAAA")).put("files", JSONObject().put("main.js", src)).toString()
-        try { PluginBundle.parse(badStr); fail("mismatched string integrity must fail") } catch (_: PluginException) {}
         assertFalse("authorization" in PluginHost.FORBIDDEN_HEADERS)
         // Shipped app bundle must have zero bundled .idjplugin files
         val bundledFiles = File("../../STV/Resources/Plugins").takeIf { it.isDirectory }
             ?.listFiles { f -> f.name.endsWith(".idjplugin") }.orEmpty()
         assertEquals("STV/Resources/Plugins must not contain bundled third-party plugins", 0, bundledFiles.size)
 
-        // Every external packed plugin in local-plugins/ must parse + validate, including hongguo v2
+        // Every supported external packed plugin in local-plugins/ must parse + validate, including hongguo v2.
+        // Old manga bundles are expected to be rejected now that Android no longer supports comic plugins.
         val localFiles = File("../../local-plugins").takeIf { it.isDirectory }
             ?.listFiles { f -> f.name.endsWith(".idjplugin") }.orEmpty()
-        assertTrue("expected packed plugins in local-plugins/", localFiles.isNotEmpty())
+        org.junit.Assume.assumeTrue("Optional ignored local-plugins/ test bundles are unavailable", localFiles.isNotEmpty())
         var foundHongguo = false
         val foundMusic = HashSet<String>()
-        val foundPureComics = HashSet<String>()
         val foundNovels = HashSet<String>()
         localFiles.forEach { f ->
-            val pb = PluginBundle.parse(f.readText())
+            val raw = f.readText()
+            val rawManifest = runCatching { JSONObject(raw).optJSONObject("manifest") }.getOrNull()
+            if (rawManifest?.optString("type") == "comic") {
+                assertTrue("Android must reject retired comic plugin ${f.name}", runCatching { PluginBundle.parse(raw) }.isFailure)
+                return@forEach
+            }
+            val pb = PluginBundle.parse(raw)
             assertEquals("manifest problems in ${f.name}", emptyList<String>(), pb.manifest.problems())
             PluginGlue.script(pb.source)
             if (pb.manifest.id == "com.iduanju.hongguo") {
@@ -86,10 +87,6 @@ class PluginHostTest {
                     "novel plugin ${pb.manifest.id} missing exports",
                     pb.manifest.capabilities.containsAll(setOf("detail", "chapters", "content")),
                 )
-            } else if (pb.manifest.id in setOf("com.iduanju.comic.baozimh", "com.iduanju.comic.mangadex")) {
-                foundPureComics += pb.manifest.id
-                assertFalse(pb.manifest.adult)
-                assertEquals(PluginType.comic, pb.manifest.type)
             }
         }
         assertTrue("local-plugins/hongguo.idjplugin must be present", foundHongguo)
@@ -97,13 +94,32 @@ class PluginHostTest {
             setOf("com.iduanju.music.netease", "com.iduanju.music.qq", "com.iduanju.music.kugou", "com.iduanju.music.qishui", "com.iduanju.music.catalog"),
             foundMusic,
         )
-        assertEquals(setOf("com.iduanju.comic.baozimh", "com.iduanju.comic.mangadex"), foundPureComics)
         // local-plugins/ 是 .gitignore 的本地目录：有小说插件就按 §6.6 校验，没有也不算失败。
         if (foundNovels.isNotEmpty()) {
             assertTrue(
                 "unexpected novel packs: $foundNovels",
                 foundNovels.all { it == "com.iduanju.novel.fanqie" },
             )
+        }
+    }
+
+    @Test fun pluginEntryIntegrityIsCheckedWithoutLocalFixtures() {
+        val source = "export default { home() {} }"
+        val integrity = PluginManifest.fileHash(source.toByteArray(Charsets.UTF_8))
+        val validBundle = JSONObject()
+            .put("manifest", JSONObject(manifestJSON).put("integrity", integrity))
+            .put("files", JSONObject().put("main.js", source))
+            .toString()
+        assertEquals(integrity, PluginBundle.parse(validBundle).manifest.integrityHash)
+
+        val invalidBundle = JSONObject()
+            .put("manifest", JSONObject(manifestJSON).put("integrity", "sha256-AAAA"))
+            .put("files", JSONObject().put("main.js", source))
+            .toString()
+        try {
+            PluginBundle.parse(invalidBundle)
+            fail("mismatched string integrity must fail")
+        } catch (_: PluginException) {
         }
     }
 

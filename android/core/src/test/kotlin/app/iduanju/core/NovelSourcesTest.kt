@@ -8,7 +8,7 @@ import org.junit.Test
 class NovelSourcesTest {
     @Test fun unsupportedImportsAreNotBadSources() {
         val result=NovelSources.importReport("""[{"bookSourceUrl":"https://unknown.example.org","bookSourceType":99},{"bookSourceUrl":"https://manga.example.org","bookSourceType":2},{"bookSourceUrl":"https://dl.example.org","bookSourceType":3},{"bookSourceUrl":"https://text.example.org","bookSourceType":0}]""")
-        assertEquals(3,result.sources.size);assertEquals(1,result.unsupported);assertTrue(result.message.contains("不是坏源"))
+        assertEquals(2,result.sources.size);assertEquals(2,result.unsupported);assertTrue(result.message.contains("不是坏源"))
         assertTrue(NovelSources.importReport("""{"bookSourceUrl":"https://unknown.example.org","bookSourceType":99}""").sources.isEmpty())
         assertTrue(NovelSources.importReport("""[{"sourceUrl":"https://example.org","ruleArticles":"a"}]""").sources.single().isRSS)
         for(raw in listOf("""{"sites":[],"spider":"x.jar"}""")) {
@@ -113,8 +113,8 @@ class NovelSourcesTest {
         assertNull(NovelScript.bookURL.get())
     }
 
-    @Test fun imageOnlyChapterPreservesResolvedInlineImageTag() {
-        val s=NovelSource(org.json.JSONObject("""{"bookSourceUrl":"https://image.test","bookSourceType":2,"ruleContent":{"content":"@js:'<p><img src=\"page.jpg\"></p>'"}}"""))
+    @Test fun inlineImagesInTextChaptersKeepResolvedImageTags() {
+        val s=NovelSource(org.json.JSONObject("""{"bookSourceUrl":"https://image.test","bookSourceType":0,"ruleContent":{"content":"@js:'<p><img src=\"page.jpg\"></p>'"}}"""))
         NovelSources.fixture={"<html></html>"}
         val body=NovelSources.content(s,NovelChapter("chapter","https://image.test/1"))
         assertEquals("""<img src="https://image.test/page.jpg"/>""",body)

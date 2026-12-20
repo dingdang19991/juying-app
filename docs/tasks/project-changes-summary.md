@@ -110,3 +110,12 @@
 - 首页、搜索、分类、榜单和漫画滚动监听增加 `distinctUntilChanged()`，减少重复状态更新和无效重组。
 - 首页热度/播放量格式化改用无 `String.format` 分配的数值格式化，减少高频卡片渲染时的对象创建。
 - Debug 单元测试 106 项通过，Release 构建、签名校验、手机 Activity 和 TV Activity 启动检查通过。
+
+## Android / Android TV 删除漫画和 Telegram 频道功能
+
+- 删除独立漫画阅读器、漫画站点 provider、Android 漫画插件适配及其页面/状态/测试代码。Android plugin manifest 不再接受 `comic` 类型，保留 QuickJS、视频、短剧、直播、小说和音乐插件宿主。
+- 删除 Android Telegram 频道浏览、频道/私聊页、TDLib 登录与服务、TDLib 图片和播放器数据源、`tg:` / `td:` 影片路由与 Android TDLib AAR。
+- 删除备份和 WebDAV 适配层对漫画/频道数据的导入导出，旧归档字段按忽略/清理路径处理，其他历史、收藏、插件、音乐和书源同步保留。
+- 保留红果“漫剧”视频榜单、普通直播/M3U/TVBox 播放和 Legado 文本书正文中的行内插图。这些使用通用视频/小说阅读能力，不是独立漫画 reader/provider。
+- 更新 Android TV WebDAV mock 目录与默认目录 `juying` 对齐，10 项定向同步 instrumentation 全部通过。
+- `:app:testDebugUnitTest` 100 项通过，`:core:test` 250 项通过、24 项可选用例跳过，均无失败。签名 Release 构建成功，APK 从上一版 50,880,077 bytes 缩至 12,464,677 bytes，签名与现有发行证书一致。

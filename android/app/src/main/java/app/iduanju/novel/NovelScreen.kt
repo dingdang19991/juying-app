@@ -1710,7 +1710,7 @@ private fun NovelImportSheet(
             result?.let { ImportBanner(it, ok = true) }
             error?.let { ImportBanner(it, ok = false) }
             Text(
-                "支持 Legado 文本、有声、漫画/图文、下载、视频书源、单文件 .js 书源与 RSS 订阅。书源与阅读记录仅保存在当前设备。",
+                "支持 Legado 文本、有声、下载、视频书源、单文件 .js 书源与 RSS 订阅。书源与阅读记录仅保存在当前设备。",
                 color = c.tertiary, fontSize = 12.sp, lineHeight = 19.sp, modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
             )
         }

@@ -853,7 +853,7 @@ private fun SheetTile(text: String, on: Boolean, modifier: Modifier, onClick: ()
     }
 }
 
-/** Mixed Top-Bar supporting standalone tabs + Telegram-style Folder tabs + long-press context menus. */
+/** Mixed top bar supporting standalone tabs, folder tabs and long-press context menus. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun ChannelBar(

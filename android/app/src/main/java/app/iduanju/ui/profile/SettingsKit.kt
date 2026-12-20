@@ -166,7 +166,7 @@ internal fun SwitchRow(title: String, icon: ImageVector?, sub: String?, on: Bool
     }
 }
 
-/** Small grey capsule tag ("内置", "漫画", "18+"). */
+/** Small grey capsule tag for built-in or age-rating labels. */
 @Composable
 internal fun Tag(text: String) {
     val c = IdjThemeColors
@@ -189,8 +189,7 @@ internal object ProfileIcons {
     val history = Icons.Outlined.History
     val star = Icons.Outlined.StarOutline
     val heart = Icons.Outlined.FavoriteBorder
-    val telegram = Icons.Outlined.Send
-    val manga = Icons.AutoMirrored.Outlined.MenuBook
+    val send = Icons.Outlined.Send
     val download = Icons.Outlined.Download
     val sources = Icons.Outlined.Layers
     val plugin = Icons.Outlined.Extension

@@ -22,12 +22,6 @@ class IdjApp : Application(), coil.ImageLoaderFactory {
         private set
     lateinit var pluginAccounts: app.iduanju.plugin.PluginAccountManager
         private set
-    lateinit var tdlib: app.iduanju.tg.TDLibService
-        private set
-    lateinit var tg: app.iduanju.tg.TGStore
-        private set
-    lateinit var manga: app.iduanju.manga.MangaStore
-        private set
     lateinit var huangguo: app.iduanju.core.huangguo.HuangguoClient
         private set
     lateinit var updater: app.iduanju.update.AppUpdater
@@ -56,7 +50,6 @@ class IdjApp : Application(), coil.ImageLoaderFactory {
         }
         .components {
             add(app.iduanju.plugin.PluginImageFetcher.Factory())
-            add(app.iduanju.tg.TDLibImageFetcher.Factory())
         }
         .crossfade(false).build()
 
@@ -79,10 +72,6 @@ class IdjApp : Application(), coil.ImageLoaderFactory {
         library = LibraryStore(this)
         plugins = app.iduanju.plugin.PluginStore(this)
         pluginAccounts = app.iduanju.plugin.PluginAccountManager(this)
-        tdlib = app.iduanju.tg.TDLibService(this)
-        tdlib.bootstrapAsync()
-        tg = app.iduanju.tg.TGStore(this)
-        manga = app.iduanju.manga.MangaStore(this)
         huangguo = app.iduanju.core.huangguo.HuangguoClient(filesDir, app.iduanju.huangguo.PrefsMap(this), app.iduanju.huangguo.WebViewCookieJar)
         app.iduanju.core.hls.HLSAdFilter.enabled = settings.adStripEnabled
         updater = app.iduanju.update.AppUpdater(this)

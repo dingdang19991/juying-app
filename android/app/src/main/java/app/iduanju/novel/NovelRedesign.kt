@@ -1245,7 +1245,6 @@ private fun SourceRow(
     val kindLabel = when {
         s.isJsSource -> "JS源"
         s.isRSS -> "RSS"
-        s.isImage -> "漫画"
         s.isFile -> "下载"
         s.bookSourceType == 1 -> "有声"
         s.bookSourceType == 4 -> "视频"

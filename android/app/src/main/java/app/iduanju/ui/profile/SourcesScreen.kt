@@ -248,7 +248,7 @@ fun SourcesScreen(onBack: () -> Unit) {
             }
         }
         Group("全局弹幕偏好") {
-            SwitchRow("默认开启弹幕", ProfileIcons.telegram, "进入播放器时默认展示弹幕流", danmakuOn) {
+            SwitchRow("默认开启弹幕", ProfileIcons.send, "进入播放器时默认展示弹幕流", danmakuOn) {
                 danmakuOn = it
                 PlayerPrefs.setDanmaku(ctx, it)
             }
