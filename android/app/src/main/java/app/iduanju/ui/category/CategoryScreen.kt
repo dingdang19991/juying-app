@@ -46,6 +46,8 @@ import app.iduanju.core.hongguo.HGRankGenre
 import app.iduanju.core.hongguo.HGRankSub
 import app.iduanju.core.hongguo.HGSeries
 import app.iduanju.ui.home.BoardPageCursor
+import app.iduanju.ui.home.BoardViewportState
+import app.iduanju.ui.home.HOME_BOARD_ITEM_LIMIT
 import app.iduanju.ui.home.HomeFmt
 import app.iduanju.ui.home.collectUniqueBoardPages
 import app.iduanju.ui.home.rootBottomInset
@@ -180,12 +182,12 @@ fun CategoryScreen(onOpenDetail: (String) -> Unit, onSearch: (() -> Unit)? = nul
                                 rankCats.addAll(prov.categories)
                             }
                         }
-                        collectUniqueBoardPages(existingItems, requestCursor) { cursor, seen ->
+                        collectUniqueBoardPages(existingItems, requestCursor, HOME_BOARD_ITEM_LIMIT) { cursor, seen ->
                             prov.listBoard(catId, cursor.page, cursor.offset, cursor.sessionId, seen)
                         }
                     } else {
                         val prov = ia.plugins.video(fPid!!)
-                        collectUniqueBoardPages(existingItems, requestCursor) { cursor, seen ->
+                        collectUniqueBoardPages(existingItems, requestCursor, HOME_BOARD_ITEM_LIMIT) { cursor, seen ->
                             prov.filteredList(selectedIds, cursor.offset, cursor.sessionId, seen)
                         }
                     }
@@ -279,8 +281,16 @@ fun CategoryScreen(onOpenDetail: (String) -> Unit, onSearch: (() -> Unit)? = nul
     }
     val grid = vm.grid
     LaunchedEffect(grid) {
-        snapshotFlow { grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }.distinctUntilChanged().collect { last ->
-            if (hasMore && !loading && last >= grid.layoutInfo.totalItemsCount - 4) load(false)
+        snapshotFlow {
+            BoardViewportState(
+                lastVisibleIndex = grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0,
+                totalItems = grid.layoutInfo.totalItemsCount,
+                hasMore = hasMore,
+                loading = loading,
+                failed = err != null,
+            )
+        }.distinctUntilChanged().collect { viewport ->
+            if (viewport.shouldLoadMore(4)) load(false)
         }
     }
     val scrolled by remember { derivedStateOf { grid.firstVisibleItemIndex > 0 || grid.firstVisibleItemScrollOffset > 6 } }

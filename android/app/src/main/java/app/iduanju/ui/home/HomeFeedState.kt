@@ -79,14 +79,13 @@ class HomeFeedState : ViewModel() {
 
     private suspend fun seedFromHome(p: PluginStore.Installed) {
         // 与手机端原实现一致：先拉首页（会填充分类），再读分类
-        val (cats, homePage) = withContext(Dispatchers.IO) {
+        val cats = withContext(Dispatchers.IO) {
             val video = IdjApp.instance.plugins.video(p.id)
-            val first = video.list("", 1)
-            video.categories to first
+            video.list("", 1)
+            video.categories
         }
         PluginEditorialCache.categories[p.id] = cats
-        val first = (buildPluginSubTabs(p, cats).firstOrNull() as? PluginSubTab.Group)?.boards?.firstOrNull()
-        if (first != null && homePage.items.isNotEmpty()) BoardCache.seed(first.id, homePage.items)
+        // Keep personalized editorial home results separate from the first rank shelf cache.
     }
 
     /** 榜单首页数据（原 BoardCache.load），返回进行中的任务。 */

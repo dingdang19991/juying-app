@@ -529,8 +529,7 @@ private fun BoardShelf(b: BoardSpec, first: Boolean, onOpen: (String) -> Unit) {
     val cols = metrics.posterCols
     // 第一个榜单一律跳过 hero 里已展示的剧；平板端首榜按列数整行截断为无框海报矩阵，消除第二行大面积空位。
     val list = remember(items, first) {
-        val heroOffset = if (first) HERO_PICKS else 0
-        items?.drop(heroOffset)?.take((HOME_BOARD_ITEM_LIMIT - heroOffset).coerceAtLeast(0))
+        items?.take(HOME_BOARD_ITEM_LIMIT)
     }
     val cell = metrics.shelfCardWidth
     val gap = if (metrics.tier == SizeTier.Compact) 10.dp else 14.dp
@@ -546,10 +545,11 @@ private fun BoardShelf(b: BoardSpec, first: Boolean, onOpen: (String) -> Unit) {
                             repeat(cols) { PosterSkeleton(Modifier.weight(1f)) }
                         }
                     } else {
-                        rows.forEach { rowItems ->
+                        rows.forEachIndexed { rowIndex, rowItems ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                                rowItems.forEach { s ->
-                                    app.iduanju.ui.category.PosterCell(s, null, homeShelfMeta(s), onOpen, Modifier.weight(1f))
+                                rowItems.forEachIndexed { columnIndex, s ->
+                                    val rank = if (b.isRank) rowIndex * cols + columnIndex + 1 else null
+                                    app.iduanju.ui.category.PosterCell(s, rank, homeShelfMeta(s), onOpen, Modifier.weight(1f))
                                 }
                                 repeat(cols - rowItems.size) { Spacer(Modifier.weight(1f)) }
                             }
@@ -559,8 +559,9 @@ private fun BoardShelf(b: BoardSpec, first: Boolean, onOpen: (String) -> Unit) {
             } else {
                 LazyRow(contentPadding = PaddingValues(horizontal = metrics.pagePadding), horizontalArrangement = Arrangement.spacedBy(gap), userScrollEnabled = list != null) {
                     if (list == null) items(if (metrics.tier == SizeTier.Compact) 4 else 9, key = { "skeleton$it" }, contentType = { "skeleton" }) { PosterSkeleton(Modifier.width(cell)) }
-                    else items(list, key = { it.seriesId }, contentType = { "poster" }) { s ->
-                        app.iduanju.ui.category.PosterCell(s, null, homeShelfMeta(s), onOpen, Modifier.width(cell))
+                    else itemsIndexed(list, key = { _, item -> item.seriesId }, contentType = { _, _ -> "poster" }) { index, s ->
+                        val rank = if (b.isRank) index + 1 else null
+                        app.iduanju.ui.category.PosterCell(s, rank, homeShelfMeta(s), onOpen, Modifier.width(cell))
                     }
                 }
             }

@@ -17,13 +17,14 @@ Android 手机、平板和 Android TV 仅保留视频能力。保留长视频、
 - 找剧页不再用“已加载条目数除以 12”推算下一页，改为独立保存 page/offset/session 游标。
 - 跨页去重后如果当前页没有新条目，会继续按上游游标请求后续页，直到获得需要的条目、上游明确结束或达到空页保护上限。
 - 插件榜单统一把 plugin:<id>:<base64> SID 解包成当前插件需要的原始内容 ID，再传入 seenIds / filter_ids。
-- 手机和 TV 首页共享同一榜单缓存逻辑，每个榜单最多收集前 12 条唯一短剧。首榜 Hero 使用其中前 5 条，货架显示剩余 7 条。其他榜单显示前 12 条，若上游实际不足则显示实际数量。
+- 手机和 TV 首页共享同一榜单缓存逻辑，每个榜单收集前 12 条唯一短剧；每个首页榜单货架独立固定展示前 12 张并显示排名。Hero 轮播单独展示，不从货架的 12 张名额中扣除。若上游实际不足则显示实际数量。
 
 ## 验证
 
-- :app:testDebugUnitTest 与 :core:test 通过，合计 304 项，0 failures、0 errors，16 项网络探针跳过。
-- 新增分页测试覆盖每页 10 条、重复页和插件 SID 解包。
-- Release 构建成功，本地 APK 为 11,825,829 bytes，SHA-256 ba76b2ad18a07478d19715e48a3b1093686767198695c9e3641ca80a51475753；GitHub Release APK 为 11,825,820 bytes，SHA-256 c84018e19390e6b5d29c349debe7ab6832f237066235d4741d24a56eb5bccf6c。
+- :app:testDebugUnitTest 98 项与 :core:test 210 项通过，合计 308 项，0 failures、0 errors，16 项网络探针跳过。
+- 新增分页测试覆盖每页 10 条、重复页、hasMore 提前为 false、静止视口触发续页与插件 SID 解包。
+- 对应用户截图，找剧首屏曾停在 #11 并误报无更多，手机首页热播榜没有名次且缓存只有 11 条，TV 首页只给货架前三张加名次。实时红果接口首屏实测返回 11 条、hasMore=true、nextOffset=10，下一页 offset=10 返回 10 条。调试模拟器确认手机首页完整显示 #1–#12，找剧榜单已滚动到 #21，手机和 TV 榜单统一标出完整名次。
+- Release 构建成功，本地 APK 为 11,826,202 bytes，SHA-256 5fd6fef251d1e71545d0299805f6a1047ec944dde3d515c32725dc1ab1e8a270；前一份 GitHub Release APK 已通过校验，下一次 Actions 发布将覆盖为本轮构建。
 - APK 通过 applicationId、版本、签名校验，压缩包中未找到音乐、小说、漫画、Telegram、TDLib、Rhino 或 Gson 类/资源。安装到模拟器后手机 MainActivity 与 TV TvActivity 均启动成功。
 
 ## 未覆盖

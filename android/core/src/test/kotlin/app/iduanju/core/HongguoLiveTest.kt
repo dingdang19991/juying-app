@@ -120,8 +120,17 @@ class HongguoLiveTest {
         println("[live] device_register did=${d.deviceId} iid=${d.iid}")
         assertTrue(d.deviceId.isNotEmpty())
         val page = client.rank(HGRankSub.hot, HGRankGenre.all)
-        println("[live] rank items=${page.items.size} first=${page.items.firstOrNull()?.title}")
+        println("[live] rank items=" + page.items.size + " nextOffset=" + page.nextOffset + " hasMore=" + page.hasMore + " rows=" + page.items.joinToString(" | ") { it.seriesId + " :: " + it.title })
         assertTrue("rank empty", page.items.isNotEmpty())
+        var cursor = page
+        val seen = page.items.map { it.seriesId }.toMutableList()
+        repeat(3) { index ->
+            val offset = cursor.nextOffset ?: return@repeat
+            if (offset <= 0) return@repeat
+            cursor = client.rank(HGRankSub.hot, HGRankGenre.all, offset, seen)
+            println("[live] continuation page=" + (index + 2) + " offset=" + offset + " next=" + cursor.nextOffset + " hasMore=" + cursor.hasMore + " rows=" + cursor.items.joinToString(" | ") { it.seriesId + " :: " + it.title })
+            seen += cursor.items.map { it.seriesId }
+        }
     }
 
     @Test

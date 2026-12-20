@@ -44,6 +44,7 @@ import app.iduanju.ui.components.continuitySharedElement
 import app.iduanju.ui.components.dsPinned
 import app.iduanju.ui.home.BoardSpec
 import app.iduanju.ui.home.BoardPageCursor
+import app.iduanju.ui.home.BoardViewportState
 import app.iduanju.ui.home.collectUniqueBoardPages
 import app.iduanju.ui.theme.IdjThemeColors
 import dev.chrisbanes.haze.HazeState
@@ -105,7 +106,17 @@ fun BoardScreen(board: BoardSpec, onBack: () -> Unit, onOpenDetail: (String) -> 
     LaunchedEffect(board.id) { if (items.isEmpty()) load() }
     val grid = vm.grid
     LaunchedEffect(grid) {
-        snapshotFlow { grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }.distinctUntilChanged().collect { last -> if (hasMore && !loading && err == null && last >= items.size - 3) load() }
+        snapshotFlow {
+            BoardViewportState(
+                lastVisibleIndex = grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0,
+                totalItems = grid.layoutInfo.totalItemsCount,
+                hasMore = hasMore,
+                loading = loading,
+                failed = err != null,
+            )
+        }.distinctUntilChanged().collect { viewport ->
+            if (viewport.shouldLoadMore(3)) load()
+        }
     }
 
     val predictiveBackProgress = remember { Animatable(0f) }

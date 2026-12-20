@@ -2,12 +2,24 @@ package app.iduanju.ui.home
 
 import app.iduanju.core.hongguo.HGPage
 import app.iduanju.core.hongguo.HGSeries
+import org.junit.Assert.assertFalse
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BoardPagingTest {
+    @Test
+    fun viewportRetriesLoadAfterHasMoreChangesWithoutScrolling() {
+        val beforePageFinished = BoardViewportState(9, 13, hasMore = false, loading = false, failed = false)
+        val afterPageFinished = beforePageFinished.copy(hasMore = true)
+
+        assertFalse(beforePageFinished.shouldLoadMore(4))
+        assertTrue(afterPageFinished.shouldLoadMore(4))
+        assertFalse(afterPageFinished.copy(loading = true).shouldLoadMore(4))
+        assertFalse(afterPageFinished.copy(failed = true).shouldLoadMore(4))
+    }
+
     @Test
     fun tenItemsPerPageStillAdvancesAndCollectsTopTwelve() = runBlocking {
         val requested = mutableListOf<Pair<Int, Int>>()
@@ -22,6 +34,29 @@ class BoardPagingTest {
         assertEquals(3, result.cursor.page)
         assertEquals(20, result.cursor.offset)
         assertTrue(result.hasMore)
+    }
+
+    @Test
+    fun falseHasMoreDoesNotStopWhileNonEmptyPagesAdvance() = runBlocking {
+        val requestedOffsets = mutableListOf<Int>()
+        val result = collectUniqueBoardPages(emptyList(), requiredNewItems = HOME_BOARD_ITEM_LIMIT) { cursor, _ ->
+            requestedOffsets += cursor.offset
+            when (cursor.page) {
+                1 -> HGPage((0 until 11).map(::show), false, nextOffset = 11)
+                2 -> HGPage(listOf(show(11)), false, nextOffset = 12)
+                else -> HGPage(emptyList(), false, nextOffset = cursor.offset)
+            }
+        }
+
+        assertEquals(listOf(0, 11), requestedOffsets)
+        assertEquals((0 until HOME_BOARD_ITEM_LIMIT).map { "show-$it" }, result.items.map { it.seriesId })
+        assertEquals(12, result.cursor.offset)
+        assertTrue(result.hasMore)
+        val lastPage = collectUniqueBoardPages(result.items, result.cursor, HOME_BOARD_ITEM_LIMIT) { cursor: BoardPageCursor, _: List<String> ->
+            HGPage(emptyList(), false, nextOffset = cursor.offset)
+        }
+        assertTrue(lastPage.items.isEmpty())
+        assertFalse(lastPage.hasMore)
     }
 
     @Test

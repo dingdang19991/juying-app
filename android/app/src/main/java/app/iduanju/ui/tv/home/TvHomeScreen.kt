@@ -37,7 +37,6 @@ import app.iduanju.ui.tv.source.TvSourceRepo
 import app.iduanju.ui.tv.theme.TvDimens
 
 private const val CONTINUE_LIMIT = 10
-private const val RANKED_COUNT = 3
 private const val SHELF_BOARD_LIMIT = 6
 
 /**
@@ -163,9 +162,8 @@ private fun BoardShelves(page: TvHomePage, boards: List<TvHomeBoard>) {
     val navigate = LocalTvNavigate.current
     boards.take(SHELF_BOARD_LIMIT).forEachIndexed { index, board ->
         val items = BoardCache.items[board.id] ?: return@forEachIndexed
-        val ranked = index == 0
-        val heroOffset = if (ranked && items.size > HERO_PICKS) HERO_PICKS else 0
-        val cards = items.drop(heroOffset).take((HOME_BOARD_ITEM_LIMIT - heroOffset).coerceAtLeast(0))
+        val ranked = index == 0 || board.spec?.isRank == true
+        val cards = items.take(HOME_BOARD_ITEM_LIMIT)
         if (cards.isEmpty()) return@forEachIndexed
         HomeShelfTitle(board.title)
         TvShelf(board.title, shelfScroll("${page.key}:${board.id}"), Modifier.padding(top = TvDimens.spaceSm),
@@ -174,7 +172,7 @@ private fun BoardShelves(page: TvHomePage, boards: List<TvHomeBoard>) {
                 navigate(TvRoutes.collection("${page.label} · ${board.title}", items.map { it.seriesId }))
             })) {
             cards.forEachIndexed { i, s ->
-                val rank = if (ranked && i < RANKED_COUNT) heroOffset + i + 1 else 0
+                val rank = if (ranked) i + 1 else 0
                 TvPosterCard(s, key = "home:shelf:${board.id}:${s.seriesId}", onClick = { navigate(Routes.detail(s.seriesId)) }, rank = rank)
             }
         }

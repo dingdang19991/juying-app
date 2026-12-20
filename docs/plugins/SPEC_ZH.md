@@ -24,7 +24,7 @@ Android / Android TV 1.0.0 的插件宿主只支持 video、shortdrama 与 live 
 | `id` | ✓ | 反向域名，全局唯一，如 `com.yourname.manga18fx`。装好后不能改，改了算另一个插件 |
 | `name` / `version` | ✓ | 显示名；版本号 `x.y.z`，升级必须变大 |
 | `author` | ✓ | `{ "name": "...", "contact": "..." }` |
-| type | ✓ | video 长视频 · shortdrama 短剧（竖屏、多集） · live 直播 · comic / music / novel（Android / Android TV 不支持） |
+| `type` | ✓ | `video` 长视频 · `shortdrama` 短剧（竖屏、多集） · `live` 直播 · `comic` / `music` / `novel`（Android / Android TV 不支持） |
 | `adult` | ✓ | 必须显式写 `true/false`。`true` 的插件只在「片源管理」打开成人内容并通过 Face ID 后才出现 |
 | `minAppVersion` | ✓ | 低于这个版本的 App 拒绝安装 |
 | `entry` | ✓ | 入口脚本文件名 |
@@ -36,7 +36,7 @@ Android / Android TV 1.0.0 的插件宿主只支持 video、shortdrama 与 live 
 | `permissions.cookieShare` | | 可选：受控同体系 Cookie 转发 `[{ "from": "a.com", "to": ["api.b.com"], "names": ["sessionid"] }]`；`from`/`to` 必须全在 `permissions.http` 白名单内且须声明 `permissions.login: true`，仅宿主 HTTPS 自动转发，JS 不可读取原始 Cookie |
 | `permissions.proxy` | | 可选：插件级代理策略，支持 `"system"`（默认，跟随系统/应用代理）或 `"direct"`（直连，绕过系统与手动代理，适用于红果等国内源；同时作用于脚本 HTTP 请求、封面/图片加载与音视频播放流） |
 | `loginUrl` | | 可选：网页登录入口（必须是 `https://` 且域名在 `permissions.http` 内）；用于无二维码接口时的通用 WebView 登录或作为扫码登录兜底 |
-| capabilities | ✓ | 实现了哪些函数。video/shortdrama 至少 detail+play，live 至少 play。 |
+| `capabilities` | ✓ | 实现了哪些函数。video/shortdrama 至少 `detail`+`play`，live 至少 `play`。 |
 | `settings` | | 让用户填的配置项，如镜像地址、API key：`[{ "key": "mirror", "name": "镜像", "type": "text\|select\|secret", "default": "..." }]`。`secret` 类型脚本只拿到句柄，见安全说明 |
 | `update.url` | | 新版 manifest 的地址。必须是 https |
 | `integrity` | ✓(打包时) | 每个文件的 `sha256-…`，由 `idj pack` 填写；`signature` 可选（作者 Ed25519 签名） |
