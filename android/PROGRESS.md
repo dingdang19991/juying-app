@@ -27,4 +27,3 @@
 - GitHub Actions Android Release 工作流成功更新 `v1.0.0-android`。正式资产为 12,464,630 bytes，SHA-256 为 `621134cc059ccdd460813f02240a8109d1cd09c60f30589f5660dbca67d2062c`，applicationId 为 `app.juying.android`，版本为 `1.0.0` / code `100`，签名与本地构建一致。
 - 从 GitHub Release 下载的 APK 通过 SHA-256、签名和包信息校验，并在模拟器启动 `MainActivity` 与 TV `TvActivity`。本记录不代表平板或实体电视实机验收。
 - 本地 Release APK 为 11,825,829 bytes，SHA-256 为 ba76b2ad18a07478d19715e48a3b1093686767198695c9e3641ca80a51475753。GitHub Release APK 为 11,825,820 bytes，SHA-256 为 c84018e19390e6b5d29c349debe7ab6832f237066235d4741d24a56eb5bccf6c。APK 包内未发现音乐、小说、漫画、Telegram、TDLib、Rhino 或 Gson 类/资源。
-

@@ -127,4 +127,3 @@
 - 移除 Rhino、Gson、OkHttp DoH、xmlpull/KXml2 依赖及许可证条目。APK 包内容扫描未发现这些已删除模块。
 - 找剧分页保存独立游标并跨重复页继续请求，插件榜单 seenIds 统一解包。首页共享缓存每榜收集前 12 条唯一内容，首榜 Hero 与货架合计 12 条。
 - :app:testDebugUnitTest 与 :core:test 共 304 项通过，16 项网络探针跳过，0 failures、0 errors。本地 Release APK 为 11,825,829 bytes，SHA-256 为 ba76b2ad18a07478d19715e48a3b1093686767198695c9e3641ca80a51475753；GitHub Release APK 为 11,825,820 bytes，SHA-256 为 c84018e19390e6b5d29c349debe7ab6832f237066235d4741d24a56eb5bccf6c。
-
