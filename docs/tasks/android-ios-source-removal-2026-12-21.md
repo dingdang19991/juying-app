@@ -24,3 +24,12 @@
 - `git diff --check` 通过。
 - Android Gradle 直接使用 `app/src/main/assets/licenses` 中的许可文件，不再运行指向旧 iOS 目录的生成任务。
 - Android 单测与 instrumentation 所需资源均位于 Android 自有目录或 Android 测试继续使用的 `shared/legado-port`。
+
+## Android-only最终核对
+
+- Git 跟踪文件中未发现 Swift、Dart、Rust、Xcode、Flutter 或 Cargo 工程文件。
+- 顶层源码树保留 `android/`，以及 Android 仍使用的 `shared/`、`configs/`、视频插件示例和通用脚本。
+- 删除旧小说示例、小说许可证和浏览器版 TV 原型，避免源码仓库保留已移除功能的工程样例。
+- `:core:test` 240 项，0 失败、0 错误、16 项跳过。
+- `:app:testDebugUnitTest` 109 项，0 失败、0 错误、0 项跳过。
+- `:app:assembleDebug` 与 `:app:assembleDebugAndroidTest` 均成功。
