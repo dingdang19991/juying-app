@@ -8,7 +8,7 @@ trim_trailing_whitespace = true
 indent_style = space
 indent_size = 4
 
-[*.{dart,yml,yaml,json,js,mjs,ts,html,css}]
+[*.{yml,yaml,json,js,mjs,ts,html,css}]
 indent_size = 2
 
 [Makefile]

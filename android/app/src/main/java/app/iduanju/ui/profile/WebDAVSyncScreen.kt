@@ -58,7 +58,7 @@ fun WebDAVSyncScreen(onBack: () -> Unit) {
                     "${sync.lastStatus} · $fmt"
                 } else sync.lastStatus!!
             }
-            else -> "在已登录设备间同步播放进度与删除、收藏、小说书架与阅读进度、音乐、登录态、插件及书源。"
+            else -> "在已登录设备间同步播放进度与删除、收藏、登录态、插件及片源配置。"
         }
     }
 

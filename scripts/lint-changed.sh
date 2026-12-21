@@ -8,7 +8,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
-export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+export PATH="/usr/local/bin:$PATH"
 
 MODE="${1:---staged}"
 if [[ "$MODE" == "--working" ]]; then

@@ -417,7 +417,7 @@ private fun SyncBackupCard(actions: MineActions, backup: MineBackupActions) {
     Column {
         TvGroupHeader("多端同步与数据迁移")
         TvListGroup(Modifier.fillMaxWidth()) {
-            TvListRow("mine:row:webdav", "WebDAV 多端同步", actions.onWebdav, icon = TvIcon.CloudUpload, subtitle = "iOS / Android / PC 双向合并进度、收藏与已装插件", trailing = { TextTrailing(IdjApp.instance.webdav.statusBadge ?: "未配置") })
+            TvListRow("mine:row:webdav", "WebDAV 多端同步", actions.onWebdav, icon = TvIcon.CloudUpload, subtitle = "双向合并进度、收藏与已装插件", trailing = { TextTrailing(IdjApp.instance.webdav.statusBadge ?: "未配置") })
             TvListRow("mine:row:export", "导出完整备份（.idjbackup）", backup.export, icon = TvIcon.File, subtitle = "打包观看进度、收藏与删除记录")
             TvListRow("mine:row:restore", "从备份文件恢复", backup.restore, icon = TvIcon.Restore, subtitle = "智能合并导入，不覆盖本机更新的观看进度")
         }

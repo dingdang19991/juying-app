@@ -474,7 +474,7 @@ fun RootScreen(initialRoute: String? = null) {
 private val DockPillShape = RoundedCornerShape(percent = 50)
 
 /**
- * Mode g — Symmetrical floating bottom Liquid Glass dock (`首页 · 找剧 · 音乐 · 小说 · 设置`)
+ * Floating bottom Liquid Glass dock for Android video navigation.
  * with leading-edge-first / trailing-edge-follow capsule stretch (~15% mid-flight height squeeze),
  * horizontal finger-slide tab scrubbing, and haptic ticks. Transform-only via [graphicsLayer].
  */

@@ -157,7 +157,7 @@ private fun StatusCard(sync: WebDAVSync) {
 
 private fun statusDetail(sync: WebDAVSync): String {
     sync.busy?.let { return it }
-    val status = sync.lastStatus ?: return "与 iOS / Android 多端互通：双向合并播放进度（含删除）与收藏。"
+    val status = sync.lastStatus ?: return "支持与其他设备双向合并播放进度（含删除）与收藏。"
     return if (sync.lastSyncAt > 0L) "$status · ${stamp(sync.lastSyncAt)}" else status
 }
 

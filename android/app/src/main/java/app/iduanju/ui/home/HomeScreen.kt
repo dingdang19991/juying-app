@@ -725,7 +725,7 @@ private fun HomePluginsEmptyPage() {
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Icon(Icons.Rounded.Download, null, tint = c.accent, modifier = Modifier.size(16.dp))
-                Text("从 PC / 手机备份还原 (.idjbackup)", color = c.accent, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                Text("从其他设备备份还原 (.idjbackup)", color = c.accent, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -742,10 +742,10 @@ private fun MobileOnboardingSheet(
     val c = IdjThemeColors
     val items = remember {
         listOf(
-            Triple(Icons.Rounded.Add, "零内置纯净空壳", "不内置任何第三方源，支持导入 .idjplugin 沙箱插件与订阅链接。"),
-            Triple(Icons.Rounded.Refresh, "与 PC / iOS 100% 备份互通", "支持导出或导入 .idjbackup 备份与 WebDAV 双向同步，一键复刻片源、进度与音乐库。"),
-            Triple(Icons.Rounded.DragHandle, "频道拖动排序与收起", "点击首页右上角「频道」，长按行或直接按住右侧 ≡ 拖动排序、收起不常用频道。"),
-            Triple(Icons.Rounded.Tune, "全局播放偏好与影音体验", "可在设置中调整默认倍速、弹幕外观与音乐播放偏好。"),
+            Triple(Icons.Rounded.Add, "内置红果入口", "首次打开即可使用内置红果短剧，也支持自行管理视频插件与订阅。"),
+            Triple(Icons.Rounded.Refresh, "设备间配置同步", "支持 .idjbackup 导入导出与 WebDAV 同步片源、观看进度和收藏。"),
+            Triple(Icons.Rounded.DragHandle, "频道拖动排序与收起", "点击首页右上角「频道」，长按行或按住右侧按钮拖动排序、收起不常用频道。"),
+            Triple(Icons.Rounded.Tune, "播放偏好与影音体验", "可在设置中调整默认倍速、弹幕外观和播放器行为。"),
         )
     }
     GlassBottomSheet(onDismiss, title = "欢迎使用 聚影", doneText = "跳过", scroll = true) {
@@ -754,7 +754,7 @@ private fun MobileOnboardingSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                "几步接入你的插件订阅，或直接导入 PC / 手机端备份文件即可开始追剧听歌。",
+                "可管理自己的视频片源与订阅，或导入其他设备的备份文件。",
                 color = c.secondary,
                 fontSize = 13.5.sp,
                 lineHeight = 20.sp,
@@ -797,7 +797,7 @@ private fun MobileOnboardingSheet(
             ) {
                 Icon(Icons.Rounded.Download, null, tint = c.text, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("从 PC / 手机备份还原 (.idjbackup)", color = c.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text("从其他设备备份还原 (.idjbackup)", color = c.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             }
             Row(
                 Modifier
@@ -812,7 +812,7 @@ private fun MobileOnboardingSheet(
     }
 }
 
-/** iOS AI剧: 红果 AI剧 | 黄果 AI 站 (the latter only behind the adult gate). */
+/** AI 短剧：红果 AI剧与黄果 AI 站。 */
 @Composable
 private fun AiPage(onOpen: (String) -> Unit) {
     if (!IdjApp.instance.settings.showHuangguo) { FeedPage(HomeSource.ai, onOpen); return }

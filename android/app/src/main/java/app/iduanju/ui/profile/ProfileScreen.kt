@@ -119,7 +119,7 @@ fun ProfileScreen() {
                 "WebDAV 多端同步",
                 ProfileIcons.cloud,
                 trailing = ia.webdav.statusBadge ?: "未配置",
-                sub = "iOS / Android 双向合并进度、收藏与已装插件",
+                sub = "多端双向合并观看进度、收藏与已装插件",
             ) { go("webdav") }
             RowDivider()
             LinkRow(

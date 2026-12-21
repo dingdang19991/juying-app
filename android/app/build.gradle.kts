@@ -7,8 +7,6 @@ plugins {
 val MIN_SDK_VERSION = 21
 
 android {
-    // Local color-bar fixture is Debug-only; no sample media is added to a Release artifact.
-
     namespace = "app.iduanju"
     compileSdk = 35
     defaultConfig {
@@ -67,17 +65,10 @@ android {
         baseline = file("lint-baseline.xml")
     }
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
-    // Bundled Android plugins are checked into app/src/main/assets/builtins.
-    sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/idj-assets"))
 }
 composeCompiler {
     stabilityConfigurationFiles.add(layout.projectDirectory.file("compose_compiler_config.conf"))
 }
-val copySharedLicenses by tasks.registering(Sync::class) {
-    from(rootProject.file("src/main/assets/licenses")) { include("HGCurrentPlayer-*", "FFmpeg-LGPL-2.1.txt") }
-    into(layout.buildDirectory.dir("generated/idj-assets/licenses"))
-}
-tasks.named("preBuild") { dependsOn(copySharedLicenses) }
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
     implementation(project(":core"))
@@ -124,5 +115,5 @@ dependencies {
     androidTestImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
 }
 
-// Same self-owned Legado port fixtures used by core JVM and iOS tests.
+// Shared parser fixtures used by the Android core and instrumentation tests.
 android.sourceSets.getByName("androidTest").assets.srcDir("../../shared/legado-port")
