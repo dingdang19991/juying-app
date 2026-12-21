@@ -12,7 +12,7 @@ body:
     id: os-version
     attributes:
       label: 系统版本
-      description: 例如 Android 14、iOS 17.5。
+      description: 例如 Android 14、Android TV 12。
       placeholder: Android 14
     validations:
       required: true

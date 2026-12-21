@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Incremental quality check for staged or modified Android / Rust / Flutter files.
+# Incremental quality check for staged or modified Android files.
 # Usage:
 #   scripts/lint-changed.sh            # check git staged files (for pre-commit)
 #   scripts/lint-changed.sh --working  # check unstaged + staged modified files
@@ -8,7 +8,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
-export PATH="/opt/homebrew/share/flutter/bin/cache/dart-sdk/bin:/opt/homebrew/bin:/usr/local/bin:$HOME/.cargo/bin:$PATH"
+export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 MODE="${1:---staged}"
 if [[ "$MODE" == "--working" ]]; then
@@ -41,13 +41,9 @@ fi
 
 # Bucket files by language
 KT_FILES=()
-RS_FILES=()
-DART_FILES=()
 for f in "${FILES[@]}"; do
   case "$f" in
     android/*.kt) KT_FILES+=("$f") ;;
-    desktop/rust/*.rs) RS_FILES+=("$f") ;;
-    desktop/lib/*.dart|desktop/test/*.dart) DART_FILES+=("$f") ;;
   esac
 done
 
@@ -57,22 +53,6 @@ if (( ${#KT_FILES[@]} > 0 )); then
   if command -v detekt >/dev/null 2>&1; then
     INPUT=$(IFS=,; echo "${KT_FILES[*]}")
     detekt --config android/detekt.yml --build-upon-default-config --input "$INPUT"
-  fi
-fi
-
-# 4. Rust checks
-if (( ${#RS_FILES[@]} > 0 )); then
-  echo "[lint-changed] Checking ${#RS_FILES[@]} Rust file(s)..."
-  if command -v rustfmt >/dev/null 2>&1; then
-    rustfmt --edition 2021 --config-path desktop/rust/rustfmt.toml --check "${RS_FILES[@]}"
-  fi
-fi
-
-# 5. Dart / Flutter syntax & formatting check
-if (( ${#DART_FILES[@]} > 0 )); then
-  echo "[lint-changed] Checking ${#DART_FILES[@]} Dart file(s)..."
-  if command -v dart >/dev/null 2>&1; then
-    dart format --output=none "${DART_FILES[@]}" >/dev/null
   fi
 fi
 

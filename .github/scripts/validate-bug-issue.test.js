@@ -49,7 +49,7 @@ const cases = [
     name: 'valid three fields from labeled lines via API',
     issue: bugIssue({
       title: '播放失败',
-      body: '系统版本：iOS 17.5\n软件版本: 1.6b36\nBug描述：返回桌面后仍在播放',
+      body: '系统版本：Android TV 12\n软件版本: 1.0.1\nBug描述：返回桌面后仍在播放',
     }),
     expected: { close: false, reason: 'complete' },
   },
