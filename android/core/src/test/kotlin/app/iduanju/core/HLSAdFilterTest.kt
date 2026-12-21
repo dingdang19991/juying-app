@@ -5,7 +5,7 @@ import org.junit.Assert.*
 import org.junit.Test
 import java.net.URI
 
-/** 1:1 port of STVTests/HLSAdFilterTests.swift. */
+/** Regression coverage for the Android HLS ad filter. */
 class HLSAdFilterTest {
     private fun pl(body: List<String>, endlist: Boolean = true) =
         (listOf("#EXTM3U", "#EXT-X-VERSION:3", "#EXT-X-TARGETDURATION:10", "#EXT-X-MEDIA-SEQUENCE:0") + body + (if (endlist) listOf("#EXT-X-ENDLIST") else emptyList())).joinToString("\n")

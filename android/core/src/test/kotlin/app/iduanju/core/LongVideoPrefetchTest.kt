@@ -16,7 +16,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Port of the pure parts of iOS `STVTests/PrefetchTests.swift` (planner, start/status, HLS parse,
+ * Covers the planner, start/status, HLS parse,
  * MP4 chunks) plus engine tests for [LongVideoPrefetcher] with a fake fetch. Live-network tests are
  * intentionally not ported: this machine cannot reach the upstream CDNs from a JVM test.
  */
