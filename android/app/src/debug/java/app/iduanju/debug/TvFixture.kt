@@ -88,15 +88,16 @@ object TvFixture {
 
         override suspend fun filterPanel(genre: String): HGPanel = HGPanel(filterRows())
 
-        override suspend fun filteredList(filterIds: List<String>, offset: Int, sessionId: String?, seenIds: List<String>): HGPage =
-            page(filtered(filterIds), offset)
+        override suspend fun filteredList(
+            filterIds: List<String>, offset: Int, sessionId: String?, seenIds: List<String>, pageSize: Int,
+        ): HGPage = page(filtered(filterIds), offset, pageSize)
 
         override suspend fun search(keyword: String, page: Int): HGPage = HGPage(this@TvFixture.search(keyword), hasMore = false)
 
         override suspend fun suggestions(keyword: String): List<HGSeries> = this@TvFixture.search(keyword).take(8)
 
-        private fun page(list: List<HGSeries>, offset: Int): HGPage {
-            val end = (offset + PAGE_SIZE).coerceAtMost(list.size)
+        private fun page(list: List<HGSeries>, offset: Int, pageSize: Int = PAGE_SIZE): HGPage {
+            val end = (offset + pageSize).coerceAtMost(list.size)
             return HGPage(list.subList(offset.coerceIn(0, list.size), end), hasMore = end < list.size, nextOffset = if (end < list.size) end else null)
         }
     }

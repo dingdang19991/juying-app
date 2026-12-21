@@ -26,6 +26,7 @@ import app.iduanju.core.hongguo.HGEpisode
 import app.iduanju.core.hongguo.HGPlayLine
 import app.iduanju.core.hongguo.HGSeriesDetail
 import app.iduanju.core.hongguo.HGStream
+import app.iduanju.core.playback.PrefetchSettings
 import app.iduanju.data.WatchProgress
 import app.iduanju.ui.UiEvidence
 import kotlinx.coroutines.CancellationException
@@ -273,6 +274,7 @@ class PlayerSession internal constructor(
     private var streamsJob: Job? = null
     private var pollJob: Job? = null
     private var completedJob: Job? = null
+    private var longVideoPrefetch: LongVideoPrefetchDriver? = null
     private var mediaReady = false
     private var loadedAt = 0L
     /** When this stream began to be opened: the first-frame limit counts from here. */
@@ -368,6 +370,8 @@ class PlayerSession internal constructor(
 
     internal fun release() {
         recordProgress(force = true)
+        longVideoPrefetch?.stop()
+        longVideoPrefetch = null
         listOf(loadJob, watchJob, stallJob, prefetchJob, streamsJob, pollJob, completedJob).forEach { it?.cancel() }
         player.removeListener(listener)
         seekExtractor.release()
@@ -592,6 +596,8 @@ class PlayerSession internal constructor(
         switching: Boolean = false,
         seamlessAuto: Boolean = false,
     ) {
+        longVideoPrefetch?.stop()
+        longVideoPrefetch = null
         loadJob?.cancel(); watchJob?.cancel(); stallJob?.cancel(); prefetchJob?.cancel(); streamsJob?.cancel()
         val ep = episode ?: return
         EpisodeCache.abandon(ep.vid)
@@ -669,7 +675,7 @@ class PlayerSession internal constructor(
         if (!p.uri.startsWith("$CENC_SCHEME://")) seekExtractor.setSource(p.uri, p.headers, p.hls || channelList)
         p.note?.let { android.util.Log.i("IDJ", "hls: $it") }
         CencStore.focus(p.uri.takeIf { it.startsWith("$CENC_SCHEME://") }?.removePrefix("$CENC_SCHEME://"))
-        val source = PlayerSources.create(ctx, p, mediaId = mediaIdFor(lineIndex, epIndex, ep))
+        val source = PlayerSources.create(ctx, p, mediaId = mediaIdFor(lineIndex, epIndex, ep), longVideo = isLongVideo)
         if (startAt > 0L) player.setMediaSource(source, startAt) else player.setMediaSource(source)
         mediaReady = true
         player.setPlaybackSpeed(if (live) 1f else if (holding || holdLocked) holdSpeed else speed)
@@ -678,6 +684,7 @@ class PlayerSession internal constructor(
         if (inForeground()) player.play() else player.playWhenReady = false
         watchFirstFrame()
         prefetch(ep)
+        startLongVideoPrefetch(p)
         if (channelList) recordProgress(force = true)
     }
 
@@ -735,6 +742,27 @@ class PlayerSession internal constructor(
                 if (epIndex == index) episodes.getOrNull(index + 2)?.let { EpisodeCache.warm(it, prefer) }
             }
         }
+    }
+
+    private val isLongVideo: Boolean
+        get() {
+            if (channelList || fixture || queued) return false
+            if (app.iduanju.data.Catalog.isHongguo(seriesId)) return false
+            if (app.iduanju.core.huangguo.HuangguoClient.isHuangguo(seriesId)) return false
+            return !PlayerNextDrama.isPluginShortDrama(seriesId)
+        }
+
+    private fun startLongVideoPrefetch(p: Playable) {
+        longVideoPrefetch?.stop()
+        longVideoPrefetch = null
+        if (!isLongVideo || p.live || p.uri.startsWith("$CENC_SCHEME://")) return
+        if (!p.hls && p.kind != MediaKind.Progressive) return
+        val budget = PrefetchSettings.budgetBytes(
+            isLongVideo = true,
+            megabytes = IdjApp.instance.settings.longVideoPrefetchMB,
+        )
+        if (budget <= 0L) return
+        longVideoPrefetch = LongVideoPrefetchDriver(player, p, budget).also { it.start(scope) }
     }
 
     // ── watchdog / failover ─────────────────────────────────────────────────────────────────────────────

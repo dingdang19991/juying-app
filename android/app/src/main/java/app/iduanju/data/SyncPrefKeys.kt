@@ -20,13 +20,14 @@ internal object SyncPrefKeys {
     private val retiredFeatureKeys = setOf(
         "stv.tg.channels", "stv.tg.rules", "stv.tg.filterMode", "stv.tg.heuristics", "stv.tg.baseUrl",
         "stv.manga.favorites", "stv.manga.favMeta", "stv.manga.progress", "stv.manga.progressMeta",
+        "stv.sources.adultChannels", "stv.sources.adultManga",
     )
 
     /** 设备 ID、引导页、更新检查、缓存与本机网络探测结果、页面选中记忆。 */
     private val deviceLocalKeys = mapOf(
         PREFS_IDJ to setOf(
             "stv.onboarding.done", "update.lastCheck", "update.ignoredTag", "stv.danmaku.did", "stv.danmaku.iid",
-            "hg.purePlayerDevice", "dev.playerSystemProxy", "playbackCacheMB",
+            "hg.purePlayerDevice", "dev.playerSystemProxy", "playbackCacheMB", "stv.sources.lock",
             SettingsStore.KEY_LAST_AUTO_REFRESH_SUBS_AT,
             "stv.cms.sites", "stv.home.showTVBox", "stv.sources.enableCMS", "stv.tvbox.allowJar", "stv.tvbox.blockJarSo",
         ),
@@ -46,6 +47,7 @@ internal object SyncPrefKeys {
         PREFS_IDJ to setOf(
             PluginStore.KEY, PluginStore.SUBS,
             "gate.adult", "stv.hls.adstrip", "adStrip",
+            "stv.sources.huangguo",
             "stv.home.showChannels", "stv.home.showManga", "stv.home.showNovel", "stv.home.showMusic",
             "stv.home.sourceOrder", "stv.home.hiddenSources", "stv.home.folders",
             "stv.home.sourceAliases", "stv.search.pinnedSources",

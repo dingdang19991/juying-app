@@ -83,6 +83,7 @@ import app.iduanju.ui.components.GlassButton
 import app.iduanju.ui.components.GlassSpinner
 import app.iduanju.ui.components.GlassToast
 import app.iduanju.ui.components.Hairline
+import app.iduanju.ui.components.LocalQrCode
 import app.iduanju.ui.components.dsCard
 import app.iduanju.ui.theme.IdjThemeColors
 import kotlinx.coroutines.Dispatchers
@@ -414,7 +415,7 @@ private class IdjNativeLoginBridge(
 private fun decodeDataUrlBitmap(dataUrl: String): Bitmap? {
     if (dataUrl.isBlank()) return null
     return runCatching {
-        val b64 = dataUrl.substringAfter("base64,", "").trim()
+        val b64 = dataUrl.substringAfter("base64,", dataUrl).trim()
         if (b64.isEmpty()) return null
         val bytes = Base64.decode(b64, Base64.DEFAULT)
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
@@ -462,6 +463,8 @@ fun HongguoLoginScreen(onBack: () -> Unit, tvMode: Boolean = false) {
     val currentOnBack by rememberUpdatedState(onBack)
 
     var webView by remember { mutableStateOf<WebView?>(null) }
+    var webPageReady by remember { mutableStateOf(false) }
+    var refreshRequested by remember { mutableStateOf(false) }
     var loggedInName by remember { mutableStateOf<String?>(null) }
 
     // QR state
@@ -568,7 +571,40 @@ fun HongguoLoginScreen(onBack: () -> Unit, tvMode: Boolean = false) {
         qrCheckUrl = null
         qrCsrfToken = null
         qrTraceId = null
-        val wv = webView ?: return
+        if (tvMode) {
+            val requestSeq = qrSeq.incrementAndGet()
+            qrBitmap = null
+            scope.launch {
+                try {
+                    val session = account.startQrConnectNative()
+                    val bitmap = session.image?.let { image ->
+                        withContext(Dispatchers.Default) { decodeDataUrlBitmap(image) }
+                    } ?: session.qrUrl?.let { qrUrl ->
+                        withContext(Dispatchers.Default) { LocalQrCode.encodeBitmap(qrUrl, 384) }
+                    }
+                    if (requestSeq != qrSeq.get()) return@launch
+                    if (bitmap == null) throw IllegalStateException("无法解析红果登录二维码")
+                    qrToken = session.token
+                    qrBitmap = bitmap
+                    qrStatus = "ready"
+                    saveError = false
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (requestSeq != qrSeq.get()) return@launch
+                    qrStatus = "error"
+                    saveNotice = e.message ?: "获取红果二维码失败，请点击刷新重试"
+                    saveError = true
+                }
+            }
+            return
+        }
+        val wv = webView
+        if (wv == null || !webPageReady) {
+            refreshRequested = true
+            return
+        }
+        refreshRequested = false
         wv.evaluateJavascript(
             "(function(){ if (window.__idjActions) { return window.__idjActions.refreshQr(); } location.reload(); return 'reloaded'; })();",
         ) { result ->
@@ -576,6 +612,14 @@ fun HongguoLoginScreen(onBack: () -> Unit, tvMode: Boolean = false) {
                 qrBitmap = null
             }
         }
+    }
+
+    LaunchedEffect(tvMode) {
+        if (tvMode) refreshQr()
+    }
+
+    LaunchedEffect(webPageReady, refreshRequested, tvMode) {
+        if (!tvMode && webPageReady && refreshRequested) refreshQr()
     }
 
     fun saveQrToGallery() {
@@ -630,8 +674,9 @@ fun HongguoLoginScreen(onBack: () -> Unit, tvMode: Boolean = false) {
         }
 
         Box(Modifier.fillMaxWidth().weight(1f)) {
-            // Hidden WebView engine mounted continuously at full layout size behind the native UI.
-            AndroidView(
+            // TV uses the lightweight native QR endpoint and never creates a hidden WebView.
+            HongguoLoginWebViewHost(tvMode) {
+                AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = { ctx ->
                     WebView(ctx).apply {
@@ -724,19 +769,22 @@ fun HongguoLoginScreen(onBack: () -> Unit, tvMode: Boolean = false) {
                                 super.onPageCommitVisible(view, url)
                                 Log.i("IDJ-HGLogin", "onPageCommitVisible url=$url")
                                 view?.evaluateJavascript(BRIDGE_JS, null)
+                                webPageReady = true
                             }
 
                             override fun onPageFinished(view: WebView?, url: String?) {
                                 super.onPageFinished(view, url)
                                 Log.i("IDJ-HGLogin", "onPageFinished url=$url")
                                 view?.evaluateJavascript(BRIDGE_JS, null)
+                                webPageReady = true
                             }
                         }
                         loadUrl(HongguoWebAccount.WEB_ORIGIN)
                         webView = this
                     }
                 },
-            )
+                )
+            }
 
             // Opaque 100% native Compose UI layer covering the hidden WebView
             Box(
@@ -791,7 +839,12 @@ fun HongguoLoginScreen(onBack: () -> Unit, tvMode: Boolean = false) {
 }
 
 @Composable
-private fun QrLoginCard(
+internal fun HongguoLoginWebViewHost(tvMode: Boolean, content: @Composable () -> Unit) {
+    if (!tvMode) content()
+}
+
+@Composable
+internal fun QrLoginCard(
     qrBitmap: Bitmap?,
     qrStatus: String,
     savingQr: Boolean,
@@ -906,12 +959,12 @@ private fun QrLoginCard(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    GlassSpinner(size = 28.dp, color = Color(0xFF286DEF), stroke = 2.5.dp)
-                    Text(
-                        "正在获取二维码…",
-                        color = Color(0xFF5F6672),
-                        fontSize = 12.sp,
-                    )
+                    if (qrStatus == "error") {
+                        Text("获取二维码失败，请点击下方刷新重试", color = Color(0xFF8A3340), fontSize = 12.sp, textAlign = TextAlign.Center)
+                    } else {
+                        GlassSpinner(size = 28.dp, color = Color(0xFF286DEF), stroke = 2.5.dp)
+                        Text("正在获取二维码…", color = Color(0xFF5F6672), fontSize = 12.sp)
+                    }
                 }
             }
         }
@@ -920,6 +973,7 @@ private fun QrLoginCard(
             "scanned" -> "请在红果短剧 App 中确认登录"
             "expired" -> "二维码已过期，请点击刷新"
             "ready" -> "二维码有效，请使用红果短剧 App 扫描"
+            "error" -> "连接红果登录服务失败，可点击刷新重试"
             else -> "正在连接红果登录服务…"
         }
         Text(

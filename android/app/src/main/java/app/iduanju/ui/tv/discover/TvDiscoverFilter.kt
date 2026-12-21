@@ -34,7 +34,7 @@ import app.iduanju.ui.tv.source.TvSource
 import kotlin.math.floor
 
 private const val GRID_COLUMNS = 8
-private val LABEL_WIDTH = 40.dp
+private val LABEL_WIDTH = 64.dp
 private val CardBorder = Color.White.copy(alpha = 0.11f)
 
 /** 筛选找片模式：维度行、「已选 · 共 N 部」汇总与结果网格（原型 filterPanel）。 */
@@ -138,7 +138,10 @@ private fun FilterGrid(items: List<HGSeries>, error: String?, onOpen: (String) -
         val columns = floor((maxWidth + gap) / (TvDimens.posterWidth + gap)).toInt().coerceIn(1, GRID_COLUMNS)
         Column(verticalArrangement = Arrangement.spacedBy(TvDimens.spaceXl)) {
             items.chunked(columns).forEach { rowItems ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
                     rowItems.forEach { s -> TvPosterCard(s, key = "discover:grid:${s.seriesId}", onClick = { onOpen(s.seriesId) }, zone = "discover:grid") }
                 }
             }

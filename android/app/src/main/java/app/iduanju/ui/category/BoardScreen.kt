@@ -45,6 +45,7 @@ import app.iduanju.ui.components.dsPinned
 import app.iduanju.ui.home.BoardSpec
 import app.iduanju.ui.home.BoardPageCursor
 import app.iduanju.ui.home.BoardViewportState
+import app.iduanju.ui.home.DISCOVER_BOARD_ITEM_LIMIT
 import app.iduanju.ui.home.collectUniqueBoardPages
 import app.iduanju.ui.theme.IdjThemeColors
 import dev.chrisbanes.haze.HazeState
@@ -90,7 +91,12 @@ fun BoardScreen(board: BoardSpec, onBack: () -> Unit, onOpenDetail: (String) -> 
         vm.viewModelScope.launch {
             try {
                 val batch = withContext(Dispatchers.IO) {
-                    collectUniqueBoardPages(items.toList(), BoardPageCursor(page, nextOffset, sessionId)) { cursor, seen ->
+                    collectUniqueBoardPages(
+                        existingItems = items.toList(),
+                        cursor = BoardPageCursor(page, nextOffset, sessionId),
+                        requiredNewItems = DISCOVER_BOARD_ITEM_LIMIT,
+                        maxTotalItems = DISCOVER_BOARD_ITEM_LIMIT,
+                    ) { cursor, seen ->
                         board.fetch(cursor.page, cursor.offset, cursor.sessionId, seen)
                     }
                 }

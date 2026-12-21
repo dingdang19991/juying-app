@@ -17,8 +17,8 @@ android {
         applicationId = "app.juying.android"
         minSdk = MIN_SDK_VERSION
         targetSdk = 35
-        versionCode = 100
-        versionName = "1.0.0"
+        versionCode = 101
+        versionName = "1.0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     val localKeystore = rootProject.file("../local-plugins/iduanju-local.jks")

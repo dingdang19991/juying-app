@@ -30,7 +30,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ClosedCaption
 import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.HighQuality
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Subtitles
@@ -73,7 +72,7 @@ import app.iduanju.ui.components.GlassBackdropState
 import app.iduanju.ui.components.LocalReduceMotion
 
 /**
- * The one settings sheet: 选集 / 倍速 / 画质 / 音轨字幕 / 更多 / 弹幕设置 / 频道. Tablets get a centred floating glass
+ * The one settings sheet: 选集 / 倍速 / 画质 / 播放设置 / 弹幕设置 / 频道. Tablets get a centred floating glass
  * modal over a light scrim, phones a sheet just above the console; 弹幕设置 stays compact and unscrimmed so the live
  * comments remain visible behind it.
  */
@@ -136,7 +135,7 @@ internal fun BoxScope.PanelHost(
                         PlayerPanel.Episodes -> EpisodesPanel(session, onPick = { session.select(it); ui.panel = null }, onSeason = { ui.panel = null; onSwitchSeries(it) })
                         PlayerPanel.Speed -> SpeedPanel(session) { ui.panel = null }
                         PlayerPanel.Quality -> QualityPanel(session) { ui.panel = null }
-                        PlayerPanel.Tracks -> TracksPanel(session)
+                        PlayerPanel.Tracks -> TracksPanel(session) { ui.panel = null }
                         PlayerPanel.More -> MorePanel(session, ui, enhance, nextDrama, onCopyTitle)
                         PlayerPanel.Danmaku -> DanmakuSettingsSheet(pc = IdjDarkColors, onDismiss = { ui.panel = null }, onReset = { session.hint = "弹幕设置已重置" })
                         PlayerPanel.Channels -> ChannelList(session, Modifier.fillMaxWidth().weight(1f, fill = false)) { session.select(it) }
@@ -150,7 +149,7 @@ internal fun BoxScope.PanelHost(
 
 private fun panelName(p: PlayerPanel?): String = when (p) {
     PlayerPanel.Episodes -> "选集"; PlayerPanel.Speed -> "倍速"; PlayerPanel.Quality -> "画质"; PlayerPanel.Tracks -> "音轨字幕"
-    PlayerPanel.More -> "更多设置"; PlayerPanel.Danmaku -> "弹幕设置"; PlayerPanel.Channels -> "频道"; null -> ""
+    PlayerPanel.More -> "播放设置"; PlayerPanel.Danmaku -> "弹幕设置"; PlayerPanel.Channels -> "频道"; null -> ""
 }
 
 @Composable
@@ -429,8 +428,15 @@ private fun streamDetail(s: HGStream, playing: PlayerSession?): String {
 }
 
 @Composable
-private fun TracksPanel(session: PlayerSession) {
-    PanelTitle("音轨字幕", null)
+private fun TracksPanel(session: PlayerSession, onDismiss: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text("音轨字幕", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).semantics { heading() })
+        Box(Modifier.size(28.dp).clip(CircleShape).background(Color.White.copy(0.10f))
+            .pressClick(0.92f, label = "关闭", onClick = onDismiss), contentAlignment = Alignment.Center) {
+            Icon(Icons.Filled.Close, contentDescription = "关闭", tint = Color.White.copy(0.78f), modifier = Modifier.size(16.dp))
+        }
+    }
+    Spacer(Modifier.height(14.dp))
     PanelLabel("音轨")
     val audio = session.audioTracks
     if (audio.isEmpty()) PanelRow(session.tags.audio ?: "默认音轨", "", true) { }
@@ -444,6 +450,33 @@ private fun TracksPanel(session: PlayerSession) {
     }
 }
 
+@Composable
+internal fun PlayerSettingsEntryRow(title: String, summary: String, icon: ImageVector, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 46.dp).clip(shape).background(Color.White.copy(0.08f))
+            .border(0.8.dp, Color.White.copy(0.10f), shape)
+            .pressClick(0.98f, label = title, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = Color.White.copy(0.86f), modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(10.dp))
+        Text(title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+        Text(summary, color = Color.White.copy(0.55f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.width(4.dp))
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Color.White.copy(0.55f), modifier = Modifier.size(18.dp))
+    }
+}
+
+private fun trackSettingsSummary(session: PlayerSession): String {
+    val audio = session.audioTracks.firstOrNull { it.selected }?.label
+        ?: session.tags.audio?.takeIf { it.isNotBlank() }
+        ?: "默认音轨"
+    val subtitle = session.textTracks.firstOrNull { it.selected }?.label ?: "字幕关闭"
+    return "$audio · $subtitle"
+}
+
 // ── 更多 ────────────────────────────────────────────────────────────────────────────────────────────────
 
 @Composable
@@ -453,35 +486,20 @@ private fun MorePanel(session: PlayerSession, ui: PlayerUi, enhance: EnhanceStat
         session.sleepMode > 0 && session.sleepEndMs > 0L -> "定时：约 ${((session.sleepEndMs - System.currentTimeMillis()).coerceAtLeast(0L) / 60_000L) + 1} 分钟后暂停"
         else -> null
     }
-    PanelTitle("更多设置", sleepNote)
+    PanelTitle("播放设置", sleepNote)
     Spacer(Modifier.height(10.dp))
-    // Quick access to Quality/Lines and Audio/Subtitles (kept off portrait dock for an uncrowded layout).
-    if (!session.live) {
-        val qualitySub = session.quality?.takeIf { it.isNotBlank() } ?: session.tags.res ?: "自动"
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            QuickPill(if (session.multiLine) "画质 / 线路" else "画质 · $qualitySub", Icons.Filled.HighQuality, false, Modifier.weight(1f)) {
-                ui.panel = PlayerPanel.Quality
-            }
-            QuickPill("音轨 / 字幕", Icons.Filled.ClosedCaption, false, Modifier.weight(1f)) {
-                ui.panel = PlayerPanel.Tracks
-            }
-        }
-        Spacer(Modifier.height(10.dp))
-    }
+    PlayerSettingsEntryRow(
+        title = "音轨字幕",
+        summary = trackSettingsSummary(session),
+        icon = Icons.Filled.ClosedCaption,
+    ) { ui.panel = PlayerPanel.Tracks }
+    Spacer(Modifier.height(10.dp))
     if (session.danmakuCapable) {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 46.dp).clip(RoundedCornerShape(12.dp)).background(Color.White.copy(0.08f))
-                .border(0.8.dp, Color.White.copy(0.10f), RoundedCornerShape(12.dp))
-                .pressClick(0.98f, label = "弹幕设置") { ui.panel = PlayerPanel.Danmaku }.padding(horizontal = 12.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Filled.Subtitles, null, tint = Color.White.copy(0.86f), modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(10.dp))
-            Text("弹幕设置", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-            Text(DanmakuPrefs.summary(), color = Color.White.copy(0.55f), fontSize = 12.sp)
-            Spacer(Modifier.width(4.dp))
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Color.White.copy(0.55f), modifier = Modifier.size(18.dp))
-        }
+        PlayerSettingsEntryRow(
+            title = "弹幕设置",
+            summary = DanmakuPrefs.summary(),
+            icon = Icons.Filled.Subtitles,
+        ) { ui.panel = PlayerPanel.Danmaku }
         Spacer(Modifier.height(12.dp))
     }
     OptionRow("画面比例", listOf("适应" to false, "铺满" to true), ui.fill) {

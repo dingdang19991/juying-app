@@ -8,6 +8,8 @@ import app.iduanju.core.util.ProviderException
 import org.json.JSONArray
 import org.json.JSONObject
 
+private const val DEFAULT_FILTER_PAGE_SIZE = 12
+
 /** iOS PluginOut — sanitising readers for plugin output. */
 object PluginOut {
     val allowedHeaders = setOf("referer", "user-agent", "origin", "accept", "accept-language")
@@ -140,12 +142,20 @@ class PluginVideo(val inst: PluginInstance, private val extraDomains: List<Strin
     }
 
     /** Optional multi-dimensional filtered query (`category({ id: "__filter", filters, offset, sessionId, seenIds })`). */
-    fun filteredList(filterIds: List<String>, offset: Int = 0, sessionId: String? = null, seenIds: List<String> = emptyList()): HGPage {
-        val p = maxOf(1, offset / 12 + 1)
+    fun filteredList(
+        filterIds: List<String>,
+        offset: Int = 0,
+        sessionId: String? = null,
+        seenIds: List<String> = emptyList(),
+        pageSize: Int = DEFAULT_FILTER_PAGE_SIZE,
+    ): HGPage {
+        val safePageSize = pageSize.coerceIn(1, 100)
+        val p = if (offset <= 0) 1 else (offset - 1) / safePageSize + 2
         val contentIds = contentIdsForPlugin(pid, seenIds)
         val arg = JSONObject()
             .put("id", "__filter")
             .put("page", p)
+            .put("limit", safePageSize)
             .put("filters", JSONArray(filterIds))
             .put("offset", offset)
             .put("seenIds", JSONArray(contentIds.take(200)))

@@ -181,7 +181,7 @@ fun SearchScreen(
 
     // Reactive multi-source list: enabled video/shortdrama/searchable-live plugins (zero built-in third-party sources)
     val sources by remember { derivedStateOf {
-        val adult = ia.settings.adultUnlocked
+        val adult = ia.settings.adultVisible
         val st = ia.settings
         ia.plugins.visible(adult).filter {
             app.iduanju.plugin.PluginStore.isVodType(it.type) ||
@@ -241,7 +241,7 @@ fun SearchScreen(
 
     suspend fun loadHot() {
         hotErr = null
-        val candidates = ia.plugins.videoPlugins(ia.settings.adultUnlocked)
+        val candidates = ia.plugins.videoPlugins(ia.settings.adultVisible)
         val firstPlugin = candidates.firstOrNull { !it.adult && ia.plugins.hasCapability(it.id, "peopleRank") }
             ?: candidates.firstOrNull { !it.adult && app.iduanju.plugin.PluginStore.isVodType(it.type) }
             ?: candidates.firstOrNull { !it.adult }

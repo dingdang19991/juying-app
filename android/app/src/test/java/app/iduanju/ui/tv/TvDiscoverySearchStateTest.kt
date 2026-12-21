@@ -5,6 +5,7 @@ import app.iduanju.core.hongguo.HGPage
 import app.iduanju.core.hongguo.HGPanel
 import app.iduanju.core.hongguo.HGSeries
 import app.iduanju.ui.tv.discover.TvDiscoverState
+import app.iduanju.ui.tv.discover.TV_FILTER_PAGE_SIZE
 import app.iduanju.ui.tv.search.TvSearchState
 import app.iduanju.ui.tv.source.TvBoard
 import app.iduanju.ui.tv.source.TvSource
@@ -15,6 +16,39 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class TvDiscoverySearchStateTest {
+    @Test fun tvFilterLoadsFourteenItemsAndContinuesAtNextOffset() = runBlocking {
+        val offsets = mutableListOf<Int>()
+        val seenBatches = mutableListOf<List<String>>()
+        val source = Source("filter-source").apply {
+            filterPage = { _, offset, _, seen ->
+                offsets += offset
+                seenBatches += seen
+                val start = offset
+                HGPage(
+                    (start until start + TV_FILTER_PAGE_SIZE).map { show("filtered-$it") },
+                    hasMore = offset == 0,
+                    nextOffset = start + TV_FILTER_PAGE_SIZE,
+                )
+            }
+        }
+        val vm = TvDiscoverState()
+
+        vm.loadFiltered(source)
+        assertEquals(0, offsets.single())
+        assertTrue(seenBatches.first().isEmpty())
+        assertEquals(TV_FILTER_PAGE_SIZE, source.filterPageSize)
+        assertEquals(TV_FILTER_PAGE_SIZE, vm.filterItems.size)
+        assertTrue(vm.filterHasMore)
+
+        vm.loadFiltered(source, more = true)
+
+        assertEquals(listOf(0, TV_FILTER_PAGE_SIZE), offsets)
+        assertEquals((0 until TV_FILTER_PAGE_SIZE).map { "filtered-$it" }, seenBatches.last())
+        assertEquals(TV_FILTER_PAGE_SIZE, source.filterPageSize)
+        assertEquals(TV_FILTER_PAGE_SIZE * 2, vm.filterItems.size)
+        assertFalse(vm.filterHasMore)
+    }
+
     @Test fun multiSourceSearchRetainsFailuresAndPaginatesIndependently() = runBlocking {
         val calls = mutableListOf<Triple<String, Int, String?>>()
         var fail = true
@@ -137,13 +171,14 @@ class TvDiscoverySearchStateTest {
     private class Source(id: String) : TvSource(id, id) {
         var searchPage: (Int, String?) -> HGPage = { _, _ -> HGPage(emptyList(), false) }
         var filterPage: suspend (List<String>, Int, String?, List<String>) -> HGPage = { _, _, _, _ -> HGPage(emptyList(), false) }
+        var filterPageSize = 0
         override val boards = listOf(TvBoard("hot", "Hot"), TvBoard("new", "New"))
         override val categories = emptyList<VideoCategory>()
         override suspend fun rank(boardId: String, page: Int, offset: Int?, sessionId: String?, seenIds: List<String>): HGPage =
             if (boardId == "hot") HGPage(listOf(show("first")), false) else error("offline")
         override suspend fun filterPanel(genre: String) = HGPanel(emptyList())
-        override suspend fun filteredList(filterIds: List<String>, offset: Int, sessionId: String?, seenIds: List<String>) =
-            filterPage(filterIds, offset, sessionId, seenIds)
+        override suspend fun filteredList(filterIds: List<String>, offset: Int, sessionId: String?, seenIds: List<String>, pageSize: Int) =
+            filterPage(filterIds, offset, sessionId, seenIds).also { filterPageSize = pageSize }
         override suspend fun search(keyword: String, page: Int) = searchPage(page, null)
         override suspend fun search(keyword: String, page: Int, cursor: String?) = searchPage(page, cursor)
         override suspend fun suggestions(keyword: String) = emptyList<HGSeries>()

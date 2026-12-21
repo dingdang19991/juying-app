@@ -18,12 +18,15 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
+import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 class HongguoWebAccount(ctx: Context) {
 
     data class Profile(val nickname: String, val avatarUrl: String)
+
+    data class QRStartSession(val token: String, val image: String?, val qrUrl: String?, val expiresIn: Int)
 
     sealed class QRPollResult {
         data object Waiting : QRPollResult()
@@ -36,6 +39,8 @@ class HongguoWebAccount(ctx: Context) {
     companion object {
         const val WEB_ORIGIN = "https://hongguoduanju.com"
         const val WEB_AID = "8662"
+        private const val PASSPORT_AID = "513755"
+        private const val PASSPORT_JSSDK_VERSION = "3.4.10"
         const val PC_USER_AGENT =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
@@ -47,6 +52,23 @@ class HongguoWebAccount(ctx: Context) {
         private const val SESSION_TAG_TTL_MS = 15 * 60_000L
         private const val REPORT_THROTTLE_MS = 30_000L
         private const val CLOUD_PULL_THROTTLE_MS = 120_000L
+
+        fun buildQrStartUrl(): String {
+            val next = java.net.URLEncoder.encode("$WEB_ORIGIN/", "UTF-8")
+            return "$WEB_ORIGIN/passport/web/get_qrcode/?aid=$PASSPORT_AID" +
+                "&passport_jssdk_version=$PASSPORT_JSSDK_VERSION&passport_jssdk_type=normal" +
+                "&account_sdk_source=web&is_from_ttaccountsdk=1&language=zh&next=$next"
+        }
+
+        fun parseQrStartResponse(body: String): QRStartSession? {
+            val root = runCatching { JSONObject(body) }.getOrNull() ?: return null
+            val data = root.optJSONObject("data") ?: return null
+            val token = data.optString("token").trim()
+            val image = data.optString("qrcode").trim().takeIf { it.isNotEmpty() }
+            val qrUrl = data.optString("qrcode_index_url").trim().takeIf { it.isNotEmpty() }
+            if (token.isEmpty() || (image == null && qrUrl == null)) return null
+            return QRStartSession(token, image, qrUrl, expiresIn = 180)
+        }
 
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
         private val TAG_RE_PLAIN = Regex(""""pcHistorySessionTag"\s*:\s*"([^"]+)"""")
@@ -62,7 +84,7 @@ class HongguoWebAccount(ctx: Context) {
             val encodedNext = java.net.URLEncoder.encode("$WEB_ORIGIN/", "UTF-8")
             val encodedTok = java.net.URLEncoder.encode(tok, "UTF-8")
             return "$WEB_ORIGIN/passport/web/check_qrconnect/?next=$encodedNext&token=$encodedTok" +
-                "&passport_jssdk_version=2.4.13&passport_jssdk_type=normal&is_from_ttaccountsdk=1" +
+                "&passport_jssdk_version=$PASSPORT_JSSDK_VERSION&passport_jssdk_type=normal&is_from_ttaccountsdk=1" +
                 "&aid=513755&language=zh&account_sdk_source=web"
         }
 
@@ -103,6 +125,29 @@ class HongguoWebAccount(ctx: Context) {
         private set
 
     val isLoggedIn: Boolean get() = profile != null
+
+    /** Fetches the QR directly for TV, without constructing the PC login WebView. */
+    suspend fun startQrConnectNative(): QRStartSession = withContext(Dispatchers.IO) {
+        val cm = CookieManager.getInstance()
+        cm.setAcceptCookie(true)
+        val request = Request.Builder()
+            .url(buildQrStartUrl())
+            .header("User-Agent", PC_USER_AGENT)
+            .header("Referer", "$WEB_ORIGIN/")
+            .header("Accept", "application/json")
+            .apply { cm.getCookie(WEB_ORIGIN)?.takeIf { it.isNotBlank() }?.let { header("Cookie", it) } }
+            .get()
+            .build()
+        http.newCall(request).execute().use { response ->
+            response.headers("Set-Cookie").forEach { cm.setCookie(WEB_ORIGIN, it) }
+            if (!response.isSuccessful) throw IOException("获取红果二维码失败（HTTP ${response.code}）")
+            val body = response.body?.string().orEmpty()
+            val session = parseQrStartResponse(body)
+                ?: throw IOException("红果登录服务没有返回有效二维码")
+            if (response.headers("Set-Cookie").isNotEmpty()) runCatching { cm.flush() }
+            session
+        }
+    }
 
     init {
         runCatching {

@@ -20,4 +20,11 @@ class LayoutMetricsTest {
 
         assertTrue(desktopWindow.useNavigationRail)
     }
+
+    @Test
+    fun mediumWidthTabletPortraitDoesNotUseLandscapeBoardMatrix() {
+        val tabletPortrait = LayoutMetrics(widthDp = 700, heightDp = 1200, smallestWidthDp = 700)
+
+        assertFalse(tabletPortrait.isTabletLandscape)
+    }
 }

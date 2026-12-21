@@ -18,7 +18,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Verifies the portrait player dock keeps the fullscreen toggle visible on narrow phones and scaled fonts. */
+/** Verifies the portrait player dock keeps its controls inside narrow phones at scaled fonts. */
 @RunWith(AndroidJUnit4::class)
 class PortraitDockLayoutTest {
     @get:Rule
@@ -40,11 +40,13 @@ class PortraitDockLayoutTest {
                             speedActive = true,
                             danmakuCapable = true,
                             danmakuOn = true,
+                            settingsActive = false,
                             enabled = true,
                             canToggleOrientation = true,
                             onTogglePlay = {},
                             onEpisodes = {},
                             onSpeed = {},
+                            onSettings = {},
                             onDanmaku = {},
                             onOrientation = {},
                         )
@@ -54,13 +56,17 @@ class PortraitDockLayoutTest {
         }
         ui.waitForIdle()
         val danmakuNode = ui.onNodeWithContentDescription("关闭弹幕")
+        val settingsNode = ui.onNodeWithContentDescription("播放设置")
         val fullscreenNode = ui.onNodeWithContentDescription("横屏全屏")
         danmakuNode.assertIsDisplayed()
+        settingsNode.assertIsDisplayed()
         fullscreenNode.assertIsDisplayed()
 
         val density = ui.density.density
         val bounds = fullscreenNode.fetchSemanticsNode().boundsInRoot
         assertTrue("Expected full 38dp width, got ${bounds.width / density}dp", bounds.width >= 37.5f * density)
         assertTrue("Expected fullscreen button inside 324dp dock, right=${bounds.right / density}dp", bounds.right <= 324.5f * density)
+        val settingsBounds = settingsNode.fetchSemanticsNode().boundsInRoot
+        assertTrue("Expected settings button inside 324dp dock, right=${settingsBounds.right / density}dp", settingsBounds.right <= 324.5f * density)
     }
 }

@@ -92,7 +92,10 @@ internal object ConfigDocExtractor {
             portable.optJSONArray(field)?.let { collections[spec.name] = itemsOf(it, spec) }
         }
         portable.optJSONObject(ConfigSyncNames.HOME_PREFS)?.let { home ->
-            groups[ConfigSyncNames.HOME_PREFS] = SyncGroup(isComplete = false, values = valuesOf(home, setOf(ConfigSyncNames.HOME_FOLDERS)))
+            groups[ConfigSyncNames.HOME_PREFS] = SyncGroup(
+                isComplete = false,
+                values = valuesOf(home, setOf(ConfigSyncNames.HOME_FOLDERS, "adultChannels", "adultManga")),
+            )
             home.optJSONArray(ConfigSyncNames.HOME_FOLDERS)?.let {
                 collections[ConfigSyncNames.HOME_FOLDER_ITEMS.name] = itemsOf(it, ConfigSyncNames.HOME_FOLDER_ITEMS)
             }

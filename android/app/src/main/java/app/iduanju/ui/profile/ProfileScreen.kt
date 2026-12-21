@@ -22,6 +22,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.iduanju.IdjApp
+import app.iduanju.core.theme.AppAppearanceMode
 import app.iduanju.ui.LocalNavigate
 import app.iduanju.ui.components.*
 import app.iduanju.ui.home.rootBottomInset
@@ -91,7 +92,7 @@ fun ProfileScreen() {
 
     val loginPlugins by remember {
         derivedStateOf {
-            val adult = ia.settings.adultUnlocked
+            val adult = ia.settings.adultVisible
             ia.plugins.visible(adult).filter { ia.plugins.manifest(it.id)?.login == true }
         }
     }
@@ -144,7 +145,7 @@ fun ProfileScreen() {
 
     val manageGroupBlock: @Composable () -> Unit = {
         GroupItem {
-            val adult = ia.settings.adultUnlocked
+            val adult = ia.settings.adultVisible
             val n = ia.plugins.plugins.count { !it.adult || adult }
             LinkRow("片源管理", ProfileIcons.sources, trailing = if (n > 0) "$n 个片源" else "插件驱动") { go("sources") }
             RowDivider()
@@ -446,14 +447,23 @@ private fun PluginAccountsBlock(
     }
 }
 
-/** 玻璃质感 + 通透度 + 电视端模式切换; its own scope so dragging the slider recomposes only these rows. */
+/** App theme, glass appearance, and TV mode controls. */
 @Composable
 private fun AppearanceRows() {
     val c = IdjThemeColors
+    val settings = IdjApp.instance.settings
     val ctx = androidx.compose.ui.platform.LocalContext.current
     var confirmTvSwitch by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("主题", color = c.text, fontSize = 16.sp)
+            SegmentedTabs(
+                AppAppearanceMode.entries,
+                settings.appearance,
+                { it.title },
+                { settings.appearance = it },
+                Modifier.testTag("profile.theme.appearance"),
+            )
             Text("玻璃质感", color = c.text, fontSize = 16.sp)
             SegmentedTabs(GlassStyle.entries, GlassStylePref.style, { it.label }, { GlassStylePref.update(it) })
             if (GlassStylePref.style == GlassStyle.LIQUID) {

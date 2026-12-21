@@ -4,6 +4,7 @@ import app.iduanju.core.hongguo.HGPage
 import app.iduanju.core.hongguo.HGSeries
 
 internal const val HOME_BOARD_ITEM_LIMIT = 12
+internal const val DISCOVER_BOARD_ITEM_LIMIT = 30
 private const val MAX_BOARD_PAGE_REQUESTS = 16
 private const val MAX_EMPTY_PAGES = 4
 
@@ -40,9 +41,12 @@ internal suspend fun collectUniqueBoardPages(
     existingItems: List<HGSeries>,
     cursor: BoardPageCursor = BoardPageCursor(),
     requiredNewItems: Int = 1,
+    maxTotalItems: Int? = null,
     fetch: suspend (BoardPageCursor, List<String>) -> HGPage,
 ): BoardPageBatch {
-    val required = requiredNewItems.coerceAtLeast(1)
+    val remainingCapacity = maxTotalItems?.let { (it - existingItems.size).coerceAtLeast(0) }
+    if (remainingCapacity == 0) return BoardPageBatch(emptyList(), cursor, hasMore = false)
+    val required = minOf(requiredNewItems.coerceAtLeast(1), remainingCapacity ?: Int.MAX_VALUE)
     val seenIds = existingItems.mapTo(HashSet()) { it.seriesId }
     val added = ArrayList<HGSeries>(required)
     var next = cursor
@@ -52,10 +56,13 @@ internal suspend fun collectUniqueBoardPages(
 
     while (added.size < required && hasMore && requests < MAX_BOARD_PAGE_REQUESTS) {
         val response = fetch(next, existingItems.map { it.seriesId } + added.map { it.seriesId })
-        val fresh = response.items.filter { it.seriesId.isNotBlank() && seenIds.add(it.seriesId) }
+        val freshItems = response.items.filter { it.seriesId.isNotBlank() && seenIds.add(it.seriesId) }
+        val remaining = remainingCapacity?.minus(added.size)
+        val fresh = if (remaining == null) freshItems else freshItems.take(remaining.coerceAtLeast(0))
         added.addAll(fresh)
         val advanced = next.after(response)
-        hasMore = (response.hasMore || response.items.isNotEmpty()) && advanced.offset > next.offset
+        val reachedLimit = remainingCapacity != null && added.size >= remainingCapacity
+        hasMore = !reachedLimit && (response.hasMore || response.items.isNotEmpty()) && advanced.offset > next.offset
         next = advanced
         emptyPages = if (fresh.isEmpty()) emptyPages + 1 else 0
         if (emptyPages >= MAX_EMPTY_PAGES) hasMore = false

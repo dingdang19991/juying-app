@@ -5,6 +5,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.mutableStateOf
@@ -44,7 +45,8 @@ class MainActivity : ComponentActivity() {
         }
         app.iduanju.ui.components.GlassRenderSafety.beginStartupRenderProbe()
         setContent {
-            IdjTheme {
+            val settings = IdjApp.instance.settings
+            IdjTheme(dark = settings.isDarkTheme(isSystemInDarkTheme())) {
                 Surface(Modifier.fillMaxSize(), color = IdjThemeColors.bg) {
                     RootScreen(initialRoute = intent?.getStringExtra("route"))
                 }
@@ -72,6 +74,7 @@ class MainActivity : ComponentActivity() {
         super.onStop()
         mainHandler.removeCallbacks(autoRefreshSubsRunnable)
         app.iduanju.ui.components.GlassRenderSafety.cancelPendingStartupProbe()
+        runCatching { IdjApp.instance.settings.relockSources() }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {

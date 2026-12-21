@@ -47,7 +47,7 @@ import app.iduanju.core.hongguo.HGRankSub
 import app.iduanju.core.hongguo.HGSeries
 import app.iduanju.ui.home.BoardPageCursor
 import app.iduanju.ui.home.BoardViewportState
-import app.iduanju.ui.home.HOME_BOARD_ITEM_LIMIT
+import app.iduanju.ui.home.DISCOVER_BOARD_ITEM_LIMIT
 import app.iduanju.ui.home.HomeFmt
 import app.iduanju.ui.home.collectUniqueBoardPages
 import app.iduanju.ui.home.rootBottomInset
@@ -87,7 +87,7 @@ fun CategoryScreen(onOpenDetail: (String) -> Unit, onSearch: (() -> Unit)? = nul
     var gen by vm.gen
     var panelGen by vm.panelGen
 
-    val adult = ia.settings.adultUnlocked
+    val adult = ia.settings.adultVisible
     val videoPlugins by remember(adult) {
         derivedStateOf {
             ia.plugins.videoPlugins(adult).sortedByDescending { p ->
@@ -182,12 +182,22 @@ fun CategoryScreen(onOpenDetail: (String) -> Unit, onSearch: (() -> Unit)? = nul
                                 rankCats.addAll(prov.categories)
                             }
                         }
-                        collectUniqueBoardPages(existingItems, requestCursor, HOME_BOARD_ITEM_LIMIT) { cursor, seen ->
+                        collectUniqueBoardPages(
+                            existingItems = existingItems,
+                            cursor = requestCursor,
+                            requiredNewItems = DISCOVER_BOARD_ITEM_LIMIT,
+                            maxTotalItems = DISCOVER_BOARD_ITEM_LIMIT,
+                        ) { cursor, seen ->
                             prov.listBoard(catId, cursor.page, cursor.offset, cursor.sessionId, seen)
                         }
                     } else {
                         val prov = ia.plugins.video(fPid!!)
-                        collectUniqueBoardPages(existingItems, requestCursor, HOME_BOARD_ITEM_LIMIT) { cursor, seen ->
+                        collectUniqueBoardPages(
+                            existingItems = existingItems,
+                            cursor = requestCursor,
+                            requiredNewItems = DISCOVER_BOARD_ITEM_LIMIT,
+                            maxTotalItems = DISCOVER_BOARD_ITEM_LIMIT,
+                        ) { cursor, seen ->
                             prov.filteredList(selectedIds, cursor.offset, cursor.sessionId, seen)
                         }
                     }

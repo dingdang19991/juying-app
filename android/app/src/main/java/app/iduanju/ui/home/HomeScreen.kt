@@ -815,7 +815,7 @@ private fun MobileOnboardingSheet(
 /** iOS AI剧: 红果 AI剧 | 黄果 AI 站 (the latter only behind the adult gate). */
 @Composable
 private fun AiPage(onOpen: (String) -> Unit) {
-    if (!IdjApp.instance.settings.adultUnlocked) { FeedPage(HomeSource.ai, onOpen); return }
+    if (!IdjApp.instance.settings.showHuangguo) { FeedPage(HomeSource.ai, onOpen); return }
     val aiTabs = remember { listOf("红果 AI剧", "黄果 AI 站") }
     val sel = (HomeSubSel.map[HomeSource.ai.label] ?: 0).coerceIn(0, 1)
     val metrics = LocalLayoutMetrics.current

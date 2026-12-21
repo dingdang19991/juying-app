@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
@@ -35,6 +36,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.iduanju.IdjApp
+import app.iduanju.core.playback.PrefetchSettings
 import app.iduanju.data.BottomTabPrefs
 import app.iduanju.ui.LocalNavigate
 import app.iduanju.ui.components.ButtonTone
@@ -45,6 +47,7 @@ import app.iduanju.ui.components.GlassDialog
 import app.iduanju.ui.components.GlassSlider
 import app.iduanju.ui.components.GlassTextField
 import app.iduanju.ui.components.Motion
+import app.iduanju.ui.components.rememberDeviceAuth
 import app.iduanju.ui.components.pressClick
 import app.iduanju.ui.components.rowClick
 import app.iduanju.ui.player.DanmakuPrefs
@@ -52,6 +55,9 @@ import app.iduanju.ui.player.PlayerPrefs
 import app.iduanju.ui.theme.IdjThemeColors
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * iOS SourcesView (我的 → 片源管理): 内置 sources, adult gate (with 18+ confirmation), 插件管理 link,
@@ -67,6 +73,12 @@ fun SourcesScreen(onBack: () -> Unit) {
     var adStrip by remember { mutableStateOf(app.iduanju.core.hls.HLSAdFilter.enabled) }
     var prefetch by remember { mutableStateOf(ia.settings.prefetchEnabled) }
     var cacheMB by remember { mutableIntStateOf(ia.settings.playbackCacheMB) }
+    var longPrefetchMB by remember { mutableIntStateOf(ia.settings.longVideoPrefetchMB) }
+    var prefetchCacheBytes by remember { mutableLongStateOf(-1L) }
+    val prefetchScope = rememberCoroutineScope()
+    LaunchedEffect(Unit) {
+        prefetchCacheBytes = withContext(Dispatchers.IO) { app.iduanju.ui.player.LongVideoCache.totalBytes() }
+    }
     val speedOptions = remember { listOf(0.75f, 1.0f, 1.25f, 1.5f, 2.0f) }
     var defaultSpeed by remember {
         mutableFloatStateOf(PlayerPrefs.getSpeed(ctx))
@@ -77,7 +89,13 @@ fun SourcesScreen(onBack: () -> Unit) {
     var danmakuOn by remember { mutableStateOf(PlayerPrefs.getDanmaku(ctx)) }
     var message by remember { mutableStateOf<String?>(null) }
     var renamingBottomTabKey by remember { mutableStateOf<String?>(null) }
+    val deviceAuth = rememberDeviceAuth(
+        onUnavailable = { message = it },
+        onFailed = { message = "身份验证未通过" },
+    )
     val adult = ia.settings.adultUnlocked
+    val sourceLockOn = ia.settings.lockEnabled
+    val sourceUnlocked = ia.settings.sourceLockUnlocked
     val visibleBottomTabs = ia.settings.orderedBottomTabKeys()
     val bottomTabCustomized = ia.settings.bottomTabOrder.isNotEmpty() || ia.settings.bottomTabLabels.isNotEmpty()
 
@@ -186,9 +204,40 @@ fun SourcesScreen(onBack: () -> Unit) {
                 sub = "导入 .idjplugin 插件包、订阅与账号登录",
             ) { go("plugins") }
         }
-        Group("成人内容（默认隐藏）", footer = "开启后你自行安装的成人插件才会显示；所有结果一律过滤未成年人与非自愿题材。") {
-            SwitchRow("显示成人片源", ProfileIcons.film, "成人插件 · 仅限年满 18 周岁", adult) {
+        Group("成人内容（默认隐藏）", footer = "开启后成人视频插件与黄果来源才会显示；所有成人视频结果一律过滤未成年人及非自愿题材。") {
+            SwitchRow("显示成人片源", ProfileIcons.film, "成人视频插件 / 黄果 · 仅限年满 18 周岁", adult) {
                 if (it) confirmAdult = true else { ia.settings.adultUnlocked = false; message = "已隐藏成人片源" }
+            }
+            RowDivider()
+            SwitchRow("黄果", ProfileIcons.film, "控制黄果视频站与 AI 站是否出现在首页", ia.settings.adultHuangguo, enabled = adult) {
+                ia.settings.adultHuangguo = it
+            }
+        }
+        Group("隐私", footer = "开启后，应用每次重新启动或从后台返回都要验证系统锁屏身份，才会显示 18+ 视频插件和黄果来源。") {
+            SwitchRow("隐藏片源锁（指纹 / 面容）", Icons.Outlined.Lock, "每次启动后需验证才显示 18+ 片源", sourceLockOn) { enabled ->
+                if (enabled) {
+                    deviceAuth("开启隐藏片源锁", "请验证系统身份以开启 18+ 片源锁") {
+                        ia.settings.setSourceLock(true)
+                        message = "已开启隐藏片源锁"
+                    }
+                } else if (ia.settings.needsAuthToTurnOffSourceLock) {
+                    deviceAuth("关闭隐藏片源锁", "请验证身份以关闭隐藏片源锁") {
+                        ia.settings.setSourceLock(false)
+                        message = "已关闭隐藏片源锁"
+                    }
+                } else {
+                    ia.settings.setSourceLock(false)
+                    message = "已关闭隐藏片源锁"
+                }
+            }
+            if (sourceLockOn && !sourceUnlocked) {
+                RowDivider()
+                LinkRow("验证以显示 18+ 片源", Icons.Outlined.Lock, sub = "18+ 片源已锁定，验证身份后显示") {
+                    deviceAuth("解锁隐藏片源", "请验证系统身份以显示 18+ 片源") {
+                        ia.settings.unlockSources()
+                        message = "已解锁 18+ 片源"
+                    }
+                }
             }
         }
         Group("播放设置") {
@@ -236,6 +285,38 @@ fun SourcesScreen(onBack: () -> Unit) {
             RowDivider()
             SwitchRow("预加载下一集", ProfileIcons.download, "播放时提前缓存下一集，可减少切集等待", prefetch) {
                 prefetch = it; ia.settings.prefetchEnabled = it
+            }
+            RowDivider()
+            Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("长视频预缓冲", color = c.text, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                    Text(PrefetchSettings.label(longPrefetchMB), color = c.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Text(
+                    "播放长视频时向前预取到本机，弱网下拖动或连续观看更流畅；短剧仍按下一集设置预加载",
+                    color = c.secondary, fontSize = 12.sp, lineHeight = 16.sp,
+                    modifier = Modifier.padding(top = 2.dp, bottom = 8.dp),
+                )
+                PreferencePillRow(
+                    labels = PrefetchSettings.OPTIONS.map(PrefetchSettings::label),
+                    selectedIndex = PrefetchSettings.OPTIONS.indexOf(longPrefetchMB).coerceAtLeast(0),
+                    onSelect = { index ->
+                        longPrefetchMB = PrefetchSettings.OPTIONS[index]
+                        ia.settings.longVideoPrefetchMB = longPrefetchMB
+                    },
+                )
+            }
+            RowDivider()
+            LinkRow(
+                "清空预缓冲缓存", ProfileIcons.trash,
+                trailing = if (prefetchCacheBytes < 0L) "…" else formatPrefetchBytes(prefetchCacheBytes),
+                sub = "上限 2 GB · 长视频预缓冲专用，与播放缓存分开",
+            ) {
+                prefetchScope.launch {
+                    withContext(Dispatchers.IO) { app.iduanju.ui.player.LongVideoCache.clear() }
+                    prefetchCacheBytes = withContext(Dispatchers.IO) { app.iduanju.ui.player.LongVideoCache.totalBytes() }
+                    message = "已清空长视频预缓冲缓存"
+                }
             }
             RowDivider()
             Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 6.dp)) {
@@ -354,6 +435,14 @@ fun SourcesScreen(onBack: () -> Unit) {
             }
         }
     }
+}
+
+private fun formatPrefetchBytes(bytes: Long): String = when {
+    bytes < 0L -> "…"
+    bytes < 1_024L -> "$bytes B"
+    bytes < 1_048_576L -> "${bytes / 1_024L} KB"
+    bytes < 1_073_741_824L -> String.format(Locale.US, "%.1f MB", bytes / 1_048_576.0)
+    else -> String.format(Locale.US, "%.2f GB", bytes / 1_073_741_824.0)
 }
 
 @Composable

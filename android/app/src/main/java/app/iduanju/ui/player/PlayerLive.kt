@@ -14,7 +14,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
 import androidx.compose.material.icons.filled.AspectRatio
-import androidx.compose.material.icons.filled.ClosedCaption
 import androidx.compose.material.icons.filled.EventNote
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
@@ -23,6 +22,7 @@ import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -101,7 +101,7 @@ internal fun LiveHeading(session: PlayerSession, dims: PlayerDimens, modifier: M
     }
 }
 
-/** Live console: 频道 · 线路 · 画面 · 音轨字幕 (no time line, speed or auto-next). */
+/** Live console: 频道 · 线路 · 画面 · 播放设置 (no time line, speed or auto-next). */
 @Composable
 internal fun LiveControls(session: PlayerSession, ui: PlayerUi, dims: PlayerDimens, enabled: Boolean, canToggleOrientation: Boolean, onOrientation: () -> Unit) {
     val n = session.streams.size
@@ -114,17 +114,16 @@ internal fun LiveControls(session: PlayerSession, ui: PlayerUi, dims: PlayerDime
     }
     val openChannels = { if (dims.landscape) { ui.panel = null; ui.channelDrawer = !ui.channelDrawer } else ui.toggle(PlayerPanel.Channels) }
     if (dims.landscape) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Spacer(Modifier.weight(1f))
-        LandChip(Icons.AutoMirrored.Filled.FormatListBulleted, "频道", null, ui.channelDrawer, enabled) { openChannels() }
-        LandChip(Icons.Filled.SwapHoriz, "线路", lineValue, ui.panel == PlayerPanel.Quality, enabled && (n > 0 || session.multiLine)) { if (hasLines) ui.toggle(PlayerPanel.Quality) else session.retry() }
-        LandChip(Icons.Filled.AspectRatio, "画面", if (ui.fill) "铺满" else "适应", ui.fill, enabled) { ui.applyFill(!ui.fill) }
-        LandChip(Icons.Filled.ClosedCaption, "音轨字幕", null, ui.panel == PlayerPanel.Tracks, enabled) { ui.toggle(PlayerPanel.Tracks) }
+        LandChip(Icons.AutoMirrored.Filled.FormatListBulleted, "频道", null, ui.channelDrawer, enabled, Modifier.weight(1f)) { openChannels() }
+        LandChip(Icons.Filled.SwapHoriz, "线路", lineValue, ui.panel == PlayerPanel.Quality, enabled && (n > 0 || session.multiLine), Modifier.weight(1f)) { if (hasLines) ui.toggle(PlayerPanel.Quality) else session.retry() }
+        LandChip(Icons.Filled.AspectRatio, "画面", if (ui.fill) "铺满" else "适应", ui.fill, enabled, Modifier.weight(1f)) { ui.applyFill(!ui.fill) }
+        LandChip(Icons.Filled.Tune, "播放设置", null, ui.panel == PlayerPanel.More, enabled, Modifier.weight(1f)) { ui.toggle(PlayerPanel.More) }
         if (canToggleOrientation) HudIcon(Icons.Filled.FullscreenExit, "退出全屏", onOrientation)
     } else Row(Modifier.fillMaxWidth()) {
         ActionBtn(Icons.AutoMirrored.Filled.FormatListBulleted, "频道", null, ui.panel == PlayerPanel.Channels, false, enabled) { openChannels() }
         ActionBtn(Icons.Filled.SwapHoriz, "线路", lineValue, ui.panel == PlayerPanel.Quality, false, enabled && (n > 0 || session.multiLine)) { if (hasLines) ui.toggle(PlayerPanel.Quality) else session.retry() }
         ActionBtn(Icons.Filled.AspectRatio, "画面", if (ui.fill) "铺满" else "适应", false, ui.fill, enabled) { ui.applyFill(!ui.fill) }
-        ActionBtn(Icons.Filled.ClosedCaption, "音轨字幕", null, ui.panel == PlayerPanel.Tracks, false, enabled) { ui.toggle(PlayerPanel.Tracks) }
+        ActionBtn(Icons.Filled.Tune, "播放设置", null, ui.panel == PlayerPanel.More, false, enabled) { ui.toggle(PlayerPanel.More) }
         if (canToggleOrientation) ActionBtn(Icons.Filled.Fullscreen, "全屏", null, false, false, enabled, onOrientation)
     }
 }

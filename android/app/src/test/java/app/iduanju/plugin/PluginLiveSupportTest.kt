@@ -18,9 +18,32 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 import java.nio.file.Files
 
 class PluginLiveSupportTest {
+    @Test
+    fun bundledHongguoFilterRequestsFourteenItemsAndKeepsItsIntegrityHash() {
+        val candidates = listOf(
+            File("src/main/assets/builtins/hongguo.idjplugin"),
+            File("app/src/main/assets/builtins/hongguo.idjplugin"),
+            File("android/app/src/main/assets/builtins/hongguo.idjplugin"),
+        )
+        val bundleFile = candidates.firstOrNull(File::isFile)
+            ?: throw AssertionError("Could not find the bundled Hongguo plugin asset")
+        val root = JSONObject(bundleFile.readText())
+        val manifest = root.getJSONObject("manifest")
+        val source = root.getJSONObject("files").getString("main.js")
+        val actualIntegrity = "sha256-" + java.util.Base64.getEncoder().encodeToString(
+            java.security.MessageDigest.getInstance("SHA-256").digest(source.toByteArray(Charsets.UTF_8)),
+        )
+
+        assertEquals("2.0.24", manifest.getString("version"))
+        assertEquals(actualIntegrity, manifest.getJSONObject("integrity").getJSONObject("files").getString("main.js"))
+        assertTrue(source.contains("intOf(arg && arg.limit, 12)"))
+        assertTrue(source.contains("limit: Math.max(1, Math.min(100, intOf(requestedLimit, 12)))"))
+        assertTrue(source.contains("(p - 1) * requestedLimit"))
+    }
 
     private class FakePluginEngine(
         private val exports: Set<String>,

@@ -109,7 +109,7 @@ fun PluginsScreen(onBack: () -> Unit) {
     val c = IdjThemeColors
     val ia = IdjApp.instance
     val store = ia.plugins
-    val adult = ia.settings.adultUnlocked
+    val adult = ia.settings.adultVisible
     val accounts = ia.pluginAccounts
     val scope = rememberCoroutineScope()
     val ctx = androidx.compose.ui.platform.LocalContext.current

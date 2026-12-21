@@ -180,7 +180,7 @@ fun DetailScreen(seriesId: String, onBack: () -> Unit, onPlay: (String, Int) -> 
         }
     }
 
-    val availableSwitchSources = remember(activeSid, ia.plugins.plugins.toList(), ia.settings.adultUnlocked) {
+    val availableSwitchSources = remember(activeSid, ia.plugins.plugins.toList(), ia.settings.adultVisible) {
         collectSwitchableSources(ia, activeSid)
     }
     val canSwitchSource = availableSwitchSources.isNotEmpty() && d?.isLive != true
@@ -2245,7 +2245,7 @@ internal fun mergeSwitchableSources(
 }
 
 private fun collectSwitchableSources(ia: IdjApp, currentSid: String): List<Pair<String, String>> {
-    val adult = ia.settings.adultUnlocked
+    val adult = ia.settings.adultVisible
     val st = ia.settings
     val pluginSources = ia.plugins.visible(adult)
         .filter { app.iduanju.plugin.PluginStore.isVodType(it.type) }

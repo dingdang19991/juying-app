@@ -167,7 +167,12 @@ private fun PluginsSummaryTab(actions: MineActions) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TvDimens.spaceMd)) {
         MetricCard("已启用片源", "$enabledCount / ${visiblePlugins.size}", "实时同步首页与搜索", Modifier.weight(1f))
         MetricCard("已添加订阅", "${store.subscriptions.size} 个", "支持一键批量安装更新", Modifier.weight(1f))
-        MetricCard("成人片源", if (adult) "已解锁" else "已隐藏", if (adultSubCount > 0) "订阅含 $adultSubCount 个" else "默认隐藏保护隐私", Modifier.weight(1f), highlight = adult)
+        MetricCard(
+            "成人片源",
+            if (adult) "已解锁" else "已隐藏",
+            if (adultSubCount > 0) "订阅含 $adultSubCount 个" else "默认隐藏保护隐私",
+            Modifier.weight(1f), highlight = adult,
+        )
     }
 
     Spacer(Modifier.height(TvDimens.spaceXl))

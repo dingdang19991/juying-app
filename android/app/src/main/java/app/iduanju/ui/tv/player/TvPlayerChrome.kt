@@ -94,7 +94,7 @@ private fun TvBadge(
     )
 }
 
-/** 中央状态：暂停时显示播放图标；短暂提示（如「+10 秒」）0.9 秒后消失。 */
+/** 中央状态：暂停时显示播放图标；短暂提示（如切换选集）0.9 秒后消失。 */
 @Composable
 private fun TvPlayerCenter(session: PlayerSession, modifier: Modifier) {
     val hint = session.hint
@@ -145,7 +145,7 @@ private fun TvPlayerBottom(session: PlayerSession, handlers: TvPlayerHandlers, d
     }
 }
 
-/** 圆钮：后退 10 秒 / 播放暂停 / 前进 10 秒（直播：换台 / 播放暂停）；胶囊：选集(频道) / 倍速 / 画质(线路) / 收藏。 */
+/** 圆钮：上一集 / 播放暂停 / 下一集（直播：换台 / 播放暂停）；胶囊：选集(频道) / 倍速 / 画质(线路) / 收藏。 */
 @Composable
 private fun TvTransportRow(session: PlayerSession, handlers: TvPlayerHandlers, danmakuEnabled: Boolean) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TvDimens.spaceMd)) {
@@ -160,9 +160,9 @@ private fun TvTransportRow(session: PlayerSession, handlers: TvPlayerHandlers, d
             val lineLabel = session.stream?.let { session.liveLineName(it) } ?: "线路"
             TvPillButton("player:quality", TvIcon.Quality, lineLabel, handlers.onQuality)
         } else {
-            TvTransportButton("player:back10", TvIcon.Replay, "后退 10 秒") { session.seekBy(-SEEK_STEP_MS) }
+            TvTransportButton("player:prev-episode", TvIcon.SkipPrevious, "上一集", enabled = session.hasPrev, onClick = { session.prev() })
             TvTransportButton("player:toggle", if (session.playing) TvIcon.Pause else TvIcon.Play, "播放 / 暂停") { session.togglePlay() }
-            TvTransportButton("player:forward10", TvIcon.Forward, "前进 10 秒") { session.seekBy(SEEK_STEP_MS) }
+            TvTransportButton("player:next-episode", TvIcon.SkipNext, "下一集", enabled = session.hasNext, onClick = { session.next() })
             Spacer(Modifier.width(TvDimens.spaceMd))
             TvPillButton("player:episodes", TvIcon.Episodes, "选集", handlers.onEpisodes)
             TvPillButton("player:speed", TvIcon.Speed, speedText(session.speed), handlers.onSpeed)
@@ -178,11 +178,15 @@ private fun TvTransportRow(session: PlayerSession, handlers: TvPlayerHandlers, d
 }
 
 @Composable
-private fun TvTransportButton(key: String, icon: TvIcon, label: String, onClick: () -> Unit) {
-    val focus = tvFocus(key = key, onClick = onClick, shape = CircleShape, zone = "player:controls")
+private fun TvTransportButton(key: String, icon: TvIcon, label: String, enabled: Boolean = true, onClick: () -> Unit) {
+    val focus = tvFocus(key = key, onClick = onClick, shape = CircleShape, zone = "player:controls", enabled = enabled, retainFocusWhenDisabled = true)
     val bg = if (focus.focused) IdjThemeColors.text else TransportBg
-    val tint = if (focus.focused) IdjThemeColors.bg else Color.White
-    val stroke = if (focus.focused) Modifier else Modifier.border(1.dp, PillBorder, CircleShape)
+    val tint = when {
+        !enabled -> Color.White.copy(alpha = 0.42f)
+        focus.focused -> IdjThemeColors.bg
+        else -> Color.White
+    }
+    val stroke = if (focus.focused) Modifier else Modifier.border(1.dp, PillBorder.copy(alpha = if (enabled) 1f else 0.5f), CircleShape)
     Box(focus.modifier.size(36.dp).background(bg, CircleShape).then(stroke).semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
         TvIconView(icon, tint = tint, size = 20.dp)
     }

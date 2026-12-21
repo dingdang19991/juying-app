@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Base64
 import app.iduanju.IdjApp
 import app.iduanju.core.hls.HLSAdFilter
+import app.iduanju.core.adult.AdultGateState
 import app.iduanju.core.plugin.DomainRule
 import app.iduanju.core.plugin.PluginBundle
 import app.iduanju.core.plugin.PluginSubscription
@@ -321,6 +322,15 @@ private fun AppBackup.mergePortable(ctx: Context, app: IdjApp, portable: JSONObj
     // Home ordering, folded sources & feature tab switches
     portable.optJSONObject("homePrefs")?.let { hp ->
         val st = app.settings
+        val hasAdultGate = hp.has("adultChannels") || hp.has("adultManga") || hp.has("adultMaster")
+        if (hasAdultGate || portable.has("adultUnlocked")) {
+            app.settings.setAdultGate(AdultGateState.fromBackup(
+                homePrefsAdultChannels = hp.optBoolean("adultChannels").takeIf { hp.has("adultChannels") },
+                homePrefsAdultManga = hp.optBoolean("adultManga").takeIf { hp.has("adultManga") },
+                homePrefsAdultMaster = hp.optBoolean("adultMaster").takeIf { hp.has("adultMaster") },
+                adultUnlocked = portable.optBoolean("adultUnlocked").takeIf { portable.has("adultUnlocked") },
+            ))
+        }
         // 排序、隐藏、文件夹、别名、置顶直接赋值：WebDAV 同步时这里已是三方合并结果，本机改动不会被覆盖
         hp.optJSONArray("homeOrder")?.let { arr ->
             val incOrder = (0 until arr.length()).mapNotNull { arr.optString(it).takeIf(String::isNotBlank) }
@@ -386,6 +396,11 @@ private fun AppBackup.mergePortable(ctx: Context, app: IdjApp, portable: JSONObj
             st.replaceBottomTabLabelsFromSync(map)
         }
     }
+    if (!portable.has("homePrefs") && portable.has("adultUnlocked")) {
+        app.settings.setAdultGate(
+            AdultGateState.fromBackup(null, null, null, portable.optBoolean("adultUnlocked")),
+        )
+    }
 
     // Content filter word lists (LWW)
     portable.optJSONObject("contentFilter")?.let { cfObj ->
@@ -399,7 +414,6 @@ private fun AppBackup.mergePortable(ctx: Context, app: IdjApp, portable: JSONObj
         }
     }
 
-    if (portable.has("adultUnlocked")) app.settings.adultUnlocked = portable.optBoolean("adultUnlocked", false)
     if (portable.has("adStripEnabled")) {
         val ad = portable.optBoolean("adStripEnabled", false)
         app.settings.adStripEnabled = ad

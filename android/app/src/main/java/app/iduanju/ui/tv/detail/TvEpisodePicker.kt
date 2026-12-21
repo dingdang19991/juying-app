@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.iduanju.core.hongguo.HGEpisode
 import app.iduanju.core.hongguo.HGSeriesDetail
@@ -50,6 +51,8 @@ const val DEFAULT_LINE_ID = "default"
 private const val GRID_COLUMNS = 10
 private const val LABEL_WIDTH_DP = 96
 private const val CELL_HEIGHT_DP = 38
+const val TV_PLAYER_EPISODE_PAGE_SIZE = 50
+const val TV_PLAYER_EPISODE_GRID_COLUMNS = 8
 
 private val CellShape = RoundedCornerShape(TvDimens.cellRadius)
 
@@ -61,13 +64,28 @@ fun tvEpisodeLines(detail: HGSeriesDetail): List<TvEpisodeLine> {
 }
 
 /** 默认选集状态：区间定位到当前集所在分组。 */
-fun defaultPickerState(detail: HGSeriesDetail, currentEpisode: Int, lineId: String? = null): TvEpisodePickerState {
+fun defaultPickerState(
+    detail: HGSeriesDetail,
+    currentEpisode: Int,
+    lineId: String? = null,
+    episodePageSize: Int? = null,
+): TvEpisodePickerState {
     val lines = tvEpisodeLines(detail)
     val line = lines.firstOrNull { it.id == lineId } ?: lines.firstOrNull()
     val eps = line?.episodes.orEmpty()
-    val ranges = EpisodeGroups.ranges(eps.size)
+    val ranges = episodePickerRanges(eps.size, episodePageSize)
     val index = ranges.indexOfFirst { r -> eps.subList(r.first, r.last + 1).any { it.ep == currentEpisode } }.coerceAtLeast(0)
     return TvEpisodePickerState(lineId = line?.id, rangeIndex = index)
+}
+
+/** Uses the existing TV-detail grouping unless a caller requests an exact player page size. */
+internal fun episodePickerRanges(total: Int, episodePageSize: Int? = null): List<IntRange> {
+    if (total <= 0) return emptyList()
+    if (episodePageSize == null) return EpisodeGroups.ranges(total)
+    require(episodePageSize > 0) { "Episode page size must be positive" }
+    return (0 until total step episodePageSize).map { first ->
+        first..minOf(first + episodePageSize - 1, total - 1)
+    }
 }
 
 /**
@@ -83,6 +101,8 @@ fun TvEpisodePicker(
     onChange: (TvEpisodePickerState) -> Unit,
     onPick: (TvEpisodeLine, HGEpisode) -> Unit,
     modifier: Modifier = Modifier,
+    episodePageSize: Int? = null,
+    gridColumns: Int = GRID_COLUMNS,
 ) {
     val line = lines.firstOrNull { it.id == state.lineId } ?: lines.firstOrNull()
     val eps = line?.episodes.orEmpty()
@@ -92,8 +112,8 @@ fun TvEpisodePicker(
                 TvChip("${keyPrefix}:line:${l.id}", l.name, { onChange(state.updated(lineId = l.id, rangeIndex = 0)) }, isSelected = l.id == line?.id, count = l.episodes.size, zone = "$keyPrefix:lines")
             }
         }
-        PickerRow("") { RangeChips(keyPrefix, eps, state, onChange) }
-        if (line != null) EpisodeCells(keyPrefix, eps, state, currentEpisode) { onPick(line, it) }
+        PickerRow("") { RangeChips(keyPrefix, eps, state, onChange, episodePageSize) }
+        if (line != null) EpisodeCells(keyPrefix, eps, state, currentEpisode, episodePageSize, gridColumns) { onPick(line, it) }
     }
 }
 
@@ -107,9 +127,15 @@ private fun PickerRow(label: String, content: @Composable () -> Unit) {
 
 /** 按默认集序显示区间 Chip（如 1-30）。 */
 @Composable
-private fun RangeChips(keyPrefix: String, eps: List<HGEpisode>, state: TvEpisodePickerState, onChange: (TvEpisodePickerState) -> Unit) {
+private fun RangeChips(
+    keyPrefix: String,
+    eps: List<HGEpisode>,
+    state: TvEpisodePickerState,
+    onChange: (TvEpisodePickerState) -> Unit,
+    episodePageSize: Int?,
+) {
     val zone = "$keyPrefix:ranges"
-    val ranges = EpisodeGroups.ranges(eps.size)
+    val ranges = episodePickerRanges(eps.size, episodePageSize)
     val selected = state.rangeIndex.coerceIn(0, ranges.lastIndex.coerceAtLeast(0))
     ranges.indices.forEach { index ->
         TvChip("$keyPrefix:range:$index", EpisodeGroups.label(ranges[index], eps), { onChange(state.updated(rangeIndex = index)) }, isSelected = index == selected, zone = zone)
@@ -118,16 +144,25 @@ private fun RangeChips(keyPrefix: String, eps: List<HGEpisode>, state: TvEpisode
 
 /** 网格：按默认集序显示当前区间；每行 [GRID_COLUMNS] 格。 */
 @Composable
-private fun EpisodeCells(keyPrefix: String, eps: List<HGEpisode>, state: TvEpisodePickerState, currentEpisode: Int, onPick: (HGEpisode) -> Unit) {
-    val ranges = EpisodeGroups.ranges(eps.size)
+private fun EpisodeCells(
+    keyPrefix: String,
+    eps: List<HGEpisode>,
+    state: TvEpisodePickerState,
+    currentEpisode: Int,
+    episodePageSize: Int?,
+    gridColumns: Int,
+    onPick: (HGEpisode) -> Unit,
+) {
+    val columns = gridColumns.coerceAtLeast(1)
+    val ranges = episodePickerRanges(eps.size, episodePageSize)
     val range = ranges.getOrNull(state.rangeIndex.coerceIn(0, (ranges.size - 1).coerceAtLeast(0))) ?: return
     val shown = eps.subList(range.first, range.last + 1)
     val zone = "$keyPrefix:grid"
     Column(Modifier.padding(top = TvDimens.spaceXs), verticalArrangement = Arrangement.spacedBy(TvDimens.spaceSm)) {
-        shown.chunked(GRID_COLUMNS).forEach { rowEpisodes ->
+        shown.chunked(columns).forEach { rowEpisodes ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TvDimens.spaceSm)) {
-                rowEpisodes.forEach { ep -> EpisodeCell("$keyPrefix:ep:${ep.ep}", ep.ep, ep.ep == currentEpisode, zone, Modifier.weight(1f)) { onPick(ep) } }
-                repeat(GRID_COLUMNS - rowEpisodes.size) { Spacer(Modifier.weight(1f)) }
+                rowEpisodes.forEach { ep -> EpisodeCell("$keyPrefix:ep:" + ep.ep, ep.ep, ep.ep == currentEpisode, zone, Modifier.weight(1f)) { onPick(ep) } }
+                repeat(columns - rowEpisodes.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
@@ -141,7 +176,7 @@ private fun EpisodeCell(key: String, number: Int, isCurrent: Boolean, zone: Stri
     val cellModifier = focus.modifier.height(CELL_HEIGHT_DP.dp).background(colors.first, CellShape)
         .then(colors.third?.let { Modifier.border(TvDimens.focusRing, it, CellShape) } ?: Modifier)
     Box(cellModifier, contentAlignment = Alignment.Center) {
-        Text(number.toString(), color = colors.second, fontSize = TvDimens.textBody, fontWeight = FontWeight.SemiBold)
+        Text(number.toString(), color = colors.second, fontSize = TvDimens.textBody, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
         if (isCurrent) Box(Modifier.align(Alignment.TopEnd).padding(4.dp).size(5.dp).background(IdjThemeColors.accent, RoundedCornerShape(50)))
     }
 }

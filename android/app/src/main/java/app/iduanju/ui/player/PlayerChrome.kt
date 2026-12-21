@@ -136,7 +136,6 @@ internal fun TopBar(
                 }
                 if (padSplit) CircleBtn(Icons.Filled.GridView, if (ui.padDrawerOpen) "收起选集" else "展开选集", enabled, dims.button, dims.buttonIcon,
                     tint = if (ui.padDrawerOpen) pc.accent else Color.White) { ui.padDrawerOpen = !ui.padDrawerOpen }
-                CircleBtn(Icons.Filled.MoreHoriz, "更多", enabled, dims.button, dims.buttonIcon) { ui.toggle(PlayerPanel.More) }
             }
         }
         if (!dims.wide && !session.channelList) Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.Center) {
@@ -188,7 +187,6 @@ internal fun BottomConsole(
                     d.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 19.sp, lineHeight = 24.sp, maxLines = 1,
                     overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f), style = titleShadow,
                 )
-                SkipIntro(session, enabled)
             }
             Spacer(Modifier.height(4.dp))
             MetaRow(session, ui, label, enabled)
@@ -264,6 +262,7 @@ private fun PortraitDock(session: PlayerSession, ui: PlayerUi, enabled: Boolean,
         speedActive = speedActive,
         danmakuCapable = dm,
         danmakuOn = ui.danmaku,
+        settingsActive = ui.panel == PlayerPanel.More,
         enabled = enabled,
         canToggleOrientation = canToggleOrientation,
         onTogglePlay = {
@@ -272,6 +271,7 @@ private fun PortraitDock(session: PlayerSession, ui: PlayerUi, enabled: Boolean,
         },
         onEpisodes = { ui.toggle(PlayerPanel.Episodes) },
         onSpeed = { ui.toggle(PlayerPanel.Speed) },
+        onSettings = { ui.toggle(PlayerPanel.More) },
         onDanmaku = {
             if (dm) {
                 ui.applyDanmaku(!ui.danmaku)
@@ -292,11 +292,13 @@ internal fun PortraitDockRow(
     speedActive: Boolean,
     danmakuCapable: Boolean,
     danmakuOn: Boolean,
+    settingsActive: Boolean,
     enabled: Boolean,
     canToggleOrientation: Boolean,
     onTogglePlay: () -> Unit,
     onEpisodes: () -> Unit,
     onSpeed: () -> Unit,
+    onSettings: () -> Unit,
     onDanmaku: () -> Unit,
     onOrientation: () -> Unit,
     modifier: Modifier = Modifier,
@@ -356,6 +358,15 @@ internal fun PortraitDockRow(
                 style = TextStyle(fontFeatureSettings = "tnum"),
             )
         }
+        Box(
+            Modifier.size(38.dp).clip(CircleShape)
+                .background(if (settingsActive) pc.accentSoft else Color.Black.copy(0.32f))
+                .border(0.7.dp, if (settingsActive) pc.accentLine else Color.White.copy(0.14f), CircleShape)
+                .pressClick(0.95f, enabled = enabled, label = "播放设置", onClick = onSettings),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Filled.Tune, null, tint = if (settingsActive) pc.accent else Color.White, modifier = Modifier.size(19.dp))
+        }
         CircleBtn(
             icon = Icons.Filled.Subtitles,
             label = if (danmakuOn) "关闭弹幕" else "开启弹幕",
@@ -388,21 +399,12 @@ private fun VodControls(session: PlayerSession, ui: PlayerUi, dims: PlayerDimens
     val episodesWord = if (session.queued) "章节" else "选集"
     fun danmaku() { if (dm) { ui.applyDanmaku(!ui.danmaku); session.hint = if (ui.danmaku) "弹幕：开启" else "弹幕：关闭" } }
     Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        SkipIntro(session, enabled)
-        Spacer(Modifier.weight(1f))
-        LandChip(Icons.Filled.GridView, episodesWord, null, ui.panel == PlayerPanel.Episodes, enabled) { ui.toggle(PlayerPanel.Episodes) }
-        LandChip(Icons.Filled.Speed, "倍速", speed, ui.panel == PlayerPanel.Speed || activeSpeed != 1f, enabled) { ui.toggle(PlayerPanel.Speed) }
-        LandChip(Icons.Filled.HighQuality, "画质", quality, ui.panel == PlayerPanel.Quality, enabled) { ui.toggle(PlayerPanel.Quality) }
-        LandChip(Icons.Filled.Subtitles, "弹幕", if (dm) (if (ui.danmaku) "开" else "关") else null, dm && ui.danmaku, enabled && dm) { danmaku() }
-        LandChip(Icons.Filled.ClosedCaption, "音轨字幕", null, ui.panel == PlayerPanel.Tracks, enabled) { ui.toggle(PlayerPanel.Tracks) }
+        LandChip(Icons.Filled.GridView, episodesWord, null, ui.panel == PlayerPanel.Episodes, enabled, Modifier.weight(1f)) { ui.toggle(PlayerPanel.Episodes) }
+        LandChip(Icons.Filled.Speed, "倍速", speed, ui.panel == PlayerPanel.Speed || activeSpeed != 1f, enabled, Modifier.weight(1f)) { ui.toggle(PlayerPanel.Speed) }
+        LandChip(Icons.Filled.HighQuality, "画质", quality, ui.panel == PlayerPanel.Quality, enabled, Modifier.weight(1f)) { ui.toggle(PlayerPanel.Quality) }
+        LandChip(Icons.Filled.Subtitles, "弹幕", if (dm) (if (ui.danmaku) "开" else "关") else null, dm && ui.danmaku, enabled && dm, Modifier.weight(1f)) { danmaku() }
+        LandChip(Icons.Filled.Tune, "播放设置", null, ui.panel == PlayerPanel.More, enabled, Modifier.weight(1f)) { ui.toggle(PlayerPanel.More) }
     }
-}
-
-@Composable
-private fun SkipIntro(session: PlayerSession, enabled: Boolean) {
-    // derivedStateOf: recomposes only when the chip appears / disappears, not every tick.
-    val show by remember(session) { derivedStateOf { !session.live && session.clock.pos < 15_000 && session.clock.dur > 45_000 } }
-    if (show) LandChip(Icons.Filled.SkipNext, "跳过片头", null, false, enabled) { session.seekTo(15_000) }
 }
 
 /** Source label · season · episode · current line. */
@@ -572,15 +574,15 @@ internal fun CircleBtn(icon: ImageVector, label: String, enabled: Boolean = true
 
 /** Landscape console chip: icon + title + value; accent capsule when on. Plain wells: the console is the glass. */
 @Composable
-internal fun LandChip(icon: ImageVector, title: String, value: String?, on: Boolean, enabled: Boolean, onClick: () -> Unit) {
+internal fun LandChip(icon: ImageVector, title: String, value: String?, on: Boolean, enabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val pc = IdjDarkColors
-    Row(Modifier.heightIn(min = 34.dp).graphicsLayer { alpha = if (enabled) 1f else 0.45f }
+    Row(modifier.heightIn(min = 34.dp).graphicsLayer { alpha = if (enabled) 1f else 0.45f }
         .clip(CircleShape).background(if (on) pc.accentSoft else Color.White.copy(0.10f))
         .border(0.8.dp, if (on) pc.accentLine else Color.White.copy(0.12f), CircleShape)
-        .pressClick(enabled = enabled, label = title + (value?.let { " $it" } ?: ""), onClick = onClick).padding(horizontal = 13.dp, vertical = 5.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        .pressClick(enabled = enabled, label = title + (value?.let { " $it" } ?: ""), onClick = onClick).padding(horizontal = 8.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally)) {
         Icon(icon, null, tint = if (on) pc.accent else Color.White, modifier = Modifier.size(17.dp))
-        Text(title + (value?.let { " $it" } ?: ""), color = if (on) pc.accent else Color.White.copy(0.86f), fontSize = 13.sp, maxLines = 1, softWrap = false)
+        Text(title + (value?.let { " $it" } ?: ""), color = if (on) pc.accent else Color.White.copy(0.86f), fontSize = 13.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
     }
 }
 

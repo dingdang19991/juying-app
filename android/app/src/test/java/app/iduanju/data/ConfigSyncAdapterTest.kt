@@ -29,6 +29,8 @@ class ConfigSyncAdapterTest {
         assertFalse(SyncPrefKeys.isThreeWayScalar("idj", "stv.tg.channels"))
         assertFalse(SyncPrefKeys.isThreeWayScalar("idj", "stv.manga.favorites"))
         assertFalse(SyncPrefKeys.isThreeWayScalar("idj", "stv.music.favorites"))
+        assertFalse(SyncPrefKeys.isThreeWayScalar("idj", "stv.sources.adultChannels"))
+        assertFalse(SyncPrefKeys.isThreeWayScalar("idj", "stv.sources.adultManga"))
         assertFalse(SyncPrefKeys.isThreeWayScalar("novel", "reader.offset.old"))
     }
 
@@ -42,6 +44,10 @@ class ConfigSyncAdapterTest {
         assertEquals(setOf("f1"), doc.collections.getValue("homeFolders").keys)
         assertFalse(doc.groups.getValue("homePrefs").isComplete)
         assertFalse(doc.groups.getValue("homePrefs").values.containsKey("homeFolders"))
+        assertEquals("true", doc.groups.getValue("homePrefs").values["adultMaster"])
+        assertFalse(doc.groups.getValue("homePrefs").values.containsKey("adultChannels"))
+        assertFalse(doc.groups.getValue("homePrefs").values.containsKey("adultManga"))
+        assertNull(doc.groups["android:idj"]?.values?.get("stv.sources.adultChannels"))
         assertEquals("true", doc.groups.getValue("portable").values["adStripEnabled"])
     }
 
@@ -69,6 +75,10 @@ class ConfigSyncAdapterTest {
         assertFalse(idj.has("stv.tg.rules"))
         assertFalse(idj.has("stv.manga.favorites"))
         assertFalse(idj.has("stv.music.favorites"))
+        assertFalse(idj.has("stv.sources.adultChannels"))
+        assertFalse(idj.has("stv.sources.adultManga"))
+        assertFalse(written.getJSONObject("homePrefs").has("adultChannels"))
+        assertFalse(written.getJSONObject("homePrefs").has("adultManga"))
         assertEquals(listOf("big"), pluginIndexIds(idj))
         assertTrue(decodeNative(remote).getJSONObject("library").has("history"))
     }
@@ -111,6 +121,8 @@ class ConfigSyncAdapterTest {
             .put("stv.manga.favorites", stringEntry("[]"))
             .put("stv.manga.progress", stringEntry("[]"))
             .put("stv.music.favorites", stringEntry("[]"))
+            .put("stv.sources.adultChannels", JSONObject().put("t", "b").put("v", true))
+            .put("stv.sources.adultManga", JSONObject().put("t", "b").put("v", true))
             .put("gate.adult", JSONObject().put("t", "b").put("v", true))
             .put("stv.danmaku.opacity", JSONObject().put("t", "f").put("v", 0.5))
             .put("stv.onboarding.done", JSONObject().put("t", "b").put("v", true)))
@@ -137,7 +149,8 @@ class ConfigSyncAdapterTest {
         .put("pluginBundles", JSONArray().put(JSONObject().put("id", "p1").put("enabled", true).put("bundleText", "{}")
             .put("cookies", JSONArray().put(JSONObject().put("name", "sid")))))
         .put("homePrefs", JSONObject().put("homeOrder", JSONArray().put("x")).put("homeHidden", JSONArray())
-            .put("homeFolders", JSONArray().put(JSONObject().put("id", "f1").put("name", "F"))))
+            .put("homeFolders", JSONArray().put(JSONObject().put("id", "f1").put("name", "F")))
+            .put("adultMaster", true))
         .put("adStripEnabled", true)
         .put("adultUnlocked", false)
 

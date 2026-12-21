@@ -99,8 +99,12 @@ class PluginStore(private val ctx: Context,
         }
         val current = plugins.firstOrNull { it.id == BUILTIN_HONGGUO_ID }
         val bundleFile = File(root, "$BUILTIN_HONGGUO_ID/bundle.idjplugin")
+        val bundledSourceChanged = current?.origin == "builtin" && bundleFile.isFile &&
+            PluginManifest.compare(bundle.manifest.version, current.version) == 0 &&
+            runCatching { PluginBundle.parse(bundleFile.readText()).manifest.integrityHash != bundle.manifest.integrityHash }
+                .getOrDefault(true)
         val needsInstall = current == null || !bundleFile.isFile ||
-            PluginManifest.compare(bundle.manifest.version, current.version) > 0
+            PluginManifest.compare(bundle.manifest.version, current.version) > 0 || bundledSourceChanged
         if (needsInstall) {
             runCatching { install(text, origin = "builtin") }
                 .onFailure { android.util.Log.e("idj-plugin", "内置红果插件安装失败", it) }

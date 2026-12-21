@@ -4,6 +4,10 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import app.iduanju.core.adult.AdultGateState
+import app.iduanju.core.adult.SourceLockState
+import app.iduanju.core.playback.PrefetchSettings
+import app.iduanju.core.theme.AppAppearanceMode
 
 data class HomeFolder(
     val id: String,
@@ -130,11 +134,58 @@ class SettingsStore(ctx: Context) {
     val bottomTabOrder: List<String> get() = bottomTabOrderState.value
     private val bottomTabLabelsState = mutableStateOf<Map<String, String>>(readRawStringMap(KEY_BOTTOM_TAB_LABELS))
     val bottomTabLabels: Map<String, String> get() = bottomTabLabelsState.value
+    private val appearanceState = mutableStateOf(AppAppearanceMode.fromRaw(sp.getString(AppAppearanceMode.KEY, null)))
+    var appearance: AppAppearanceMode
+        get() = appearanceState.value
+        set(value) {
+            appearanceState.value = value
+            sp.edit().putString(AppAppearanceMode.KEY, value.raw).apply()
+        }
+
+    fun isDarkTheme(systemDark: Boolean): Boolean = appearance.isDark(systemDark)
+
     private val adultState = mutableStateOf(sp.getBoolean("gate.adult", false))
     /** Compose state so home and search re-filter as soon as the adult gate changes in settings. */
     var adultUnlocked: Boolean
         get() = adultState.value
         set(v) { adultState.value = v; sp.edit().putBoolean("gate.adult", v).apply() }
+
+    private val adultHuangguoState = mutableStateOf(sp.getBoolean(KEY_ADULT_HUANGGUO, adultState.value))
+    var adultHuangguo: Boolean
+        get() = adultHuangguoState.value
+        set(v) { adultHuangguoState.value = v; sp.edit().putBoolean(KEY_ADULT_HUANGGUO, v).apply() }
+
+    val showHuangguo: Boolean get() = adultUnlocked && adultHuangguo && sourceLockUnlocked
+
+    private val lockEnabledState = mutableStateOf(sp.getBoolean(KEY_SOURCE_LOCK, false))
+    var lockEnabled: Boolean
+        get() = lockEnabledState.value
+        private set(value) { lockEnabledState.value = value; sp.edit().putBoolean(KEY_SOURCE_LOCK, value).apply() }
+    private val sourceLockUnlockedState = mutableStateOf(!sp.getBoolean(KEY_SOURCE_LOCK, false))
+    var sourceLockUnlocked: Boolean
+        get() = sourceLockUnlockedState.value
+        private set(value) { sourceLockUnlockedState.value = value }
+    val adultVisible: Boolean get() = adultUnlocked && sourceLockUnlocked
+    val needsAuthToTurnOffSourceLock: Boolean get() = lockEnabled && !sourceLockUnlocked
+
+    fun setAdultGate(state: AdultGateState) {
+        adultUnlocked = state.master
+        adultHuangguo = state.huangguo
+    }
+
+    fun setSourceLock(on: Boolean) {
+        val next = SourceLockState(lockEnabled, sourceLockUnlocked).setLock(on)
+        lockEnabled = next.lockEnabled
+        sourceLockUnlocked = next.unlocked
+    }
+
+    fun unlockSources() { sourceLockUnlocked = true }
+    fun relockSources() { if (lockEnabled) sourceLockUnlocked = false }
+
+    init {
+        sp.edit().remove(RETIRED_ADULT_CHANNELS).remove(RETIRED_ADULT_MANGA).apply()
+        if (!sp.contains(KEY_ADULT_HUANGGUO)) adultHuangguo = adultState.value
+    }
     var liveFavoriteChannels by mutableStateOf<Set<String>>(readStringList(KEY_LIVE_FAVORITES).toSet())
         private set
     var homeOrder by mutableStateOf<List<String>>(readStringList(KEY_HOME_ORDER))
@@ -264,6 +315,9 @@ class SettingsStore(ctx: Context) {
         bottomTabOrderState.value = readStringList(KEY_BOTTOM_TAB_ORDER)
         bottomTabLabelsState.value = readRawStringMap(KEY_BOTTOM_TAB_LABELS)
         adultState.value = sp.getBoolean("gate.adult", false)
+        adultHuangguoState.value = sp.getBoolean(KEY_ADULT_HUANGGUO, adultState.value)
+        lockEnabledState.value = sp.getBoolean(KEY_SOURCE_LOCK, false)
+        sourceLockUnlockedState.value = !lockEnabledState.value
         liveFavoriteChannels = readStringList(KEY_LIVE_FAVORITES).toSet()
         homeOrder = readStringList(KEY_HOME_ORDER)
         homeHidden = readStringList(KEY_HOME_HIDDEN).toSet() - "hongguo"
@@ -522,6 +576,10 @@ class SettingsStore(ctx: Context) {
         const val KEY_BOTTOM_TAB_LABELS = "stv.home.bottomTabLabels"
         const val KEY_AUTO_REFRESH_SUBS = "stv.plugins.autoRefreshSubs"
         const val KEY_LAST_AUTO_REFRESH_SUBS_AT = "stv.plugins.lastAutoRefreshSubsAt"
+        private const val RETIRED_ADULT_CHANNELS = "stv.sources.adultChannels"
+        private const val RETIRED_ADULT_MANGA = "stv.sources.adultManga"
+        private const val KEY_ADULT_HUANGGUO = "stv.sources.huangguo"
+        private const val KEY_SOURCE_LOCK = "stv.sources.lock"
 
         fun normalizeHomeKey(raw: String): String {
             val t = raw.trim()
@@ -561,6 +619,10 @@ class SettingsStore(ctx: Context) {
     var playbackCacheMB: Int
         get() = sp.getInt("playbackCacheMB", 600).coerceIn(100, 2000)
         set(v) { sp.edit().putInt("playbackCacheMB", v.coerceIn(100, 2000)).apply() }
+
+    var longVideoPrefetchMB: Int
+        get() = PrefetchSettings.sanitize(sp.getInt(PrefetchSettings.KEY, PrefetchSettings.DEFAULT_MB))
+        set(v) { sp.edit().putInt(PrefetchSettings.KEY, PrefetchSettings.sanitize(v)).apply() }
 
     var danmakuArea: Float
         get() = sp.getFloat("danmakuArea", 1f / 3f)

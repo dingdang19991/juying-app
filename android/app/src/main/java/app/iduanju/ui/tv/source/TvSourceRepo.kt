@@ -30,7 +30,13 @@ abstract class TvSource(val id: String, val name: String) {
     open suspend fun actorWorks(id: String): List<HGSeries>? = null
     abstract suspend fun rank(boardId: String, page: Int = 1, offset: Int? = null, sessionId: String? = null, seenIds: List<String> = emptyList()): HGPage
     abstract suspend fun filterPanel(genre: String = ""): HGPanel
-    abstract suspend fun filteredList(filterIds: List<String>, offset: Int = 0, sessionId: String? = null, seenIds: List<String> = emptyList()): HGPage
+    abstract suspend fun filteredList(
+        filterIds: List<String>,
+        offset: Int = 0,
+        sessionId: String? = null,
+        seenIds: List<String> = emptyList(),
+        pageSize: Int = 14,
+    ): HGPage
     abstract suspend fun search(keyword: String, page: Int = 1): HGPage
     open suspend fun search(keyword: String, page: Int, cursor: String?): HGPage = search(keyword, page)
     abstract suspend fun suggestions(keyword: String): List<HGSeries>
@@ -83,8 +89,9 @@ class PluginTvSource(private val installed: app.iduanju.plugin.PluginStore.Insta
 
     override suspend fun filterPanel(genre: String): HGPanel = withContext(Dispatchers.IO) { plugin().filterPanel(genre) }
 
-    override suspend fun filteredList(filterIds: List<String>, offset: Int, sessionId: String?, seenIds: List<String>): HGPage =
-        withContext(Dispatchers.IO) { plugin().filteredList(filterIds, offset, sessionId, seenIds) }
+    override suspend fun filteredList(
+        filterIds: List<String>, offset: Int, sessionId: String?, seenIds: List<String>, pageSize: Int,
+    ): HGPage = withContext(Dispatchers.IO) { plugin().filteredList(filterIds, offset, sessionId, seenIds, pageSize) }
 
     override suspend fun search(keyword: String, page: Int): HGPage = withContext(Dispatchers.IO) { plugin().search(keyword, page) }
 

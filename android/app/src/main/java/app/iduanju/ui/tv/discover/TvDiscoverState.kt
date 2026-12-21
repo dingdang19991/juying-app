@@ -8,9 +8,12 @@ import androidx.compose.runtime.setValue
 import app.iduanju.core.hongguo.HGPanel
 import app.iduanju.core.hongguo.HGSeries
 import app.iduanju.ui.home.BoardPageCursor
+import app.iduanju.ui.home.DISCOVER_BOARD_ITEM_LIMIT
 import app.iduanju.ui.home.collectUniqueBoardPages
 import app.iduanju.ui.tv.source.TvSource
 import kotlinx.coroutines.CancellationException
+
+internal const val TV_FILTER_PAGE_SIZE = 14
 
 /** 找剧的两种模式（原型 MODES）。 */
 enum class TvDiscoverMode(val id: String, val label: String) { Rank("rank", "榜单"), Filter("filter", "筛选找片") }
@@ -95,6 +98,7 @@ class TvDiscoverState : androidx.lifecycle.ViewModel() {
             val batch = collectUniqueBoardPages(
                 existingItems = rankItems,
                 cursor = BoardPageCursor(rankPage, rankOffset ?: 0, rankSession),
+                maxTotalItems = DISCOVER_BOARD_ITEM_LIMIT,
             ) { cursor, seen -> source.rank(board, cursor.page, cursor.offset, cursor.sessionId, seen) }
             if (generation != rankGeneration) return
             rankItems = rankItems + batch.items
@@ -143,7 +147,9 @@ class TvDiscoverState : androidx.lifecycle.ViewModel() {
         filterLoading = true
         filterError = null
         try {
-            val page = source.filteredList(ids, offset, filterSession, filterItems.map { it.seriesId })
+            val page = source.filteredList(
+                ids, offset, filterSession, filterItems.map { it.seriesId }, pageSize = TV_FILTER_PAGE_SIZE,
+            )
             if (generation != filterGeneration || filterIds() != ids) return
             filterItems = (filterItems + page.items).distinctBy { it.seriesId }
             val nextOffset = page.nextOffset ?: (offset + page.items.size)

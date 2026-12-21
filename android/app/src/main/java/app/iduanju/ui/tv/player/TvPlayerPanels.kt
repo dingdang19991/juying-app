@@ -25,6 +25,8 @@ import app.iduanju.ui.tv.components.TvOverlaySpec
 import app.iduanju.ui.tv.components.TvOverlayVariant
 import app.iduanju.ui.tv.components.TvToggleSwitch
 import app.iduanju.ui.tv.detail.TvEpisodePicker
+import app.iduanju.ui.tv.detail.TV_PLAYER_EPISODE_GRID_COLUMNS
+import app.iduanju.ui.tv.detail.TV_PLAYER_EPISODE_PAGE_SIZE
 import app.iduanju.ui.tv.detail.defaultPickerState
 import app.iduanju.ui.tv.detail.tvEpisodeLines
 import app.iduanju.ui.tv.theme.TvDimens
@@ -84,7 +86,7 @@ internal class TvPlayerPanels(private val host: TvOverlayHost, private val sessi
         }
         val current = session.episode?.ep ?: 0
         val lines = tvEpisodeLines(detail)
-        val state = mutableStateOf(defaultPickerState(detail, current, session.line?.id))
+        val state = mutableStateOf(defaultPickerState(detail, current, session.line?.id, TV_PLAYER_EPISODE_PAGE_SIZE))
         open(TvOverlaySpec(
             title = "选集 · 共${session.episodes.size}集", subtitle = detail.title, variant = TvOverlayVariant.Side,
             autofocusKey = "$EPISODE_PREFIX:ep:$current", animateTransitions = false,
@@ -92,7 +94,11 @@ internal class TvPlayerPanels(private val host: TvOverlayHost, private val sessi
             TvEpisodePicker(lines, state.value, EPISODE_PREFIX, current, onChange = { state.value = it }, onPick = { line, episode ->
                 close()
                 session.selectTvEpisode(line.id, episode.ep)
-            }, modifier = Modifier.padding(top = TvDimens.spaceMd))
+            },
+                modifier = Modifier.padding(top = TvDimens.spaceMd),
+                episodePageSize = TV_PLAYER_EPISODE_PAGE_SIZE,
+                gridColumns = TV_PLAYER_EPISODE_GRID_COLUMNS,
+            )
         })
     }
 

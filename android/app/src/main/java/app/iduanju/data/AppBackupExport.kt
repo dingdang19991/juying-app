@@ -206,9 +206,10 @@ private fun AppBackup.buildPortable(ctx: Context, app: IdjApp): JSONObject {
         val btlObj = JSONObject()
         st.bottomTabLabels.forEach { (k, v) -> btlObj.put(k, v) }
         put("bottomTabLabels", btlObj)
+        put("adultMaster", st.adultUnlocked)
     })
 
-    out.put("adultUnlocked", app.settings.adultUnlocked)
+    out.put("adultUnlocked", app.settings.adultHuangguo)
     out.put("adStripEnabled", app.settings.adStripEnabled)
     return out
 }
@@ -218,6 +219,7 @@ internal fun AppBackup.shouldBackupPrefKey(prefName: String, key: String): Boole
     if (prefName in setOf("novel", "stv_music_fx_v1", "idj_music_lx", "musicfree")) return false
     if (prefName == "idj" && key.startsWith("stv.music.")) return false
     if (prefName == "idj" && (key.startsWith("stv.tg.") || key.startsWith("stv.manga."))) return false
+    if (prefName == "idj" && key in setOf("stv.sources.adultChannels", "stv.sources.adultManga")) return false
     // WebDAV credentials never leave device; Hongguo auth syncs cleanly via `portable.hongguoAccount`.
     if (key.startsWith("stv.hg.web.") || key.startsWith("hg.web.") || key.startsWith("stv.webdav.") || key.startsWith("webdav.")) return false
     // 设备 ID、引导页、更新检查、缓存等只属于本机，不导出也不导入

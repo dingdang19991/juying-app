@@ -162,7 +162,7 @@ internal fun FeedPage(source: HomeSource, onOpen: (String) -> Unit) {
             if (source == HomeSource.hongguo && watching.isNotEmpty()) item("watching", "watching") {
                 Box(Modifier.padding(top = 24.dp)) { ContinueRow(watching, onOpen) }
             }
-            itemsIndexed(boards, key = { _, b -> b.id }, contentType = { _, _ -> "shelf" }) { n, b -> BoardShelf(b, n == 0, onOpen) }
+            itemsIndexed(boards, key = { _, b -> b.id }, contentType = { _, _ -> "shelf" }) { _, b -> BoardShelf(b, onOpen) }
         }
     }
 }
@@ -255,7 +255,7 @@ internal fun PluginEditorialPage(p: PluginStore.Installed, isPrimary: Boolean, o
             if (isPrimary && watching.isNotEmpty()) item("watching", "watching") {
                 Box(Modifier.padding(top = 24.dp)) { ContinueRow(watching, onOpen) }
             }
-            itemsIndexed(boards, key = { _, b -> b.id }, contentType = { _, _ -> "shelf" }) { n, b -> BoardShelf(b, n == 0, onOpen) }
+            itemsIndexed(boards, key = { _, b -> b.id }, contentType = { _, _ -> "shelf" }) { _, b -> BoardShelf(b, onOpen) }
         }
     }
 }
@@ -519,50 +519,35 @@ fun HomeBadge(text: String, modifier: Modifier = Modifier) {
 
 /** ui-redesign 10/11 `.hs`: one board as section header + horizontal row of 112 dp cells; loads when it is about to show. */
 @Composable
-private fun BoardShelf(b: BoardSpec, first: Boolean, onOpen: (String) -> Unit) {
+private fun BoardShelf(b: BoardSpec, onOpen: (String) -> Unit) {
     val go = app.iduanju.ui.LocalNavigate.current
     val metrics = LocalLayoutMetrics.current
     LaunchedEffect(b.id, HomeCacheRevision.value) { BoardCache.load(b) }
     val items = BoardCache.items[b.id]
     val failed = items == null && BoardCache.failed.containsKey(b.id)
-    val useTabletMatrix = first && metrics.tier != SizeTier.Compact
-    val cols = metrics.posterCols
-    // 第一个榜单一律跳过 hero 里已展示的剧；平板端首榜按列数整行截断为无框海报矩阵，消除第二行大面积空位。
-    val list = remember(items, first) {
+    // Every home board shelf is a single horizontally scrollable row on all screen sizes.
+    val list = remember(items) {
         items?.take(HOME_BOARD_ITEM_LIMIT)
     }
     val cell = metrics.shelfCardWidth
     val gap = if (metrics.tier == SizeTier.Compact) 10.dp else 14.dp
     Column(Modifier.padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SectionHeader2(b.title, if (failed) "加载失败，下拉重试" else null, inset = metrics.pagePadding) { MoreLink { go(b.route) } }
-        if (!failed) {
-            if (useTabletMatrix) {
-                val cols = metrics.posterCols
-                val rows = (list ?: emptyList()).chunked(cols)
-                Column(Modifier.padding(horizontal = metrics.pagePadding), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                    if (list == null) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                            repeat(cols) { PosterSkeleton(Modifier.weight(1f)) }
-                        }
-                    } else {
-                        rows.forEachIndexed { rowIndex, rowItems ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                                rowItems.forEachIndexed { columnIndex, s ->
-                                    val rank = if (b.isRank) rowIndex * cols + columnIndex + 1 else null
-                                    app.iduanju.ui.category.PosterCell(s, rank, homeShelfMeta(s), onOpen, Modifier.weight(1f))
-                                }
-                                repeat(cols - rowItems.size) { Spacer(Modifier.weight(1f)) }
-                            }
-                        }
-                    }
-                }
+        if (!failed) LazyRow(
+            contentPadding = PaddingValues(horizontal = metrics.pagePadding),
+            horizontalArrangement = Arrangement.spacedBy(gap),
+            userScrollEnabled = list != null,
+        ) {
+            if (list == null) {
+                items(
+                    if (metrics.tier == SizeTier.Compact) 4 else 9,
+                    key = { "skeleton$it" },
+                    contentType = { "skeleton" },
+                ) { PosterSkeleton(Modifier.width(cell)) }
             } else {
-                LazyRow(contentPadding = PaddingValues(horizontal = metrics.pagePadding), horizontalArrangement = Arrangement.spacedBy(gap), userScrollEnabled = list != null) {
-                    if (list == null) items(if (metrics.tier == SizeTier.Compact) 4 else 9, key = { "skeleton$it" }, contentType = { "skeleton" }) { PosterSkeleton(Modifier.width(cell)) }
-                    else itemsIndexed(list, key = { _, item -> item.seriesId }, contentType = { _, _ -> "poster" }) { index, s ->
-                        val rank = if (b.isRank) index + 1 else null
-                        app.iduanju.ui.category.PosterCell(s, rank, homeShelfMeta(s), onOpen, Modifier.width(cell))
-                    }
+                itemsIndexed(list, key = { _, item -> item.seriesId }, contentType = { _, _ -> "poster" }) { index, s ->
+                    val rank = if (b.isRank) index + 1 else null
+                    app.iduanju.ui.category.PosterCell(s, rank, homeShelfMeta(s), onOpen, Modifier.width(cell))
                 }
             }
         }
