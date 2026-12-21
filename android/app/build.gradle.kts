@@ -8,8 +8,6 @@ val MIN_SDK_VERSION = 21
 
 android {
     // Local color-bar fixture is Debug-only; no sample media is added to a Release artifact.
-    sourceSets.getByName("debug").assets.srcDir("../../STVTests/Fixtures")
-    sourceSets.getByName("androidTest").assets.srcDir("../../STVTests/Fixtures")
 
     namespace = "app.iduanju"
     compileSdk = 35
@@ -69,31 +67,17 @@ android {
         baseline = file("lint-baseline.xml")
     }
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
-    // 推荐插件: the same .idjplugin bundles the iOS app ships (STV/Resources/Plugins), copied at build time
+    // Bundled Android plugins are checked into app/src/main/assets/builtins.
     sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/idj-assets"))
 }
 composeCompiler {
     stabilityConfigurationFiles.add(layout.projectDirectory.file("compose_compiler_config.conf"))
 }
-val copyBundledPlugins by tasks.registering {
-    val srcDir = rootProject.file("../STV/Resources/Plugins")
-    val outDir = layout.buildDirectory.dir("generated/idj-assets/plugins")
-    outputs.dir(outDir)
-    doLast {
-        val dst = outDir.get().asFile
-        dst.deleteRecursively()
-        val files = srcDir.takeIf { it.isDirectory }?.listFiles { f -> f.isFile && f.name.endsWith(".idjplugin") }.orEmpty()
-        if (files.isNotEmpty()) {
-            dst.mkdirs()
-            files.forEach { it.copyTo(dst.resolve(it.name), overwrite = true) }
-        }
-    }
-}
 val copySharedLicenses by tasks.registering(Sync::class) {
-    from(rootProject.file("../STV/Resources/Licenses")) { include("HGCurrentPlayer-*", "FFmpeg-LGPL-2.1.txt") }
+    from(rootProject.file("src/main/assets/licenses")) { include("HGCurrentPlayer-*", "FFmpeg-LGPL-2.1.txt") }
     into(layout.buildDirectory.dir("generated/idj-assets/licenses"))
 }
-tasks.named("preBuild") { dependsOn(copyBundledPlugins, copySharedLicenses) }
+tasks.named("preBuild") { dependsOn(copySharedLicenses) }
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
     implementation(project(":core"))

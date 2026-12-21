@@ -40,11 +40,6 @@ class PluginHostTest {
         assertTrue(PluginGlue.script(b.source).contains("globalThis.__plugin = { home"))
         try { PluginGlue.script("import x from 'y'\nexport default {}"); fail() } catch (_: PluginException) {}
         assertFalse("authorization" in PluginHost.FORBIDDEN_HEADERS)
-        // Shipped app bundle must have zero bundled .idjplugin files
-        val bundledFiles = File("../../STV/Resources/Plugins").takeIf { it.isDirectory }
-            ?.listFiles { f -> f.name.endsWith(".idjplugin") }.orEmpty()
-        assertEquals("STV/Resources/Plugins must not contain bundled third-party plugins", 0, bundledFiles.size)
-
         // Optional local video plugin packs are fixtures outside the repository.
         val localFiles = File("../../local-plugins").takeIf { it.isDirectory }
             ?.listFiles { f -> f.name.endsWith(".idjplugin") }.orEmpty()

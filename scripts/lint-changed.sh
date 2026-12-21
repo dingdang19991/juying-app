@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Incremental quality check for staged or modified files across iOS / Android / Rust / Flutter.
+# Incremental quality check for staged or modified Android / Rust / Flutter files.
 # Usage:
 #   scripts/lint-changed.sh            # check git staged files (for pre-commit)
 #   scripts/lint-changed.sh --working  # check unstaged + staged modified files
@@ -40,32 +40,18 @@ if command -v gitleaks >/dev/null 2>&1 && [[ "$MODE" == "--staged" ]]; then
 fi
 
 # Bucket files by language
-SWIFT_FILES=()
 KT_FILES=()
 RS_FILES=()
 DART_FILES=()
 for f in "${FILES[@]}"; do
   case "$f" in
-    STV/*.swift|STVTests/*.swift|STVUITests/*.swift) SWIFT_FILES+=("$f") ;;
     android/*.kt) KT_FILES+=("$f") ;;
     desktop/rust/*.rs) RS_FILES+=("$f") ;;
     desktop/lib/*.dart|desktop/test/*.dart) DART_FILES+=("$f") ;;
   esac
 done
 
-# 2. Swift checks
-if (( ${#SWIFT_FILES[@]} > 0 )); then
-  echo "[lint-changed] Checking ${#SWIFT_FILES[@]} Swift file(s)..."
-  if command -v swiftlint >/dev/null 2>&1; then
-    swiftlint lint --config .swiftlint.yml "${SWIFT_FILES[@]}"
-  elif command -v swiftc >/dev/null 2>&1; then
-    for sf in "${SWIFT_FILES[@]}"; do
-      swiftc -parse "$sf" >/dev/null
-    done
-  fi
-fi
-
-# 3. Kotlin checks
+# 2. Kotlin checks
 if (( ${#KT_FILES[@]} > 0 )); then
   echo "[lint-changed] Checking ${#KT_FILES[@]} Kotlin file(s)..."
   if command -v detekt >/dev/null 2>&1; then

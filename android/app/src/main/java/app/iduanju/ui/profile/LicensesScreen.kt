@@ -11,7 +11,7 @@ import androidx.compose.ui.unit.sp
 import app.iduanju.ui.components.dsCard
 import app.iduanju.ui.theme.IdjThemeColors
 
-/** Android / Android TV 1.0.0 third-party notices. */
+/** Android / Android TV 1.0.1 third-party notices. */
 @Composable
 fun LicensesScreen(onBack: () -> Unit) {
     SettingsListPage("开源许可", onBack, spacing = 14.dp) {
