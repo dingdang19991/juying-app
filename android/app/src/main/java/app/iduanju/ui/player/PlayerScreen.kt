@@ -70,6 +70,8 @@ private fun PlayerContent(seriesId: String, startEp: Int, onBack: () -> Unit, qu
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     DisposableEffect(session, lifecycleOwner, activity) {
         session.beforePrepare = { enhance.sync(activity); enhance.install() }
+        session.canUsePreparedNextPlayer = { !enhance.enhanceOn && !enhance.hdrOn }
+        session.captureCurrentFrame = { enhance.textureView?.let { runCatching { it.bitmap }.getOrNull() } }
         session.onEffectFailure = { enhance.onFailure() }
         session.onFinalEnded = { nextDrama.onFinalEnded() }
         session.hasSurface = { enhance.textureView?.isAvailable == true }
@@ -80,6 +82,11 @@ private fun PlayerContent(seriesId: String, startEp: Int, onBack: () -> Unit, qu
         nextDrama.onSwitchSeries = { switchSeries(it) }
         session.start()
         onDispose { session.release() }
+    }
+    LaunchedEffect(session.player) {
+        enhance.sync(activity)
+        enhance.install()
+        session.onPlaybackPipelineChanged()
     }
     LaunchedEffect(queue?.index, queue?.loading, queue?.failure, queue?.detail) { queue?.let(session::onQueue) }
     LaunchedEffect(session.fixture) {
@@ -169,7 +176,7 @@ private fun PlayerStage(
             PlayerSurface(session, ui, enhance, aspect, height, nextDrama, Modifier.fillMaxSize())
             DanmakuLayer(session, ui, dims, inPip)
         }
-        GestureLayer(session, ui, hud, nextDrama, activity, inPip, dims.landscape, Modifier.fillMaxSize())
+        GestureLayer(session, ui, hud, nextDrama, activity, inPip, ui.doubleTapSeek, dims.landscape, Modifier.fillMaxSize())
         if (inPip) return@BoxWithConstraints
 
         PlayerStatus(session, backdrop)
@@ -208,6 +215,7 @@ private fun PlayerStage(
             session,
             dims,
             ui.showChrome && ready && !session.centerSuppressed && !ui.locked && ui.panel == null && !ui.channelDrawer && !nextDrama.countdownOn && !session.holding,
+            shouldShowPlayerSeekButtons(session.live, ui.doubleTapSeek),
             backdrop,
             Modifier.align(Alignment.Center),
         )

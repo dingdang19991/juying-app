@@ -1,6 +1,7 @@
 package app.iduanju.ui.tv.player
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -24,7 +26,10 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -37,6 +42,7 @@ import app.iduanju.IdjApp
 import app.iduanju.ui.player.DanmakuOverlay
 import app.iduanju.ui.player.PlayerPrefs
 import app.iduanju.ui.player.PlayerSession
+import app.iduanju.ui.player.shouldShowEpisodeSwitchLoading
 import app.iduanju.ui.tv.TvRoutes
 import app.iduanju.ui.tv.components.LocalTvOverlayHost
 import app.iduanju.ui.tv.components.TvOverlayHost
@@ -112,6 +118,15 @@ private fun TvPlayerStage(
     val registry = LocalTvRegistry.current
     val error = session.error
     val host = LocalTvOverlayHost.current
+    val waitingDuringSwitch = session.episodeSwitching && session.handoff == null && (session.buffering || !session.firstFrame)
+    var showSwitchLoading by remember(session) { mutableStateOf(false) }
+    LaunchedEffect(waitingDuringSwitch) {
+        showSwitchLoading = false
+        if (waitingDuringSwitch) {
+            delay(280)
+            showSwitchLoading = waitingDuringSwitch
+        }
+    }
     TvPage(routeKey = "${TvRoutes.PLAYER}/$seriesId/$startEp", modifier = Modifier.fillMaxSize(), initialFocus = { TOGGLE_KEY }) {
         LaunchedEffect(error != null) {
             if (!host.isShowing && (error != null || keys.isChromeVisible)) {
@@ -129,6 +144,14 @@ private fun TvPlayerStage(
             },
         ) {
             TvPlayerSurface(session)
+            session.handoff?.let { bitmap ->
+                Image(
+                    bitmap = bitmap.asImageBitmap(),
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Fit,
+                )
+            }
             if (error != null) {
                 TvPlaybackError(session, error, Modifier.align(Alignment.Center))
             } else {
@@ -158,7 +181,19 @@ private fun TvPlayerStage(
                         stageFocus.requestFocus()
                     }
                 }
-                val status = session.status.ifEmpty { if (session.buffering || !session.firstFrame) (if (session.live) "正在连接…" else "缓冲中…") else "" }
+                val showTransitionLoading = shouldShowEpisodeSwitchLoading(
+                    waiting = session.buffering || !session.firstFrame,
+                    episodeSwitching = session.episodeSwitching,
+                    handoffAvailable = session.handoff != null,
+                    graceElapsed = showSwitchLoading,
+                )
+                val status = when {
+                    session.episodeSwitching && !showTransitionLoading -> ""
+                    session.episodeSwitching -> if (!session.firstFrame) (if (session.live) "正在连接…" else "正在加载视频…") else "正在缓冲…"
+                    session.status.isNotEmpty() -> session.status
+                    session.buffering || !session.firstFrame -> if (session.live) "正在连接…" else "正在缓冲…"
+                    else -> ""
+                }
                 if (status.isNotEmpty()) {
                     Text(status, color = Color.White, fontSize = TvDimens.textBody, modifier = Modifier.align(Alignment.Center))
                 }
@@ -284,23 +319,77 @@ private fun TvPlayerDanmaku(session: PlayerSession, previewActive: Boolean = fal
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
 private fun TvPlayerSurface(session: PlayerSession) {
-    AndroidView(
-        factory = { ctx ->
-            // Keep the video in the same window composition as the Compose menus.
-            (android.view.LayoutInflater.from(ctx).inflate(app.iduanju.R.layout.player_texture_view, null) as PlayerView).apply {
-                useController = false
-                resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
-                // 遥控器按键全部由 Compose 侧分发：视频表面与其子视图都不参与 Android 的 View 焦点
-                isFocusable = false
-                isFocusableInTouchMode = false
-                descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
-                layoutParams = android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
-                player = session.player
+    // Keep a real video surface attached to the pre-rolled sidecar. A player can be READY while
+    // still lacking a decoded frame if it has no surface, which is the source of the TV handoff
+    // hitch. The sidecar layer remains transparent until it becomes the active player.
+    Box(Modifier.fillMaxSize()) {
+        session.videoSurfacePlayers.forEach { surfacePlayer ->
+            key(surfacePlayer) {
+                val visible = session.isVideoSurfaceVisible(surfacePlayer)
+                val presentCandidate = surfacePlayer === session.player && session.promotionAwaitingSurface
+                AndroidView(
+                    factory = { ctx ->
+                        (android.view.LayoutInflater.from(ctx).inflate(app.iduanju.R.layout.player_texture_view, null) as PlayerView).apply {
+                            useController = false
+                            resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                            setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
+                            setKeepContentOnPlayerReset(true)
+                            setEnableComposeSurfaceSyncWorkaround(true)
+                            isFocusable = false
+                            isFocusableInTouchMode = false
+                            descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
+                            layoutParams = android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
+                            app.iduanju.ui.player.TransitionTrace.log(
+                                "tv_surface_view_factory",
+                                surfacePlayer,
+                                "visible=" + visible + " presentCandidate=" + presentCandidate,
+                            )
+                            alpha = if (visible || presentCandidate) 1f else 0f
+                            session.onPlaybackSurfaceCreated(surfacePlayer, this)
+                            player = surfacePlayer
+                            // Warm hidden sidecars as soon as their TextureView is attached.
+                            post {
+                                app.iduanju.ui.player.TransitionTrace.log(
+                                    "tv_surface_view_post_attach",
+                                    surfacePlayer,
+                                    "visible=" + visible + " presentCandidate=" + presentCandidate,
+                                )
+                                session.onPlaybackSurfaceAttached(surfacePlayer, visible = visible)
+                                if (visible || presentCandidate) postOnAnimation { session.onPlaybackSurfaceFramePresented(surfacePlayer) }
+                            }
+                        }
+                    },
+                    update = { view ->
+                        session.videoAspect
+                        if (view.player !== surfacePlayer) view.player = surfacePlayer
+                        view.alpha = if (visible || presentCandidate) 1f else 0f
+                        if (presentCandidate) {
+                            app.iduanju.ui.player.TransitionTrace.log("tv_surface_view_update_promotion", surfacePlayer, "visible=" + visible)
+                        }
+                        // Re-run hidden slots through the view queue. Promotion is already on
+                        // the main thread, so skip that extra hop and commit on the next VSync.
+                        if (presentCandidate) {
+                            app.iduanju.ui.player.TransitionTrace.log("tv_surface_view_post_promotion", surfacePlayer, "visible=" + visible)
+                            session.onPlaybackSurfaceAttached(surfacePlayer, visible = visible)
+                            view.postOnAnimation { session.onPlaybackSurfaceFramePresented(surfacePlayer) }
+                        } else {
+                            view.post {
+                                session.onPlaybackSurfaceAttached(surfacePlayer, visible = visible)
+                                if (visible) view.postOnAnimation { session.onPlaybackSurfaceFramePresented(surfacePlayer) }
+                            }
+                        }
+                        if (visible) {
+                            session.captureCurrentFrame = { (view.videoSurfaceView as? android.view.TextureView)?.let { runCatching { it.bitmap }.getOrNull() } }
+                        }
+                    },
+                    onRelease = {
+                        app.iduanju.ui.player.TransitionTrace.log("tv_surface_view_release", surfacePlayer)
+                        it.player = null
+                        session.onPlaybackSurfaceReleased(surfacePlayer)
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
-        },
-        update = { view -> session.videoAspect; if (view.player !== session.player) view.player = session.player },
-        onRelease = { it.player = null },
-        modifier = Modifier.fillMaxSize(),
-    )
+        }
+    }
 }

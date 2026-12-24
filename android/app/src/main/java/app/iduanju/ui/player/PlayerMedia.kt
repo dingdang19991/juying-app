@@ -232,7 +232,7 @@ internal object MediaKinds {
                 val unwrapped = String(RoUdPng.unwrap(full, 2 shl 20), Charsets.UTF_8).trimStart('\uFEFF', ' ', '\r', '\n', '\t')
                 if (unwrapped.startsWith("#EXTM3U")) return MediaKind.Hls
             }
-            val text = String(buf, 0, n, Charsets.ISO_8859_1).trimStart('﻿', ' ', '\r', '\n', '\t', 'ï', '»', '¿')
+            val text = String(buf, 0, n, Charsets.ISO_8859_1).trimStart('\uFEFF', ' ', '\r', '\n', '\t', 'ï', '»', '¿')
             when {
                 text.startsWith("#EXTM3U") -> MediaKind.Hls
                 "<MPD" in text -> MediaKind.Dash
@@ -500,11 +500,11 @@ internal object PlayerWarmup {
 
 /** The tuned player every screen uses. */
 internal object PlayerFactory {
-    fun create(context: Context): ExoPlayer = ExoPlayer.Builder(context, DecoderCaps.renderers(context))
+    fun create(context: Context, handleAudioFocus: Boolean = true): ExoPlayer = ExoPlayer.Builder(context, DecoderCaps.renderers(context))
         .setLoadControl(loadControl(context))
         // Within a second a key frame is taken (instant); otherwise the exact position is decoded.
         .setSeekParameters(SeekParameters(1_000_000L, 1_000_000L))
-        .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
+        .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), handleAudioFocus)
         .setHandleAudioBecomingNoisy(true)
         .setWakeMode(C.WAKE_MODE_NETWORK)
         .build()

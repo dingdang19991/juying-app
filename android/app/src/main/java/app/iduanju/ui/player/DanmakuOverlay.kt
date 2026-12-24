@@ -702,19 +702,15 @@ fun DanmakuOverlay(
         val rows = (targetH / laneH).toInt().coerceIn(1, maxRows)
 
         val layoutData by produceState(
-            initialValue = if (raw.size <= 250) {
-                buildDanmakuLayout(raw, blockWords, mergeDuplicates, rows, maxWidth.value, fontSp, duration, likesPriority, layoutStageOffset, carryLaneTails)
-            } else {
-                DanmakuPreparedLayout()
-            },
+            // Layout can filter, merge and place hundreds of comments. Never run it while
+            // Compose is applying a surface promotion. The previous small-list fast path
+            // executed synchronously on the main thread and could delay the next texture
+            // view by more than one frame.
+            initialValue = DanmakuPreparedLayout(),
             raw, blockWords, mergeDuplicates, maxWidth, rows, fontSp, duration, likesPriority, layoutStageOffset, carryLaneTails,
         ) {
-            value = if (raw.size <= 250) {
+            value = withContext(Dispatchers.Default) {
                 buildDanmakuLayout(raw, blockWords, mergeDuplicates, rows, maxWidth.value, fontSp, duration, likesPriority, layoutStageOffset, carryLaneTails)
-            } else {
-                withContext(Dispatchers.Default) {
-                    buildDanmakuLayout(raw, blockWords, mergeDuplicates, rows, maxWidth.value, fontSp, duration, likesPriority, layoutStageOffset, carryLaneTails)
-                }
             }
         }
         val placed = layoutData.placed

@@ -396,8 +396,7 @@ fun HomeScreen(onOpenDetail: (String) -> Unit, onSearch: () -> Unit = {}) {
                 }
                 fun requireDeviceAuth(title: String, desc: String, onVerified: () -> Unit) {
                     val km = ctx.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
-                    @Suppress("DEPRECATION")
-                    val intent = if (km?.isDeviceSecure == true) {
+                    val intent = if (km?.hasSecureDeviceCredential() == true) {
                         km.createConfirmDeviceCredentialIntent(title, desc)
                     } else {
                         null

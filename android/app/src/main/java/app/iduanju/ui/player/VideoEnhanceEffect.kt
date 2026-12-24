@@ -279,6 +279,8 @@ object PlayerPrefs {
     fun setAutoContinueNextDrama(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean("auto_continue_next_drama", on).apply()
     fun getAutoNext(ctx: Context): Boolean = prefs(ctx).getBoolean("auto_next", true)
     fun setAutoNext(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean("auto_next", on).apply()
+    fun getDoubleTapSeek(ctx: Context): Boolean = prefs(ctx).getBoolean("double_tap_seek", false)
+    fun setDoubleTapSeek(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean("double_tap_seek", on).apply()
     fun getBackgroundPlay(ctx: Context): Boolean = prefs(ctx).getBoolean("background_play", false)
     fun setBackgroundPlay(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean("background_play", on).apply()
     fun getDanmaku(ctx: Context): Boolean = prefs(ctx).getBoolean("danmaku_on", true)

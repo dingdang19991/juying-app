@@ -245,9 +245,9 @@ fun DoodleCrayonWave(
     }
 }
 
-/** Unified Yimeng hand-drawn double-pass crayon tab glyphs (1:1 with iOS `YMTabGlyph`). */
+/** Unified Yimeng hand-drawn double-pass crayon tab glyphs. */
 enum class YMTabGlyph {
-    HOME, DISCOVER, MUSIC, PROFILE, SEARCH;
+    HOME, DISCOVER, PROFILE, SEARCH;
 
     fun subpaths(s: Float): List<androidx.compose.ui.graphics.Path> = when (this) {
         HOME -> listOf(
@@ -275,16 +275,6 @@ enum class YMTabGlyph {
                 androidx.compose.ui.graphics.Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(0.56f * s, 0.56f * s, 0.84f * s, 0.84f * s, r)) },
             )
         }
-        MUSIC -> listOf(
-            androidx.compose.ui.graphics.Path().apply { addOval(androidx.compose.ui.geometry.Rect(0.17f * s, 0.63f * s, 0.39f * s, 0.81f * s)) },
-            androidx.compose.ui.graphics.Path().apply { addOval(androidx.compose.ui.geometry.Rect(0.55f * s, 0.56f * s, 0.77f * s, 0.74f * s)) },
-            androidx.compose.ui.graphics.Path().apply {
-                moveTo(0.38f * s, 0.71f * s)
-                lineTo(0.38f * s, 0.22f * s)
-                lineTo(0.76f * s, 0.16f * s)
-                lineTo(0.76f * s, 0.64f * s)
-            },
-        )
         PROFILE -> listOf(
             androidx.compose.ui.graphics.Path().apply { addOval(androidx.compose.ui.geometry.Rect(0.32f * s, 0.13f * s, 0.68f * s, 0.49f * s)) },
             androidx.compose.ui.graphics.Path().apply {
@@ -807,10 +797,17 @@ fun MiniButton(title: String, onClick: () -> Unit) {
 
 /** `.nav`: 44 dp bar, 96 dp side slots, centred 17 sp title. */
 @Composable
-fun DSNavBar(title: String, modifier: Modifier = Modifier, titleAlpha: Float = 1f, leading: @Composable () -> Unit = {}, trailing: @Composable () -> Unit = {}) {
+fun DSNavBar(
+    title: String,
+    modifier: Modifier = Modifier,
+    titleAlpha: Float = 1f,
+    titleAlphaState: androidx.compose.runtime.State<Float>? = null,
+    leading: @Composable () -> Unit = {},
+    trailing: @Composable () -> Unit = {},
+) {
     Row(modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.width(96.dp), contentAlignment = Alignment.CenterStart) { leading() }
-        Text(title, Modifier.weight(1f).graphicsLayer { alpha = titleAlpha }, color = IdjThemeColors.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
+        Text(title, Modifier.weight(1f).graphicsLayer { alpha = titleAlphaState?.value ?: titleAlpha }, color = IdjThemeColors.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
             maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         Box(Modifier.width(96.dp), contentAlignment = Alignment.CenterEnd) { trailing() }
     }

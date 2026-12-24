@@ -123,6 +123,14 @@ class TvFocusRegistry {
         return nodes.values.filter { it.isVisible && it.scope === scope }
     }
 
+    /** 遍历当前作用域内的可见节点，不创建 liveNodes() 的临时列表。 */
+    internal fun forEachLiveNode(action: (TvFocusNode) -> Unit) {
+        val scope = activeScope ?: return
+        for (node in nodes.values) {
+            if (node.isVisible && node.scope === scope) action(node)
+        }
+    }
+
     fun noteFocused(key: String) {
         currentKey = key
         if (BuildConfig.DEBUG) UiEvidence.onTvFocus?.invoke(key)

@@ -1,0 +1,359 @@
+package app.iduanju.ui.player
+
+import android.os.SystemClock
+import android.graphics.Bitmap
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import app.iduanju.IdjApp
+import app.iduanju.debug.TvFixture
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
+
+@RunWith(AndroidJUnit4::class)
+class PlayerSessionPlaylistTest {
+    @Test
+    fun doubleTapSeekPreferenceDefaultsOffAndPersistsChanges() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val preferences = context.getSharedPreferences("idj_player_prefs", android.content.Context.MODE_PRIVATE)
+        val hadValue = preferences.contains("double_tap_seek")
+        val previousValue = preferences.getBoolean("double_tap_seek", false)
+
+        try {
+            preferences.edit().remove("double_tap_seek").commit()
+            assertFalse(PlayerPrefs.getDoubleTapSeek(context))
+
+            PlayerPrefs.setDoubleTapSeek(context, true)
+            assertTrue(PlayerPrefs.getDoubleTapSeek(context))
+            PlayerPrefs.setDoubleTapSeek(context, false)
+            assertFalse(PlayerPrefs.getDoubleTapSeek(context))
+        } finally {
+            val editor = preferences.edit()
+            if (hadValue) editor.putBoolean("double_tap_seek", previousValue) else editor.remove("double_tap_seek")
+            editor.commit()
+        }
+    }
+
+    @Test
+    fun preparedManualTransitionKeepsHandoffUntilTheNewSurfaceRenders() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val app = IdjApp.instance
+        TvFixture.install()
+
+        val oldAutoNext = PlayerPrefs.getAutoNext(context)
+        val oldPrefetch = app.settings.prefetchEnabled
+        PlayerPrefs.setAutoNext(context, false)
+        app.settings.prefetchEnabled = true
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        val sessionRef = AtomicReference<PlayerSession?>()
+
+        instrumentation.runOnMainSync {
+            val session = PlayerSession(
+                ctx = context,
+                seriesId = TvFixture.seriesId(0),
+                startEp = 1,
+                queue = null,
+                scope = scope,
+                tvPlayback = true,
+            )
+            // The production surface supplies this callback. A deterministic bitmap makes the
+            // handoff contract testable without depending on TextureView timing in the harness.
+            session.captureCurrentFrame = { Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888) }
+            session.onPlaybackSurfaceAttached(session.player)
+            sessionRef.set(session)
+            session.start()
+        }
+
+        val session = sessionRef.get()!!
+        val initialPlayer = session.player
+        try {
+            assertTrue("fixture did not reach the first frame", waitUntil(instrumentation, 20_000L) {
+                session.firstFrame && session.player.playbackState == Player.STATE_READY
+            })
+            assertTrue("the following episode was not prepared", waitUntil(instrumentation, 20_000L) {
+                session.epIndex == 0 && session.hasPreparedNextEpisode
+            })
+
+            instrumentation.runOnMainSync { session.next() }
+
+            // The active player changes before its surface is attached. The previous decoded
+            // frame must remain available during this gap, and the new player must not play yet.
+            instrumentation.runOnMainSync {
+                assertEquals(1, session.epIndex)
+                assertTrue("the transition dropped its handoff frame", session.handoff != null)
+                assertFalse("the next player started before its surface was attached", session.player.isPlaying)
+                assertTrue("the old player was released before the new frame rendered", session.isRetiredVideoSurface(initialPlayer))
+            }
+
+            instrumentation.runOnMainSync {
+                session.onPlaybackSurfaceAttached(session.player)
+                session.onPlaybackSurfaceFramePresented(session.player)
+            }
+            assertTrue("the prepared episode did not render after surface attachment", waitUntil(instrumentation, 5_000L) {
+                session.firstFrame && session.player.isPlaying
+            })
+            instrumentation.runOnMainSync {
+                assertEquals("the handoff frame was not cleared after the first new frame", null, session.handoff)
+                assertTrue("the retired player was released before its PlayerView detached", session.isRetiredVideoSurface(initialPlayer))
+                session.onPlaybackSurfaceReleased(initialPlayer)
+                assertFalse("the retired player survived PlayerView detachment", session.isRetiredVideoSurface(initialPlayer))
+            }
+        } finally {
+            instrumentation.runOnMainSync { session.release() }
+            scope.cancel()
+            PlayerPrefs.setAutoNext(context, oldAutoNext)
+            app.settings.prefetchEnabled = oldPrefetch
+        }
+    }
+
+    @Test
+    fun autoNextUsesPreparedMediaItemWithoutBufferingAtTheTransition() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val app = IdjApp.instance
+        TvFixture.install()
+
+        val oldAutoNext = PlayerPrefs.getAutoNext(context)
+        val oldPrefetch = app.settings.prefetchEnabled
+        PlayerPrefs.setAutoNext(context, true)
+        app.settings.prefetchEnabled = true
+        app.library.clearHistory()
+
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        val sessionRef = AtomicReference<PlayerSession?>()
+        val queued = AtomicBoolean(false)
+        val slowed = AtomicBoolean(false)
+        val bufferingAfterQueue = java.util.concurrent.CopyOnWriteArrayList<Long>()
+        val listener = object : Player.Listener {
+            override fun onPlaybackStateChanged(state: Int) {
+                if (state == Player.STATE_READY && slowed.compareAndSet(false, true)) {
+                    sessionRef.get()?.player?.setPlaybackSpeed(0.25f)
+                }
+                if (state == Player.STATE_BUFFERING && queued.get()) {
+                    bufferingAfterQueue.add(SystemClock.elapsedRealtime())
+                }
+            }
+
+        }
+
+        instrumentation.runOnMainSync {
+            val session = PlayerSession(
+                ctx = context,
+                seriesId = TvFixture.seriesId(0),
+                startEp = 1,
+                queue = null,
+                scope = scope,
+                tvPlayback = true,
+            )
+            sessionRef.set(session)
+            session.addPlaybackObserver(listener)
+            session.start()
+        }
+
+        val session = sessionRef.get()!!
+        val initialPlayer = session.player
+        try {
+            assertTrue("fixture did not reach the first frame", waitUntil(instrumentation, 20_000L) {
+                session.firstFrame && session.player.playbackState == Player.STATE_READY
+            })
+
+            assertTrue("the following episode was not added to the playlist", waitUntil(instrumentation, 20_000L) {
+                session.epIndex == 0 && session.hasPreparedNextEpisode
+            })
+            session.addPlaybackObserver(listener)
+            queued.set(true)
+            instrumentation.runOnMainSync { session.player.setPlaybackSpeed(4f) }
+
+            assertTrue("the session did not advance its episode index", waitUntil(instrumentation, 30_000L) {
+                session.epIndex == 1 && session.episode?.vid == "fixture-2"
+            })
+            assertTrue("the session did not switch to the pre-rolled player", session.player !== initialPlayer)
+            instrumentation.runOnMainSync {
+                assertTrue("the hidden promoted player was not pre-playing", session.player.isPlaying)
+                assertEquals("the hidden promoted player became audible before the surface swap", 0f, session.player.volume)
+                assertTrue("the old surface was retired before the promoted slot attached", session.isRetiredVideoSurface(initialPlayer))
+                assertTrue("the previous surface was not kept visible during promotion", session.isVideoSurfaceVisible(initialPlayer))
+                assertFalse("the promoted sidecar became visible before its frame handoff", session.isVideoSurfaceVisible(session.player))
+                session.onPlaybackSurfaceAttached(session.player, visible = false)
+                assertTrue("the promoted player did not remain in playback after attachment", session.player.isPlaying)
+                assertEquals("the promoted player became audible before its frame was presented", 0f, session.player.volume)
+                session.onPlaybackSurfaceFramePresented(session.player)
+                assertFalse("the previous surface stayed visible after promotion", session.isVideoSurfaceVisible(initialPlayer))
+                assertTrue("the promoted sidecar did not become visible after its frame handoff", session.isVideoSurfaceVisible(session.player))
+                assertTrue("the promoted player audio was not restored after its frame was presented", session.player.volume > 0f)
+            }
+            assertFalse("the player entered buffering after the next item was queued", bufferingAfterQueue.isNotEmpty())
+        } finally {
+            instrumentation.runOnMainSync {
+                session.removePlaybackObserver(listener)
+                session.release()
+            }
+            scope.cancel()
+            app.library.clearHistory()
+            PlayerPrefs.setAutoNext(context, oldAutoNext)
+            app.settings.prefetchEnabled = oldPrefetch
+        }
+    }
+
+    @Test
+    fun manualNextUsesThePreparedMediaItem() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val app = IdjApp.instance
+        TvFixture.install()
+
+        val oldAutoNext = PlayerPrefs.getAutoNext(context)
+        val oldPrefetch = app.settings.prefetchEnabled
+        PlayerPrefs.setAutoNext(context, false)
+        app.settings.prefetchEnabled = true
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        val sessionRef = AtomicReference<PlayerSession?>()
+        val manualJumpStarted = AtomicBoolean(false)
+        val manualBufferStartedAt = java.util.concurrent.atomic.AtomicLong(0L)
+        val longestManualBufferMs = java.util.concurrent.atomic.AtomicLong(0L)
+        val listener = object : Player.Listener {
+            override fun onPlaybackStateChanged(state: Int) {
+                if (!manualJumpStarted.get()) return
+                if (state == Player.STATE_BUFFERING) {
+                    manualBufferStartedAt.compareAndSet(0L, SystemClock.elapsedRealtime())
+                } else {
+                    val startedAt = manualBufferStartedAt.getAndSet(0L)
+                    if (startedAt > 0L) longestManualBufferMs.accumulateAndGet(SystemClock.elapsedRealtime() - startedAt, ::maxOf)
+                }
+            }
+
+        }
+
+        instrumentation.runOnMainSync {
+            PlayerPrefs.setAutoNext(context, false)
+            val session = PlayerSession(
+                ctx = context,
+                seriesId = TvFixture.seriesId(0),
+                startEp = 1,
+                queue = null,
+                scope = scope,
+                tvPlayback = true,
+            )
+            sessionRef.set(session)
+            session.addPlaybackObserver(listener)
+            session.start()
+        }
+
+        val session = sessionRef.get()!!
+        try {
+            assertTrue("fixture did not reach the first frame", waitUntil(instrumentation, 20_000L) {
+                session.firstFrame && session.player.playbackState == Player.STATE_READY
+            })
+            instrumentation.runOnMainSync { session.player.setPlaybackSpeed(0.25f) }
+            assertTrue("the following episode was not added to the playlist", waitUntil(instrumentation, 20_000L) {
+                session.epIndex == 0 && session.hasPreparedNextEpisode
+            })
+            session.addPlaybackObserver(listener)
+            instrumentation.runOnMainSync { manualJumpStarted.set(true); session.next() }
+            assertTrue("manual next did not update the session", waitUntil(instrumentation, 5_000L) {
+                session.onPlaybackSurfaceAttached(session.player)
+                session.onPlaybackSurfaceFramePresented(session.player)
+                session.epIndex == 1 && session.episode?.vid == "fixture-2" && session.player.isPlaying
+            })
+            val bufferStartedAt = manualBufferStartedAt.getAndSet(0L)
+            if (bufferStartedAt > 0L) longestManualBufferMs.accumulateAndGet(SystemClock.elapsedRealtime() - bufferStartedAt, ::maxOf)
+            assertTrue("manual next buffered for ${longestManualBufferMs.get()}ms", longestManualBufferMs.get() < 280L)
+        } finally {
+            instrumentation.runOnMainSync {
+                session.removePlaybackObserver(listener)
+                session.release()
+            }
+            scope.cancel()
+            PlayerPrefs.setAutoNext(context, oldAutoNext)
+            app.settings.prefetchEnabled = oldPrefetch
+        }
+    }
+
+    @Test
+    fun disablingAutoNextPausesAtThePreparedItemBoundary() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val app = IdjApp.instance
+        TvFixture.install()
+
+        val oldAutoNext = PlayerPrefs.getAutoNext(context)
+        val oldPrefetch = app.settings.prefetchEnabled
+        PlayerPrefs.setAutoNext(context, false)
+        app.settings.prefetchEnabled = true
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        val sessionRef = AtomicReference<PlayerSession?>()
+
+        instrumentation.runOnMainSync {
+            PlayerPrefs.setAutoNext(context, false)
+            val session = PlayerSession(
+                ctx = context,
+                seriesId = TvFixture.seriesId(0),
+                startEp = 1,
+                queue = null,
+                scope = scope,
+                tvPlayback = true,
+            )
+            sessionRef.set(session)
+            session.start()
+        }
+
+        val session = sessionRef.get()!!
+        try {
+            assertTrue("fixture did not reach the first frame", waitUntil(instrumentation, 20_000L) {
+                session.firstFrame && session.player.playbackState == Player.STATE_READY
+            })
+            instrumentation.runOnMainSync { session.player.setPlaybackSpeed(0.25f) }
+            assertTrue("the following episode was not added to the playlist", waitUntil(instrumentation, 20_000L) {
+                session.epIndex == 0 && session.hasPreparedNextEpisode
+            })
+            assertTrue("pause-at-end was not enabled when auto next is off", waitUntil(instrumentation, 2_000L) {
+                session.player.pauseAtEndOfMediaItems
+            })
+            instrumentation.runOnMainSync { session.player.setPlaybackSpeed(1f) }
+            SystemClock.sleep(1_000L)
+            assertEquals("the player auto-started the next episode with auto next disabled", 0, session.epIndex)
+            instrumentation.runOnMainSync { session.next() }
+            assertTrue("the manually selected episode did not start", waitUntil(instrumentation, 5_000L) {
+                session.onPlaybackSurfaceAttached(session.player)
+                session.onPlaybackSurfaceFramePresented(session.player)
+                session.epIndex == 1 && session.episode?.vid == "fixture-2" && session.player.isPlaying
+            })
+        } finally {
+            instrumentation.runOnMainSync {
+                session.release()
+            }
+            scope.cancel()
+            PlayerPrefs.setAutoNext(context, oldAutoNext)
+            app.settings.prefetchEnabled = oldPrefetch
+        }
+    }
+
+    private fun waitUntil(
+        instrumentation: android.app.Instrumentation,
+        timeoutMs: Long,
+        predicate: () -> Boolean,
+    ): Boolean {
+        val deadline = SystemClock.elapsedRealtime() + timeoutMs
+        while (SystemClock.elapsedRealtime() < deadline) {
+            var satisfied = false
+            instrumentation.runOnMainSync { satisfied = predicate() }
+            if (satisfied) return true
+            SystemClock.sleep(50L)
+        }
+        return false
+    }
+}

@@ -6,7 +6,7 @@ on:
       tag:
         description: Release tag
         required: true
-        default: v1.0.1-android
+        default: v1.0.2-android
   push:
     tags:
       - 'v*-android'
@@ -48,20 +48,20 @@ jobs:
           APK=android/app/build/outputs/apk/release/app-release.apk
           TOOLS=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
           "$TOOLS/aapt" dump badging "$APK" | tee apk-manifest.txt
-          grep -q "package: name='app.juying.android' versionCode='101' versionName='1.0.1'" apk-manifest.txt
+          grep -q "package: name='app.juying.android' versionCode='102' versionName='1.0.2'" apk-manifest.txt
           "$TOOLS/apksigner" verify --verbose --print-certs "$APK" | tee apk-signature.txt
           test -s "$APK"
       - name: Prepare release asset and checksum
         run: |
           set -euo pipefail
           mkdir -p dist
-          cp android/app/build/outputs/apk/release/app-release.apk dist/juying-1.0.1-android.apk
-          sha256sum dist/juying-1.0.1-android.apk > dist/SHA256SUMS.txt
+          cp android/app/build/outputs/apk/release/app-release.apk dist/juying-1.0.2-android.apk
+          sha256sum dist/juying-1.0.2-android.apk > dist/SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
           name: juying-android-release
           path: |
-            dist/juying-1.0.1-android.apk
+            dist/juying-1.0.2-android.apk
             dist/SHA256SUMS.txt
       - name: Publish or update GitHub Release
         env:
@@ -71,21 +71,21 @@ jobs:
           set -euo pipefail
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" \
-              dist/juying-1.0.1-android.apk \
+              dist/juying-1.0.2-android.apk \
               dist/SHA256SUMS.txt \
               --repo "$GITHUB_REPOSITORY" \
               --clobber
             gh release edit "$TAG" \
               --repo "$GITHUB_REPOSITORY" \
-              --title "聚影 Android / Android TV 1.0.1" \
-              --notes-file docs/releases/v1.0.1-android.md
+              --title "聚影 Android / Android TV 1.0.2" \
+              --notes-file docs/releases/v1.0.2-android.md
           else
             gh release create "$TAG" \
-              dist/juying-1.0.1-android.apk \
+              dist/juying-1.0.2-android.apk \
               dist/SHA256SUMS.txt \
               --repo "$GITHUB_REPOSITORY" \
-              --title "聚影 Android / Android TV 1.0.1" \
-              --notes-file docs/releases/v1.0.1-android.md
+              --title "聚影 Android / Android TV 1.0.2" \
+              --notes-file docs/releases/v1.0.2-android.md
           fi
 
 

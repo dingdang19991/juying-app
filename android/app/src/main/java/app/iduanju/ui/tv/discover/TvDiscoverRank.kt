@@ -152,19 +152,28 @@ fun DiscoverRankList(items: List<HGSeries>, onOpen: (String) -> Unit) {
         return
     }
     Row(Modifier.padding(top = TvDimens.spaceXl).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TvDimens.spaceLg)) {
-        items.take(PODIUM_SIZE).forEachIndexed { index, s -> DiscoverPodiumCard(s, index + 1, onOpen, Modifier.weight(1f)) }
+        repeat(minOf(PODIUM_SIZE, items.size)) { index ->
+            DiscoverPodiumCard(items[index], index + 1, onOpen, Modifier.weight(1f))
+        }
     }
-    DiscoverRankRows(items.drop(PODIUM_SIZE), onOpen)
+    DiscoverRankRows(items, PODIUM_SIZE, onOpen)
 }
 
 @Composable
-private fun DiscoverRankRows(rest: List<HGSeries>, onOpen: (String) -> Unit) {
-    val ranked = rest.mapIndexed { index, s -> s to (PODIUM_SIZE + index + 1) }
+private fun DiscoverRankRows(items: List<HGSeries>, startIndex: Int, onOpen: (String) -> Unit) {
     Column(Modifier.padding(top = TvDimens.spaceXl), verticalArrangement = Arrangement.spacedBy(TvDimens.spaceXs)) {
-        ranked.chunked(RANK_COLUMNS).forEach { pair ->
+        val remainingCount = (items.size - startIndex).coerceAtLeast(0)
+        val rowCount = (remainingCount + RANK_COLUMNS - 1) / RANK_COLUMNS
+        repeat(rowCount) { rowIndex ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TvDimens.spaceXl)) {
-                pair.forEach { (s, rank) -> DiscoverRankRow(s, rank, onOpen, Modifier.weight(1f)) }
-                if (pair.size < RANK_COLUMNS) Spacer(Modifier.weight(1f))
+                repeat(RANK_COLUMNS) { columnIndex ->
+                    val itemIndex = startIndex + rowIndex * RANK_COLUMNS + columnIndex
+                    if (itemIndex < items.size) {
+                        DiscoverRankRow(items[itemIndex], itemIndex + 1, onOpen, Modifier.weight(1f))
+                    } else {
+                        Spacer(Modifier.weight(1f))
+                    }
+                }
             }
         }
     }

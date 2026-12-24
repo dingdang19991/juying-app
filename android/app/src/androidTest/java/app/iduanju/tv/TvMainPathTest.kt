@@ -14,6 +14,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.iduanju.IdjApp
 import app.iduanju.debug.TvFixture
+import app.iduanju.plugin.PluginStore
 import app.iduanju.ui.UiEvidence
 import app.iduanju.ui.player.PlayerPrefs
 import app.iduanju.ui.tv.player.PLAYER_SPEEDS
@@ -61,10 +62,27 @@ class TvMainPathTest {
     @get:Rule val ui = createAndroidComposeRule<TvActivity>()
 
     private val library get() = IdjApp.instance.library
+    private var installedPlugins: List<PluginStore.Installed> = emptyList()
 
-    @Before fun cleanLibrary() { library.clearHistory() }
+    @Before fun prepareFixture() {
+        library.clearHistory()
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.runOnMainSync {
+            val store = IdjApp.instance.plugins
+            installedPlugins = store.plugins.toList()
+            store.plugins.clear()
+            TvFixture.install()
+        }
+    }
 
-    @After fun releasePlayer() { library.clearHistory() }
+    @After fun releasePlayer() {
+        library.clearHistory()
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val plugins = IdjApp.instance.plugins.plugins
+            plugins.clear()
+            plugins.addAll(installedPlugins)
+        }
+    }
 
     private fun <T> step(name: String, block: () -> T): T {
         try {
@@ -89,13 +107,17 @@ class TvMainPathTest {
 
     @Test
     fun railSwitchesTabsAndRetainsFocusUntilEnteringContent() {
-        assertTrue(ui.focusedTag()?.startsWith("home:") == true)
-        ui.press(Key.Back)
+        ui.waitUntil(PLAYBACK_TIMEOUT_MS) {
+            val focused = ui.focusedTag()
+            focused?.startsWith("home:") == true || focused == "rail:home"
+        }
+        if (ui.focusedTag()?.startsWith("home:") == true) ui.press(Key.Back)
         assertEquals("rail:home", ui.focusedTag())
-        ui.press(Key.DirectionDown)
-        assertEquals("rail:discover", ui.focusedTag())
-        assertTrue(ui.hasTag("discover:tab:rank"))
         ui.press(Key.DirectionRight)
+        assertEquals("rail:discover", ui.focusedTag())
+        ui.waitUntil(PLAYBACK_TIMEOUT_MS) { ui.hasTag("discover:tab:rank") }
+        assertTrue(ui.hasTag("discover:tab:rank"))
+        ui.press(Key.DirectionCenter)
         assertTrue(ui.focusedTag()?.startsWith("discover:") == true)
         ui.press(Key.Back)
         assertEquals("rail:discover", ui.focusedTag())
@@ -227,8 +249,8 @@ class TvMainPathTest {
     }
 
     private fun enterDiscover(ui: TvRule) {
-        ui.pressUntil(Key.DirectionLeft, "进入侧栏") { it.startsWith("rail:") }
-        ui.pressUntil(Key.DirectionDown, "侧栏「找剧」") { it == "rail:discover" }
+        ui.pressUntil(Key.DirectionUp, "进入顶部胶囊") { it.startsWith("rail:") }
+        ui.pressUntil(Key.DirectionRight, "顶部胶囊「找剧」") { it == "rail:discover" }
         assertTrue("按 OK 前应已切换到找剧", ui.hasTag("discover:tab:rank"))
         assertEquals("自动切换后焦点应留在侧栏", "rail:discover", ui.focusedTag())
         ui.press(Key.DirectionCenter)
@@ -276,7 +298,7 @@ class TvMainPathTest {
     }
 
     private fun homeContinueWatching(p: Path) {
-        p.ui.pressUntil(Key.DirectionUp, "侧栏「首页」") { it == "rail:home" }
+        p.ui.pressUntil(Key.DirectionLeft, "顶部胶囊「首页」") { it == "rail:home" }
         p.ui.press(Key.DirectionCenter)
         p.ui.waitUntil(PLAYBACK_TIMEOUT_MS) { p.ui.hasTag("home:continue:${p.showId}") }
         assertTrue("继续观看货架应包含刚看的剧", p.ui.hasTag("home:continue:${p.showId}"))

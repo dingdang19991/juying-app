@@ -3,6 +3,7 @@ package app.iduanju.ui.components
 import android.app.Activity
 import android.app.KeyguardManager
 import android.content.Context
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -11,6 +12,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+
+internal fun KeyguardManager.hasSecureDeviceCredential(): Boolean {
+    @Suppress("DEPRECATION")
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) isDeviceSecure else isKeyguardSecure
+}
 
 /**
  * 设备身份验证（U15；从 `HomeScreen.requireDeviceAuth` 的文件夹锁抽出来共用）。
@@ -49,8 +55,7 @@ fun rememberDeviceAuth(
     }
     return { title, desc, onVerified ->
         val km = ctx.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
-        @Suppress("DEPRECATION")
-        val intent = if (km?.isDeviceSecure == true) {
+        val intent = if (km?.hasSecureDeviceCredential() == true) {
             km.createConfirmDeviceCredentialIntent(title, desc)
         } else {
             null

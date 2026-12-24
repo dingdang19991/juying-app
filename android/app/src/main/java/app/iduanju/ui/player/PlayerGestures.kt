@@ -50,6 +50,17 @@ import kotlinx.coroutines.launch
 
 private enum class HudKind { Brightness, Volume }
 
+internal enum class PlayerDoubleTapAction { TogglePlayback, SeekBackward, SeekForward, Ignore }
+
+internal fun playerDoubleTapAction(x: Float, width: Float, live: Boolean, enabled: Boolean): PlayerDoubleTapAction = when {
+    live -> PlayerDoubleTapAction.TogglePlayback
+    x < width / 3f -> if (enabled) PlayerDoubleTapAction.SeekBackward else PlayerDoubleTapAction.Ignore
+    x > width * 2f / 3f -> if (enabled) PlayerDoubleTapAction.SeekForward else PlayerDoubleTapAction.Ignore
+    else -> PlayerDoubleTapAction.TogglePlayback
+}
+
+internal fun shouldShowPlayerSeekButtons(live: Boolean, enabled: Boolean): Boolean = !live && enabled
+
 /** Brightness / volume level shown while a side zone is dragged. */
 @Stable
 internal class GestureHud {
@@ -109,7 +120,7 @@ internal fun systemBrightness(ctx: Context): Float {
  * Live: no seeking and no 2×; the centre swipe changes channel and wraps around.
  */
 @Composable
-internal fun GestureLayer(session: PlayerSession, ui: PlayerUi, hud: GestureHud, nextDrama: NextDramaController, activity: Activity?, inPip: Boolean, landscape: Boolean = false, modifier: Modifier = Modifier) {
+internal fun GestureLayer(session: PlayerSession, ui: PlayerUi, hud: GestureHud, nextDrama: NextDramaController, activity: Activity?, inPip: Boolean, doubleTapSeek: Boolean, landscape: Boolean = false, modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val haptics = rememberHaptics()
@@ -177,12 +188,11 @@ internal fun GestureLayer(session: PlayerSession, ui: PlayerUi, hud: GestureHud,
                     },
                     onDoubleTap = onDoubleTap@{ o ->
                         if (ui.locked) return@onDoubleTap
-                        val w = size.width
-                        when {
-                            session.live -> session.togglePlay()
-                            o.x < w / 3 -> { haptics.tick(); session.seekBy(-10_000L) }
-                            o.x > w * 2 / 3 -> { haptics.tick(); session.seekBy(10_000L) }
-                            else -> session.togglePlay()
+                        when (playerDoubleTapAction(o.x, size.width.toFloat(), session.live, doubleTapSeek)) {
+                            PlayerDoubleTapAction.TogglePlayback -> session.togglePlay()
+                            PlayerDoubleTapAction.SeekBackward -> { haptics.tick(); session.seekBy(-10_000L) }
+                            PlayerDoubleTapAction.SeekForward -> { haptics.tick(); session.seekBy(10_000L) }
+                            PlayerDoubleTapAction.Ignore -> Unit
                         }
                     },
                     onPress = { tryAwaitRelease(); if (session.holding) session.endHold() },
@@ -229,7 +239,7 @@ internal fun GestureLayer(session: PlayerSession, ui: PlayerUi, hud: GestureHud,
                                 try {
                                     haptics.select()
                                     animate(off, if (off < 0f) -h else h, animationSpec = tween(Motion.SHORT, easing = Motion.Emphasized)) { v, _ -> ui.dragY = v }
-                                    session.handoff = if (session.channelList) null else session.episodes.getOrNull(target)?.vid?.let { EpisodeCache.peekFirstFrame(it) }
+                                    session.handoff = if (session.channelList) null else session.cachedFirstFrame(target)
                                     session.select(target)
                                 } finally { ui.dragY = 0f; committing = false }
                             } else animate(off, 0f, animationSpec = DS.select()) { v, _ -> ui.dragY = v }

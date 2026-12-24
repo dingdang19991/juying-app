@@ -60,6 +60,7 @@ import androidx.compose.material3.*
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.runtime.*
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -105,6 +106,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -129,6 +131,19 @@ object EpisodeGroups {
         val a = eps.getOrNull(r.first)?.ep ?: (r.first + 1); val b = eps.getOrNull(r.last)?.ep ?: (r.last + 1)
         return if (a == b) "$a" else "$a-$b"
     }
+}
+
+/** Minimal observable state for deciding whether a nested list needs another page. */
+internal data class NestedPaginationTrigger(
+    val seriesId: String?,
+    val nextPage: Int,
+    val nearEnd: Boolean,
+    val hasMore: Boolean,
+    val loading: Boolean,
+    val failed: Boolean,
+) {
+    val shouldLoadMore: Boolean
+        get() = nearEnd && hasMore && !loading && !failed
 }
 
 /**
@@ -246,12 +261,22 @@ fun DetailScreen(seriesId: String, onBack: () -> Unit, onPlay: (String, Int) -> 
         app.iduanju.ui.player.EpisodeCache.warm(ep, lib.preferredQuality(activeSid))
     }
     val scroll = rememberScrollState()
-    LaunchedEffect(scroll.value, scroll.maxValue, d?.nestedHasMore, d?.nestedItems?.size, nestedLoadingMore, nestedLoadError) {
-        val cur = d
-        if (cur != null && cur.nestedHasMore && !nestedLoadingMore && nestedLoadError == null &&
-            scroll.maxValue > 0 && scroll.value >= scroll.maxValue - 600
-        ) {
-            loadMoreNested()
+    val nearNestedEnd = remember(scroll) {
+        derivedStateOf { scroll.maxValue > 0 && scroll.value >= scroll.maxValue - 600 }
+    }
+    LaunchedEffect(scroll, activeSid) {
+        snapshotFlow {
+            val current = d
+            NestedPaginationTrigger(
+                seriesId = current?.seriesId,
+                nextPage = current?.nestedNextPage ?: 0,
+                nearEnd = nearNestedEnd.value,
+                hasMore = current?.nestedHasMore == true,
+                loading = nestedLoadingMore,
+                failed = nestedLoadError != null,
+            )
+        }.distinctUntilChanged().collect { trigger ->
+            if (trigger.shouldLoadMore) loadMoreNested()
         }
     }
     LaunchedEffect(d) {
@@ -263,7 +288,7 @@ fun DetailScreen(seriesId: String, onBack: () -> Unit, onPlay: (String, Int) -> 
     val density = LocalDensity.current
     val reduceMotion = LocalReduceMotion.current
     val pinThresholdPx = with(density) { 210.dp.toPx() }.coerceAtLeast(1f)
-    val collapseProgress by remember(pinThresholdPx) {
+    val collapseProgressState = remember(pinThresholdPx) {
         derivedStateOf { (scroll.value / pinThresholdPx).coerceIn(0f, 1f) }
     }
     val pinned by remember(pinThresholdPx) { derivedStateOf { scroll.value > pinThresholdPx } }
@@ -306,7 +331,6 @@ fun DetailScreen(seriesId: String, onBack: () -> Unit, onPlay: (String, Int) -> 
     val haze = remember { HazeState() }
     val detailBackdrop = rememberGlassBackdrop(c.bg)
 
-    val backCorner = if (reduceMotion) 0.dp else (24.dp * predictiveBackProgress.value)
     Box(
         Modifier
             .fillMaxSize()
@@ -317,7 +341,7 @@ fun DetailScreen(seriesId: String, onBack: () -> Unit, onPlay: (String, Int) -> 
                     scaleX = s
                     scaleY = s
                     translationX = size.width * 0.06f * backP
-                    shape = RoundedCornerShape(backCorner)
+                    shape = RoundedCornerShape(24.dp * backP)
                     clip = true
                 }
             }
@@ -519,7 +543,7 @@ fun DetailScreen(seriesId: String, onBack: () -> Unit, onPlay: (String, Int) -> 
                             sid = activeSid,
                             coverHint = remember(activeSid) { app.iduanju.data.Catalog.peekCover(activeSid) },
                             titleHint = remember(activeSid) { app.iduanju.data.Catalog.peekTitle(activeSid) },
-                            collapseProgress = if (reduceMotion) 0f else collapseProgress,
+                            collapseProgressState = collapseProgressState.takeUnless { reduceMotion },
                             canSwitchSource = canSwitchSource,
                             onSwitchSource = { switchSourceOpen = true },
                         )
@@ -557,16 +581,24 @@ fun DetailScreen(seriesId: String, onBack: () -> Unit, onPlay: (String, Int) -> 
         }
 
         // Pinned glass nav header with smooth scroll-driven title collapse (transform/alpha only, zero relayout)
+        val topBarTitleAlphaState = if (!useTwoPane && !reduceMotion) {
+            remember(collapseProgressState) {
+                derivedStateOf { ((collapseProgressState.value - 0.48f) / 0.42f).coerceIn(0f, 1f) }
+            }
+        } else {
+            null
+        }
         val topBarTitleAlpha = when {
             useTwoPane -> 1f
-            reduceMotion -> if (pinned) 1f else 0f
-            else -> ((collapseProgress - 0.48f) / 0.42f).coerceIn(0f, 1f)
+            reduceMotion && pinned -> 1f
+            else -> 0f
         }
         Box(Modifier.fillMaxWidth().dsPinned(pinned || useTwoPane, haze)) {
             DSNavBar(
                 d?.title ?: "",
                 Modifier.statusBarsPadding().padding(bottom = 6.dp),
                 titleAlpha = topBarTitleAlpha,
+                titleAlphaState = topBarTitleAlphaState,
                 leading = {
                     val onHero = !(pinned || isTabletLayout)
                     GlassIconButton(
@@ -723,7 +755,7 @@ private fun DetailHero(
     sid: String,
     coverHint: String = "",
     titleHint: String = "",
-    collapseProgress: Float = 0f,
+    collapseProgressState: State<Float>? = null,
     canSwitchSource: Boolean = false,
     onSwitchSource: () -> Unit = {},
 ) {
@@ -790,7 +822,7 @@ private fun DetailHero(
                     modifier = Modifier
                         .continuitySharedElement("title-$sid")
                         .graphicsLayer {
-                            val t = collapseProgress.coerceIn(0f, 1f)
+                            val t = (collapseProgressState?.value ?: 0f).coerceIn(0f, 1f)
                             val s = 1f - 0.14f * t
                             transformOrigin = TransformOrigin(0f, 0.5f)
                             scaleX = s

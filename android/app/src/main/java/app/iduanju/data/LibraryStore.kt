@@ -1,6 +1,7 @@
 package app.iduanju.data
 
 import android.content.Context
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import kotlinx.coroutines.CoroutineScope
@@ -119,6 +120,8 @@ class LibraryStore(ctx: Context) {
     private var pendingSave: Job? = null
 
     val history = mutableStateListOf<WatchProgress>()
+    /** Re-sort only when the public observable history list changes. */
+    private val continueWatchingSnapshot = derivedStateOf { history.sortedByDescending { it.updatedAt } }
     private val historyDeleted = LinkedHashMap<String, Long>()
     private var historyClearedAt: Long = 0L
     val favorites = mutableStateMapOf<String, Triple<String, String, Long>>()
@@ -283,7 +286,7 @@ class LibraryStore(ctx: Context) {
             .apply()
     }
 
-    val continueWatching: List<WatchProgress> get() = history.sortedByDescending { it.updatedAt }
+    val continueWatching: List<WatchProgress> get() = continueWatchingSnapshot.value
     fun progress(sid: String): WatchProgress? = history.firstOrNull { it.seriesId == sid }
 
     fun record(p: WatchProgress) {

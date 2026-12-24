@@ -24,21 +24,36 @@ object TvFocusEngine {
     fun focusContent(registry: TvFocusRegistry): Boolean {
         val remembered = registry.contentFocusKey?.takeIf { registry.requestFocus(it) }
         if (remembered != null) return true
-        return registry.requestFocus(registry.liveNodes().firstOrNull { it.catchAll !== RAIL_CATCH_ALL }?.key)
+        var firstContentKey: String? = null
+        registry.forEachLiveNode { node ->
+            if (firstContentKey == null && node.catchAll !== RAIL_CATCH_ALL) {
+                firstContentKey = node.key
+            }
+        }
+        return registry.requestFocus(firstContentKey)
     }
 
     /** 在 [direction] 上移动焦点；返回是否发生了移动。 */
     fun move(registry: TvFocusRegistry, direction: TvKey.Direction): Boolean {
         val current = registry.current ?: return false
-        current.nav[direction]?.let { return registry.requestFocus(it) }
-        if (current.nav[direction] == NONE) return true
+        current.nav[direction]?.let { explicitTarget ->
+            return if (explicitTarget == NONE) true else registry.requestFocus(explicitTarget)
+        }
         val from = current.bounds
-        val target = registry.liveNodes()
-            .filter { it !== current && isReachable(registry, direction, it, from, current) }
-            .map { it to score(direction, from, it.bounds) }
-            .filter { it.second.isFinite() }
-            .minByOrNull { it.second }?.first ?: return false
-        return registry.requestFocus(preferred(registry, target, current).key)
+        var target: TvFocusNode? = null
+        var bestScore = Float.POSITIVE_INFINITY
+        registry.forEachLiveNode { candidate ->
+            if (candidate !== current && isReachable(registry, direction, candidate, from, current)) {
+                val candidateScore = score(direction, from, candidate.bounds)
+                // Strict comparison keeps the first registered candidate when scores tie, matching minByOrNull.
+                if (candidateScore.isFinite() && candidateScore < bestScore) {
+                    target = candidate
+                    bestScore = candidateScore
+                }
+            }
+        }
+        val bestTarget = target ?: return false
+        return registry.requestFocus(preferred(registry, bestTarget, current).key)
     }
 
     /** 进入新分区时优先回到该分区上次停留的元素（须仍可见）。 */

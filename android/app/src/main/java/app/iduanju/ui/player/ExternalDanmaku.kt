@@ -46,7 +46,7 @@ internal object ExternalDanmaku {
     }
 
     fun parse(text: String): List<HGDanmaku> {
-        val t = text.trimStart('﻿', ' ', '\n', '\r', '\t')
+        val t = text.trimStart('\uFEFF', ' ', '\n', '\r', '\t')
         return (if (t.startsWith("{") || t.startsWith("[")) json(t) else xml(t)).filter { it.text.isNotBlank() && it.time in 0.0..MAX_TIME }.sortedBy { it.time }
     }
 

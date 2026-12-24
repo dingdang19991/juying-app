@@ -163,4 +163,44 @@ class PlayerChromeTest {
         assertEquals(1_800_400L, clock.pos)
         assertEquals(null, clock.activeSeekTargetMs(nowMs = 6_500L))
     }
+
+    @Test
+    fun episodeCacheIdentitySeparatesPlaybackLines() {
+        val episodeId = "episode-42"
+
+        assertEquals(episodeId, EpisodeCache.cacheId(episodeId))
+        assertEquals(episodeId, EpisodeCache.cacheId(episodeId, ""))
+        assertTrue(EpisodeCache.cacheId(episodeId, "line-a") != EpisodeCache.cacheId(episodeId, "line-b"))
+        assertEquals(EpisodeCache.cacheId(episodeId, "line-a"), EpisodeCache.cacheId(episodeId, "line-a"))
+    }
+
+    @Test
+    fun mobileAndTvShareShortTransitionLoadingGate() {
+        assertFalse(shouldShowEpisodeSwitchLoading(waiting = true, episodeSwitching = true, handoffAvailable = false, graceElapsed = false))
+        assertFalse(shouldShowEpisodeSwitchLoading(waiting = true, episodeSwitching = true, handoffAvailable = true, graceElapsed = true))
+        assertTrue(shouldShowEpisodeSwitchLoading(waiting = true, episodeSwitching = true, handoffAvailable = false, graceElapsed = true))
+        assertFalse(shouldShowEpisodeSwitchLoading(waiting = false, episodeSwitching = true, handoffAvailable = false, graceElapsed = true))
+        assertTrue(shouldShowEpisodeSwitchLoading(waiting = true, episodeSwitching = false, handoffAvailable = false, graceElapsed = false))
+    }
+
+    @Test
+    fun doubleTapSeekSettingControlsOnlyEnabledVideoSideSeeks() {
+        assertEquals(PlayerDoubleTapAction.Ignore, playerDoubleTapAction(20f, 300f, live = false, enabled = false))
+        assertEquals(PlayerDoubleTapAction.Ignore, playerDoubleTapAction(280f, 300f, live = false, enabled = false))
+        assertEquals(PlayerDoubleTapAction.SeekBackward, playerDoubleTapAction(20f, 300f, live = false, enabled = true))
+        assertEquals(PlayerDoubleTapAction.SeekForward, playerDoubleTapAction(280f, 300f, live = false, enabled = true))
+        assertEquals(PlayerDoubleTapAction.TogglePlayback, playerDoubleTapAction(150f, 300f, live = false, enabled = false))
+        assertEquals(PlayerDoubleTapAction.TogglePlayback, playerDoubleTapAction(20f, 300f, live = true, enabled = false))
+        assertFalse(shouldShowPlayerSeekButtons(live = false, enabled = false))
+        assertTrue(shouldShowPlayerSeekButtons(live = false, enabled = true))
+        assertFalse(shouldShowPlayerSeekButtons(live = true, enabled = true))
+    }
+
+    @Test
+    fun completeEpisodePrefetchStartsNearTheEndWithHealthyCurrentBuffer() {
+        assertFalse(canStartCompleteEpisodePrefetch(durationMs = 120_000L, positionMs = 0L, isBuffering = false, bufferedAheadMs = 12_000L))
+        assertFalse(canStartCompleteEpisodePrefetch(durationMs = 60_000L, positionMs = 35_000L, isBuffering = true, bufferedAheadMs = 12_000L))
+        assertFalse(canStartCompleteEpisodePrefetch(durationMs = 60_000L, positionMs = 35_000L, isBuffering = false, bufferedAheadMs = 11_999L))
+        assertTrue(canStartCompleteEpisodePrefetch(durationMs = 60_000L, positionMs = 35_000L, isBuffering = false, bufferedAheadMs = 12_000L))
+    }
 }

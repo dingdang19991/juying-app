@@ -137,12 +137,19 @@ private fun FilterGrid(items: List<HGSeries>, error: String?, onOpen: (String) -
         val gap = TvDimens.spaceLg
         val columns = floor((maxWidth + gap) / (TvDimens.posterWidth + gap)).toInt().coerceIn(1, GRID_COLUMNS)
         Column(verticalArrangement = Arrangement.spacedBy(TvDimens.spaceXl)) {
-            items.chunked(columns).forEach { rowItems ->
+            val rowCount = (items.size + columns - 1) / columns
+            repeat(rowCount) { rowIndex ->
                 Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    rowItems.forEach { s -> TvPosterCard(s, key = "discover:grid:${s.seriesId}", onClick = { onOpen(s.seriesId) }, zone = "discover:grid") }
+                    repeat(columns) { columnIndex ->
+                        val itemIndex = rowIndex * columns + columnIndex
+                        if (itemIndex < items.size) {
+                            val series = items[itemIndex]
+                            TvPosterCard(series, key = "discover:grid:${series.seriesId}", onClick = { onOpen(series.seriesId) }, zone = "discover:grid")
+                        }
+                    }
                 }
             }
         }

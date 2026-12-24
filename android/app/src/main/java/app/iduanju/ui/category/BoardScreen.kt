@@ -139,7 +139,7 @@ fun BoardScreen(board: BoardSpec, onBack: () -> Unit, onOpenDetail: (String) -> 
     }
 
     val collapseRangePx = with(density) { 64.dp.toPx() }.coerceAtLeast(1f)
-    val collapseProgress by remember(collapseRangePx) {
+    val collapseProgressState = remember(collapseRangePx) {
         derivedStateOf {
             if (grid.firstVisibleItemIndex > 0) 1f
             else (grid.firstVisibleItemScrollOffset / collapseRangePx).coerceIn(0f, 1f)
@@ -152,7 +152,6 @@ fun BoardScreen(board: BoardSpec, onBack: () -> Unit, onOpenDetail: (String) -> 
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val full: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
     val haze = remember { HazeState() }
-    val backCorner = if (reduceMotion) 0.dp else (24.dp * predictiveBackProgress.value)
 
     Box(
         Modifier
@@ -164,7 +163,7 @@ fun BoardScreen(board: BoardSpec, onBack: () -> Unit, onOpenDetail: (String) -> 
                     scaleX = s
                     scaleY = s
                     translationX = size.width * 0.06f * backP
-                    shape = RoundedCornerShape(backCorner)
+                    shape = RoundedCornerShape(24.dp * backP)
                     clip = true
                 }
             }
@@ -193,7 +192,7 @@ fun BoardScreen(board: BoardSpec, onBack: () -> Unit, onOpenDetail: (String) -> 
                         .semantics { heading() }
                         .graphicsLayer {
                             if (!reduceMotion) {
-                                val t = collapseProgress
+                                val t = collapseProgressState.value
                                 val s = 1f - 0.16f * t
                                 transformOrigin = TransformOrigin(0f, 0.5f)
                                 scaleX = s
@@ -225,16 +224,18 @@ fun BoardScreen(board: BoardSpec, onBack: () -> Unit, onOpenDetail: (String) -> 
             }
         }
 
-        val navTitleAlpha = if (reduceMotion) {
-            if (pinned) 1f else 0f
-        } else {
-            ((collapseProgress - 0.45f) / 0.45f).coerceIn(0f, 1f)
+        val navTitleAlphaState = if (reduceMotion) null else {
+            remember(collapseProgressState) {
+                derivedStateOf { ((collapseProgressState.value - 0.45f) / 0.45f).coerceIn(0f, 1f) }
+            }
         }
+        val navTitleAlpha = if (reduceMotion && pinned) 1f else 0f
         Box(Modifier.fillMaxWidth().dsPinned(pinned, haze)) {
             DSNavBar(
                 title = board.title,
                 modifier = Modifier.statusBarsPadding().padding(bottom = 6.dp),
                 titleAlpha = navTitleAlpha,
+                titleAlphaState = navTitleAlphaState,
                 leading = {
                     GlassIconButton(
                         Icons.AutoMirrored.Rounded.ArrowBackIos,

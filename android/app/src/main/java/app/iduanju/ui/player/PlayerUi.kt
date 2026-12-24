@@ -30,6 +30,8 @@ internal class PlayerUi(private val ctx: Context) {
         private set
     var fill by mutableStateOf(PlayerPrefs.getFillMode(ctx))
         private set
+    var doubleTapSeek by mutableStateOf(PlayerPrefs.getDoubleTapSeek(ctx))
+        private set
     var padDrawerOpen by mutableStateOf(true)
     var showTech by mutableStateOf(false)
     /** Landscape live: the channel drawer on the right edge. */

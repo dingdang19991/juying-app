@@ -147,11 +147,11 @@ internal fun TopBar(
 
 /** −10 s · play / pause · +10 s (live: previous channel · play / pause · next channel). */
 @Composable
-internal fun CenterTransport(session: PlayerSession, dims: PlayerDimens, visible: Boolean, backdrop: GlassBackdropState?, modifier: Modifier) {
+internal fun CenterTransport(session: PlayerSession, dims: PlayerDimens, visible: Boolean, showSeekButtons: Boolean, backdrop: GlassBackdropState?, modifier: Modifier) {
     AnimatedVisibility(visible, modifier, enter = Motion.modalEnter, exit = Motion.modalExit) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (dims.tablet) 84.dp else 52.dp)) {
             if (session.live) CircleBtn(Icons.Filled.SkipPrevious, "上一个频道", session.hasPrev, dims.side, dims.side * 0.52f) { session.prev() }
-            else CircleBtn(Icons.Filled.Replay10, "后退10秒", true, dims.side, dims.side * 0.52f) { session.seekBy(-10_000L) }
+            else if (showSeekButtons) CircleBtn(Icons.Filled.Replay10, "后退10秒", true, dims.side, dims.side * 0.52f) { session.seekBy(-10_000L) }
             Box(
                 Modifier.size(dims.main)
                     .clip(CircleShape)
@@ -163,7 +163,7 @@ internal fun CenterTransport(session: PlayerSession, dims: PlayerDimens, visible
                 Crossfade(session.playing, label = "pp") { p -> Icon(if (p) Icons.Filled.Pause else Icons.Filled.PlayArrow, null, tint = Color.White, modifier = Modifier.size(dims.main * 0.46f)) }
             }
             if (session.live) CircleBtn(Icons.Filled.SkipNext, "下一个频道", session.hasNext, dims.side, dims.side * 0.52f) { session.next() }
-            else CircleBtn(Icons.Filled.Forward10, "前进10秒", true, dims.side, dims.side * 0.52f) { session.seekBy(10_000L) }
+            else if (showSeekButtons) CircleBtn(Icons.Filled.Forward10, "前进10秒", true, dims.side, dims.side * 0.52f) { session.seekBy(10_000L) }
         }
     }
 }
@@ -443,14 +443,21 @@ private fun LinePill(session: PlayerSession, enabled: Boolean, onClick: () -> Un
 /** Loading caption, error card, 2× badge and the short hint. */
 @Composable
 internal fun BoxScope.PlayerStatus(session: PlayerSession, backdrop: GlassBackdropState?) {
-    val waiting = session.error == null && session.status.isEmpty() && session.handoff == null && (session.buffering || !session.firstFrame)
+    val waiting = session.error == null && session.handoff == null && (session.buffering || !session.firstFrame)
+    val switching = session.episodeSwitching
     var slow by remember { mutableStateOf(false) }
-    // Short grace period so locally cached instant switches never flash a spinner.
-    LaunchedEffect(waiting) { slow = false; if (waiting) { kotlinx.coroutines.delay(280); slow = true } }
+    // Short grace period so locally cached episode switches never flash a spinner or a loading caption.
+    LaunchedEffect(waiting, switching) { slow = false; if (waiting && switching) { kotlinx.coroutines.delay(280); slow = true } }
+    val showLoading = shouldShowEpisodeSwitchLoading(
+        waiting = waiting,
+        episodeSwitching = switching,
+        handoffAvailable = session.handoff != null,
+        graceElapsed = slow,
+    )
     val text = when {
         session.error != null -> ""
-        session.status.isNotEmpty() -> session.status
-        waiting && slow -> if (!session.firstFrame) (if (session.live) "正在连接…" else "正在加载视频…") else "正在缓冲…"
+        session.status.isNotEmpty() && !switching -> session.status
+        showLoading -> if (!session.firstFrame) (if (session.live) "正在连接…" else "正在加载视频…") else "正在缓冲…"
         else -> ""
     }
     AnimatedVisibility(text.isNotEmpty(), Modifier.align(Alignment.Center), enter = Motion.modalEnter, exit = Motion.modalExit) {

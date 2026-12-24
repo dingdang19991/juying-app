@@ -13,8 +13,8 @@ android {
         applicationId = "app.juying.android"
         minSdk = MIN_SDK_VERSION
         targetSdk = 35
-        versionCode = 101
-        versionName = "1.0.1"
+        versionCode = 102
+        versionName = "1.0.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     val localKeystore = rootProject.file("../local-plugins/iduanju-local.jks")
@@ -58,11 +58,8 @@ android {
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { buildConfig = true; compose = true }
     lint {
-        // lifecycle 2.9.x lint detector crashes under AGP 8.7.3 Kotlin Analysis API
+        // This detector crashes with the Lifecycle 2.9.x lint checks on AGP 8.7.3.
         disable += "NullSafeMutableLiveData"
-        // minSdk 21 起 lintVital 对工程自带的 org.json 报 DuplicatePlatformClasses（APK 内的类优先于平台，运行时无影响），
-        // 连同两条已在版本判断之后的常量内联警告一起记入基线；新增的问题仍会报出
-        baseline = file("lint-baseline.xml")
     }
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
 }
@@ -107,6 +104,7 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
     androidTestImplementation(platform("androidx.compose:compose-bom:2024.12.01"))
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")

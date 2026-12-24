@@ -1,5 +1,6 @@
 package app.iduanju.ui.tv
 
+import android.annotation.SuppressLint
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.WindowManager
@@ -32,6 +33,7 @@ private const val AUTO_SYNC_START_DELAY_MS = 2_200L
 class TvActivity : ComponentActivity() {
     internal var onBackKey: ((androidx.compose.ui.input.key.KeyEvent) -> Unit)? = null
 
+    @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val handleBackKey = onBackKey
         if (handleBackKey == null) return super.dispatchKeyEvent(event)

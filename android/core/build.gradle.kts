@@ -2,10 +2,11 @@ plugins { id("org.jetbrains.kotlin.jvm") }
 kotlin { jvmToolchain(21) }
 dependencies {
     api("com.squareup.okhttp3:okhttp:4.12.0")
-    api("org.json:json:20240303")
+    compileOnly("org.json:json:20240303")
     api("org.jsoup:jsoup:1.18.3")
     api("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
 }
 tasks.test {

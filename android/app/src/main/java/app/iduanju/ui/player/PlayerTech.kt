@@ -126,7 +126,8 @@ internal class EnhanceState(private val ctx: Context, private val session: Playe
     // One persistent GlEffect; only installed while GPU sharpen or SDR→HDR is on, so default playback stays on the
     // direct hardware surface (avoids VideoFrameProcessor black screens on some SoCs and its start-up cost).
     val effect = VideoEnhanceEffect(level, sdrToHdr)
-    private val installer = VideoEnhancer(session.player, effect)
+    private var installedPlayer = session.player
+    private var installer = VideoEnhancer(installedPlayer, effect)
 
     val enhanceOn: Boolean get() = level > 0 && !failed
     val hdrOn: Boolean get() = sdrToHdr && !failed && !session.nativeHdr
@@ -138,7 +139,16 @@ internal class EnhanceState(private val ctx: Context, private val session: Playe
         syncWindowAndFallback(activity, textureView, effect, session.nativeHdr)
     }
 
-    fun install() = installer.install(wanted, session.live)
+    private fun activeInstaller(): VideoEnhancer {
+        val current = session.player
+        if (current !== installedPlayer) {
+            installedPlayer = current
+            installer = VideoEnhancer(current, effect)
+        }
+        return installer
+    }
+
+    fun install() = activeInstaller().install(wanted, session.live)
 
     fun onFailure(): Boolean {
         if (failed) return false
@@ -150,7 +160,7 @@ internal class EnhanceState(private val ctx: Context, private val session: Playe
         effect.sdrToHdr = false
         PlayerPrefs.setEnhanceLevel(ctx, 0)
         PlayerPrefs.setSdrToHdr(ctx, false)
-        installer.install(false, session.live)
+        activeInstaller().install(false, session.live)
         return true
     }
 

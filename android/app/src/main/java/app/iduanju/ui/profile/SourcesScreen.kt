@@ -84,6 +84,7 @@ fun SourcesScreen(onBack: () -> Unit) {
         mutableFloatStateOf(PlayerPrefs.getSpeed(ctx))
     }
     var autoNext by remember { mutableStateOf(PlayerPrefs.getAutoNext(ctx)) }
+    var doubleTapSeek by remember { mutableStateOf(PlayerPrefs.getDoubleTapSeek(ctx)) }
     var autoContinueNextDrama by remember { mutableStateOf(PlayerPrefs.getAutoContinueNextDrama(ctx)) }
     var backgroundPlay by remember { mutableStateOf(PlayerPrefs.getBackgroundPlay(ctx)) }
     var danmakuOn by remember { mutableStateOf(PlayerPrefs.getDanmaku(ctx)) }
@@ -261,6 +262,11 @@ fun SourcesScreen(onBack: () -> Unit) {
                         PlayerPrefs.setSpeed(ctx, v)
                     },
                 )
+            }
+            RowDivider()
+            SwitchRow("双击快进/快退", ProfileIcons.play, "开启后双击画面两侧可快退/快进 10 秒，并显示播放器前进/后退按钮", doubleTapSeek) {
+                doubleTapSeek = it
+                PlayerPrefs.setDoubleTapSeek(ctx, it)
             }
             RowDivider()
             SwitchRow("自动连播下一集", ProfileIcons.play, "当前剧集播完后自动切至下一集", autoNext) {
