@@ -49,7 +49,6 @@ class VideoQueueSession(val player: ExoPlayer, val detail: HGSeriesDetail, val i
 private const val FULL_EPISODE_PREFETCH_LEAD_MS = 90_000L
 private const val FULL_EPISODE_PREFETCH_MIN_BUFFER_AHEAD_MS = 12_000L
 private const val NEXT_MEDIA_ITEM_PRELOAD_US = 15_000_000L
-private const val SEAMLESS_PLAYER_SWITCH_LEAD_MS = 1_000L
 private const val NEXT_SIDECAR_WARM_BUFFER_MS = 5_000L
 private const val NEXT_SIDECAR_WARM_TIMEOUT_MS = 8_000L
 private const val NEXT_PREFETCH_RETRY_COUNT = 4
@@ -1533,16 +1532,6 @@ class PlayerSession internal constructor(
         pendingAutoTransition = null
     }
 
-    private fun maybeSwitchToPreparedNext() {
-        if (!autoNext || sleepMode == -1 || live || queued || fixture) return
-        val prepared = preparedNextEpisode ?: return
-        val sidecar = nextPlayer ?: return
-        if (!nextPlayerRenderedFirstFrame || !hasWarmSidecarBuffer(sidecar) || prepared.index != epIndex + 1) return
-        val durationMs = clock.dur.takeIf { it > 0L } ?: player.duration.takeIf { it > 0L } ?: return
-        if (durationMs - player.currentPosition > SEAMLESS_PLAYER_SWITCH_LEAD_MS) return
-        switchToPreparedNext(Player.MEDIA_ITEM_TRANSITION_REASON_AUTO)
-    }
-
     /**
      * If the current item reaches its exact end before the sidecar has its safety buffer, keep
      * the last decoded frame and wait for the sidecar instead of opening the next episode from
@@ -2060,7 +2049,6 @@ class PlayerSession internal constructor(
                 frameShown()
             }
             if (isPlaying) {
-                maybeSwitchToPreparedNext()
                 watchedMs[0] += 250L
                 if (firstFrame) { refill(); watchRendering() }
             }

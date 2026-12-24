@@ -166,6 +166,8 @@ class PlayerSessionPlaylistTest {
 
         val session = sessionRef.get()!!
         val initialPlayer = session.player
+        val oldPlayerStateAtHandoff = AtomicInteger(Player.STATE_IDLE)
+        val oldPlayerRemainingMsAtHandoff = java.util.concurrent.atomic.AtomicLong(-1L)
         try {
             assertTrue("fixture did not reach the first frame", waitUntil(instrumentation, 20_000L) {
                 session.firstFrame && session.player.playbackState == Player.STATE_READY
@@ -179,8 +181,19 @@ class PlayerSessionPlaylistTest {
             instrumentation.runOnMainSync { session.player.setPlaybackSpeed(4f) }
 
             assertTrue("the session did not advance its episode index", waitUntil(instrumentation, 30_000L) {
-                session.epIndex == 1 && session.episode?.vid == "fixture-2"
+                val advanced = session.epIndex == 1 && session.episode?.vid == "fixture-2"
+                if (advanced && session.player !== initialPlayer && oldPlayerRemainingMsAtHandoff.get() < 0L) {
+                    oldPlayerStateAtHandoff.set(initialPlayer.playbackState)
+                    val durationMs = initialPlayer.duration
+                    if (durationMs > 0L) oldPlayerRemainingMsAtHandoff.set(durationMs - initialPlayer.currentPosition)
+                }
+                advanced
             })
+            assertEquals("the previous episode was switched away before it ended", Player.STATE_ENDED, oldPlayerStateAtHandoff.get())
+            assertTrue(
+                "the previous episode ended ${oldPlayerRemainingMsAtHandoff.get()}ms before its reported duration",
+                oldPlayerRemainingMsAtHandoff.get() in -250L..250L,
+            )
             assertTrue("the session did not switch to the pre-rolled player", session.player !== initialPlayer)
             instrumentation.runOnMainSync {
                 assertTrue("the hidden promoted player was not pre-playing", session.player.isPlaying)
