@@ -30,8 +30,7 @@
     <td align="center"><img src="docs/screenshots/mobile-player.png" width="480" alt="手机版横屏视频播放界面"><br><sub>横屏播放与播放控制</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/mobile-settings.png" width="260" alt="手机版设置"><br><sub>设置</sub></td>
-    <td></td>
+    <td align="center" colspan="2"><img src="docs/screenshots/mobile-settings.png" width="260" alt="手机版设置"><br><sub>设置</sub></td>
   </tr>
 </table>
 
@@ -47,8 +46,7 @@
     <td align="center"><img src="docs/screenshots/tv-detail.png" width="480" alt="电视版短剧详情与选集"><br><sub>短剧详情与选集</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/tv-player.png" width="480" alt="电视版视频播放"><br><sub>视频播放</sub></td>
-    <td></td>
+    <td align="center" colspan="2"><img src="docs/screenshots/tv-player.png" width="480" alt="电视版视频播放"><br><sub>视频播放</sub></td>
   </tr>
 </table>
 
