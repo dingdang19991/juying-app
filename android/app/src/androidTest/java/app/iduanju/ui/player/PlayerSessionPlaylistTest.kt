@@ -201,10 +201,18 @@ class PlayerSessionPlaylistTest {
                 assertTrue("the old surface was retired before the promoted slot attached", session.isRetiredVideoSurface(initialPlayer))
                 assertTrue("the previous surface was not kept visible during promotion", session.isVideoSurfaceVisible(initialPlayer))
                 assertFalse("the promoted sidecar became visible before its frame handoff", session.isVideoSurfaceVisible(session.player))
+                val previousView = android.view.View(context)
+                val nextView = android.view.View(context).apply { alpha = 0f }
+                session.onPlaybackSurfaceCreated(initialPlayer, previousView)
+                session.onPlaybackSurfaceCreated(session.player, nextView)
                 session.onPlaybackSurfaceAttached(session.player, visible = false)
                 assertTrue("the promoted player did not remain in playback after attachment", session.player.isPlaying)
                 assertEquals("the promoted player became audible before its frame was presented", 0f, session.player.volume)
                 session.onPlaybackSurfaceFramePresented(session.player)
+                assertEquals("the old layer still covers the new picture", 0f, previousView.alpha)
+                assertEquals("the promoted layer is transparent", 1f, nextView.alpha)
+                session.onPlaybackSurfaceReleased(initialPlayer)
+                session.onPlaybackSurfaceReleased(session.player)
                 assertFalse("the previous surface stayed visible after promotion", session.isVideoSurfaceVisible(initialPlayer))
                 assertTrue("the promoted sidecar did not become visible after its frame handoff", session.isVideoSurfaceVisible(session.player))
                 assertTrue("the promoted player audio was not restored after its frame was presented", session.player.volume > 0f)
@@ -217,6 +225,183 @@ class PlayerSessionPlaylistTest {
             }
             scope.cancel()
             app.library.clearHistory()
+            PlayerPrefs.setAutoNext(context, oldAutoNext)
+            app.settings.prefetchEnabled = oldPrefetch
+        }
+    }
+
+    @Test
+    fun disabledPrefetchStartsNextEpisodeImmediatelyAtEnd() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val settings = IdjApp.instance.settings
+        TvFixture.install()
+        val oldAutoNext = PlayerPrefs.getAutoNext(context)
+        val oldPrefetch = settings.prefetchEnabled
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        lateinit var session: PlayerSession
+        try {
+            PlayerPrefs.setAutoNext(context, true)
+            settings.prefetchEnabled = false
+            instrumentation.runOnMainSync {
+                session = PlayerSession(context, PlayerFixture.COLOR_BARS, 0, null, scope)
+                session.start()
+            }
+            assertTrue(waitUntil(instrumentation, 15_000L) { session.player.isPlaying && session.player.duration > 0 })
+            instrumentation.runOnMainSync { session.player.seekTo(session.player.duration) }
+            assertTrue("waited for a disabled prefetch", waitUntil(instrumentation, 3_000L) { session.epIndex == 1 })
+        } finally {
+            instrumentation.runOnMainSync { session.release() }
+            scope.cancel()
+            PlayerPrefs.setAutoNext(context, oldAutoNext)
+            settings.prefetchEnabled = oldPrefetch
+        }
+    }
+
+    @Test
+    fun changingLinesDiscardsThePreviousLinesWarmPlayer() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val app = IdjApp.instance
+        TvFixture.install()
+        val series = TvFixture.seriesId(4)
+        val oldLine = app.library.preferredLine(series)
+        val oldPrefetch = app.settings.prefetchEnabled
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        lateinit var session: PlayerSession
+        try {
+            app.settings.prefetchEnabled = true
+            instrumentation.runOnMainSync {
+                session = PlayerSession(context, series, 1, null, scope)
+                session.start()
+            }
+            assertTrue("main line did not warm its next episode", waitUntil(instrumentation, 15_000L) {
+                session.hasPreparedNextEpisode
+            })
+            instrumentation.runOnMainSync {
+                // The new line uses a single-player pipeline, then both surfaces become available.
+                session.canUsePreparedNextPlayer = { false }
+                session.selectLine(1)
+            }
+            assertTrue("backup line did not queue episode 49", waitUntil(instrumentation, 10_000L) {
+                session.player.isPlaying && session.player.hasNextMediaItem()
+            })
+            instrumentation.runOnMainSync {
+                session.canUsePreparedNextPlayer = { true }
+                session.next()
+                assertEquals("fixture-backup-49", session.episode?.vid)
+                assertEquals("ep:1:1:fixture-backup-49", session.player.currentMediaItem?.mediaId)
+            }
+        } finally {
+            instrumentation.runOnMainSync { session.release() }
+            scope.cancel()
+            app.library.setPreferredLine(series, oldLine)
+            app.settings.prefetchEnabled = oldPrefetch
+        }
+    }
+
+    @Test
+    fun sleepAfterEpisodePausesOnlyOnceWithAQueuedSuccessor() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val app = IdjApp.instance
+        TvFixture.install()
+        val oldAutoNext = PlayerPrefs.getAutoNext(context)
+        val oldPrefetch = app.settings.prefetchEnabled
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        lateinit var session: PlayerSession
+        try {
+            PlayerPrefs.setAutoNext(context, true)
+            app.settings.prefetchEnabled = true
+            instrumentation.runOnMainSync {
+                session = PlayerSession(context, PlayerFixture.COLOR_BARS, 0, null, scope)
+                session.canUsePreparedNextPlayer = { false }
+                session.start()
+            }
+            val player = session.player
+            assertTrue(waitUntil(instrumentation, 15_000L) {
+                player.isPlaying && player.duration > 2_000L && player.hasNextMediaItem()
+            })
+            instrumentation.runOnMainSync {
+                session.setSleep(-1)
+                player.seekTo(player.duration - 1_500L)
+            }
+            assertTrue("the sleep timer did not pause", waitUntil(instrumentation, 8_000L) { !player.playWhenReady })
+            instrumentation.runOnMainSync {
+                assertEquals(0, session.epIndex)
+                assertEquals("the one-shot timer stayed active", 0, session.sleepMode)
+                session.next()
+            }
+            assertTrue("automatic prefetch did not resume", waitUntil(instrumentation, 8_000L) {
+                session.epIndex == 1 && player.isPlaying && !player.pauseAtEndOfMediaItems && player.hasNextMediaItem()
+            })
+        } finally {
+            instrumentation.runOnMainSync { session.release() }
+            scope.cancel()
+            PlayerPrefs.setAutoNext(context, oldAutoNext)
+            app.settings.prefetchEnabled = oldPrefetch
+        }
+    }
+
+    @Test
+    fun singlePlayerAutoNextKeepsQueueAndEpisodeInSync() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val app = IdjApp.instance
+        TvFixture.install()
+        val oldAutoNext = PlayerPrefs.getAutoNext(context)
+        val oldPrefetch = app.settings.prefetchEnabled
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        lateinit var session: PlayerSession
+        var continuousTransitions = 0
+        var durationAtTransition = 0L
+        try {
+            PlayerPrefs.setAutoNext(context, true)
+            app.settings.prefetchEnabled = true
+            instrumentation.runOnMainSync {
+                session = PlayerSession(context, PlayerFixture.COLOR_BARS, 0, null, scope)
+                session.canUsePreparedNextPlayer = { false }
+                session.start()
+                // Observe the UI state in the transition callback, before polling can restore it.
+                session.player.addListener(object : Player.Listener {
+                    override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                        if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) return
+                        durationAtTransition = session.clock.dur
+                        if (session.firstFrame && !session.episodeSwitching && session.handoff == null && !session.shade) {
+                            continuousTransitions++
+                        }
+                    }
+                })
+            }
+            val player = session.player
+            for (index in 1..2) {
+                assertTrue("episode $index never queued its successor", waitUntil(instrumentation, 15_000L) {
+                    session.firstFrame && player.isPlaying && player.duration > 2_000L && player.mediaItemCount == 2
+                })
+                val expectedVid = "fixture-${index + 1}"
+                val asset = java.io.File(context.cacheDir, PlayerFixture.videoAsset)
+                EpisodeCache.cacheFirstFrame(expectedVid, asset.absolutePath, TvFixture.PRIMARY_LINE_ID)
+                instrumentation.runOnMainSync {
+                    assertTrue("missing cached preview", session.cachedFirstFrame(index) != null)
+                    // Seek within the current item and let Media3 cross the boundary itself.
+                    player.seekTo(player.duration - 1_500L)
+                }
+                assertTrue("player never reached $expectedVid", waitUntil(instrumentation, 10_000L) {
+                    player.currentMediaItem?.mediaId == "ep:0:$index:$expectedVid" && player.isPlaying
+                })
+                instrumentation.runOnMainSync {
+                    assertTrue(session.player === player)
+                    assertEquals(index, session.epIndex)
+                    assertEquals(expectedVid, session.episode?.vid)
+                    assertTrue(session.lastTransitionSeamless)
+                    assertEquals(0, player.currentMediaItemIndex)
+                    assertEquals("the duration reset at the boundary", player.duration, durationAtTransition)
+                    assertEquals("the playing surface was covered or marked as loading", index, continuousTransitions)
+                }
+            }
+        } finally {
+            instrumentation.runOnMainSync { session.release() }
+            scope.cancel()
             PlayerPrefs.setAutoNext(context, oldAutoNext)
             app.settings.prefetchEnabled = oldPrefetch
         }
@@ -336,8 +521,13 @@ class PlayerSessionPlaylistTest {
             assertTrue("pause-at-end was not enabled when auto next is off", waitUntil(instrumentation, 2_000L) {
                 session.player.pauseAtEndOfMediaItems
             })
-            instrumentation.runOnMainSync { session.player.setPlaybackSpeed(1f) }
-            SystemClock.sleep(1_000L)
+            instrumentation.runOnMainSync {
+                session.player.setPlaybackSpeed(1f)
+                session.player.seekTo(session.player.duration - 1_000L)
+            }
+            assertTrue("the current episode never paused", waitUntil(instrumentation, 8_000L) {
+                !session.player.playWhenReady || session.player.playbackState == Player.STATE_ENDED
+            })
             assertEquals("the player auto-started the next episode with auto next disabled", 0, session.epIndex)
             instrumentation.runOnMainSync { session.next() }
             assertTrue("the manually selected episode did not start", waitUntil(instrumentation, 5_000L) {
@@ -345,6 +535,18 @@ class PlayerSessionPlaylistTest {
                 session.onPlaybackSurfaceFramePresented(session.player)
                 session.epIndex == 1 && session.episode?.vid == "fixture-2" && session.player.isPlaying
             })
+            instrumentation.runOnMainSync {
+                session.canUsePreparedNextPlayer = { false }
+                session.onPlaybackPipelineChanged()
+            }
+            assertTrue("episode 3 was not queued", waitUntil(instrumentation, 8_000L) {
+                session.player.hasNextMediaItem() && session.player.duration > 1_000L
+            })
+            instrumentation.runOnMainSync { session.player.seekTo(session.player.duration - 1_000L) }
+            assertTrue("manual advance lost the pause setting", waitUntil(instrumentation, 8_000L) {
+                !session.player.playWhenReady || session.epIndex != 1
+            })
+            assertEquals("the promoted player ignored auto next being disabled", 1, session.epIndex)
         } finally {
             instrumentation.runOnMainSync {
                 session.release()

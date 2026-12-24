@@ -1,28 +1,19 @@
 package app.iduanju.core.hongguo
 
 import app.iduanju.core.util.Bytes
-import app.iduanju.core.util.GoURL
 import app.iduanju.core.util.J
 import app.iduanju.core.util.ProviderException
-import app.iduanju.core.util.u
 import okhttp3.CookieJar
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.io.File
-import java.net.InetSocketAddress
 import java.net.Proxy
-import java.security.MessageDigest
-import java.util.concurrent.Callable
 import java.util.concurrent.TimeUnit
 import java.util.zip.GZIPOutputStream
 import java.io.ByteArrayOutputStream
-import javax.crypto.Cipher
-import javax.crypto.spec.IvParameterSpec
-import javax.crypto.spec.SecretKeySpec
 
 /**
  * Direct-to-upstream port of iOS HongguoClient (rank / detail / resolve).

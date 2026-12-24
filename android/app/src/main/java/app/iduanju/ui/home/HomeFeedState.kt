@@ -45,16 +45,6 @@ class HomeFeedState : ViewModel() {
         }
     }
 
-    /** 页面当前选中的子榜下标：沿用手机端的 HomeSubSel / PluginEditorialCache 状态。 */
-    internal fun selectedTabIndex(page: HomePageRef, tabs: List<HomeFeedTab>): Int {
-        val raw = when (val target = page.target) {
-            is HomeSource -> HomeSubSel.map[target.label]
-            is PluginStore.Installed -> PluginEditorialCache.selectedTab[target.id]
-            else -> null
-        }
-        return (raw ?: 0).coerceIn(0, (tabs.size - 1).coerceAtLeast(0))
-    }
-
     internal fun selectTab(page: HomePageRef, tabs: List<HomeFeedTab>, index: Int) {
         val safe = index.coerceIn(0, (tabs.size - 1).coerceAtLeast(0))
         when (val target = page.target) {

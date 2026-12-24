@@ -1,10 +1,5 @@
 package app.iduanju.ui.profile
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -40,13 +35,11 @@ import app.iduanju.core.playback.PrefetchSettings
 import app.iduanju.data.BottomTabPrefs
 import app.iduanju.ui.LocalNavigate
 import app.iduanju.ui.components.ButtonTone
-import app.iduanju.ui.components.DS
 import app.iduanju.ui.components.GlassButton
 import app.iduanju.ui.components.GlassConfirm
 import app.iduanju.ui.components.GlassDialog
 import app.iduanju.ui.components.GlassSlider
 import app.iduanju.ui.components.GlassTextField
-import app.iduanju.ui.components.Motion
 import app.iduanju.ui.components.rememberDeviceAuth
 import app.iduanju.ui.components.pressClick
 import app.iduanju.ui.components.rowClick

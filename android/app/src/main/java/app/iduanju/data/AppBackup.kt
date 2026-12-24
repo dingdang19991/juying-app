@@ -2,25 +2,8 @@ package app.iduanju.data
 
 import android.content.Context
 import android.util.Base64
-import app.iduanju.IdjApp
-import app.iduanju.core.hls.HLSAdFilter
-import app.iduanju.core.plugin.DomainRule
-import app.iduanju.core.plugin.PluginBundle
-import app.iduanju.core.plugin.PluginSubscription
-import app.iduanju.plugin.PluginStore
-import app.iduanju.ui.home.BoardCache
-import app.iduanju.ui.home.HomeCacheRevision
-import app.iduanju.ui.home.HomeFingerprint
-import app.iduanju.ui.home.HomeStateSnapshot
-import app.iduanju.ui.home.PluginEditorialCache
-import app.iduanju.ui.home.applyRestore
-import app.iduanju.ui.home.homeRefreshGate
-import app.iduanju.ui.home.toFingerprint
-import app.iduanju.ui.profile.invalidateActorRanking
-import app.iduanju.ui.search.clearSearchHotCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.File

@@ -206,9 +206,9 @@ private fun EntryFieldButton(session: TvTextEntrySession) {
 /** 密码显示为圆点；刚输入的最后一个字符短暂明文，方便核对。 */
 private fun shownText(session: TvTextEntrySession): String {
     if (!session.spec.isSecret || session.value.isEmpty()) return session.value
-    val chars = session.value.toList()
-    val last = if (session.isRevealing) chars.lastOrNull()?.toString() ?: "" else SECRET_DOT
-    return SECRET_DOT.repeat((chars.size - 1).coerceAtLeast(0)) + last
+    val value = session.value
+    val last = if (session.isRevealing) value.lastOrNull()?.toString() ?: "" else SECRET_DOT
+    return SECRET_DOT.repeat((value.length - 1).coerceAtLeast(0)) + last
 }
 
 /** 快捷片段（如 https://、.com），一次追加一整段。 */

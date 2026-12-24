@@ -6,7 +6,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -45,7 +44,6 @@ import app.iduanju.ui.tv.focus.RAIL_CATCH_ALL
 import app.iduanju.ui.tv.focus.TvFocusEngine
 import app.iduanju.ui.tv.focus.TvFocusRegistry
 import app.iduanju.ui.tv.focus.tvFocus
-import app.iduanju.ui.tv.theme.TvDimens
 
 private val RAIL_ZONE = "rail"
 private const val RAIL_FOCUS_WAIT_MS = 1_000L
@@ -214,18 +212,3 @@ private fun railTint(bright: Boolean, isCurrent: Boolean, transitioning: Boolean
 
 /** TV 顶部导航项焦点 key：rail:<route 去 tv- 前缀>。 */
 fun railKey(route: String): String = "rail:" + route.removePrefix("tv-")
-
-/** 按键提示（原型 .key-hint），只展示不聚焦，仅在一级页显示。 */
-@Composable
-fun TvKeyHint() {
-    val c = IdjThemeColors
-    Column(
-        Modifier.padding(start = TvDimens.railLeft, bottom = TvDimens.spaceSm),
-        horizontalAlignment = Alignment.Start,
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        listOf("方向 移动", "OK 确认", "返回 上级").forEach {
-            Text(it, color = c.text.copy(alpha = 0.56f), fontSize = 10.sp, lineHeight = 13.sp, maxLines = 1, softWrap = false)
-        }
-    }
-}

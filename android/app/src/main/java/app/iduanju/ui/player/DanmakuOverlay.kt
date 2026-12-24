@@ -558,6 +558,16 @@ private data class CarryOverComment(
     val colorArgb: Int,
 )
 
+private fun List<DanmakuLayout.Placed>.firstIndexAtOrAfter(stageTime: Double): Int {
+    var low = 0
+    var high = size
+    while (low < high) {
+        val mid = (low + high) ushr 1
+        if (this[mid].stageTime < stageTime) low = mid + 1 else high = mid
+    }
+    return low
+}
+
 private fun buildDanmakuLayout(
     raw: List<HGDanmaku>,
     blockWords: List<String>,
@@ -722,16 +732,17 @@ fun DanmakuOverlay(
             appliedTransitionSeq = transitionSeq
             if (lastTransitionSeamless) {
                 val curT = clockState.doubleValue
-                val combinedPlaced = ArrayList<DanmakuLayout.Placed>(carryOver.size + placed.size)
-                val colorLookup = HashMap<DanmakuLayout.Placed, Int>(carryOver.size + placed.size)
+                val combinedPlaced = ArrayList<DanmakuLayout.Placed>()
+                val colorLookup = HashMap<DanmakuLayout.Placed, Int>()
                 for (c in carryOver) {
                     if (curT - c.placed.stageTime in 0.0..<duration) {
                         combinedPlaced.add(c.placed)
                         colorLookup[c.placed] = c.colorArgb
                     }
                 }
-                for (idx in placed.indices) {
+                for (idx in placed.firstIndexAtOrAfter(curT - duration) until placed.size) {
                     val p = placed[idx]
+                    if (p.stageTime > curT) break
                     if (curT - p.stageTime in 0.0..<duration) {
                         combinedPlaced.add(p)
                         colorLookup[p] = colorArgb[idx]
@@ -828,8 +839,8 @@ fun DanmakuOverlay(
                         lastFrameNs = frameNs
                         val rate = player.playbackParameters.speed.toDouble().coerceAtLeast(0.1)
                         est += dt * rate
-                        // If ExoPlayer auto-transitioned (rawPos wrapped back to ~0) 1 frame before Compose updated stageOffset,
-                        // keep advancing monotonically via VSync dt until stageOffset catches up.
+                        // Keep the old playhead across frames until Compose applies the new episode offset.
+                        // Explicit seeks reset lastRawPos through discontinuitySeq above.
                         val wrappedBeforeOffset = rawPos + 1.5 < lastRawPos && rawStage < est - 1.0
                         if (!wrappedBeforeOffset) {
                             if (abs(rawStage - lastRawStage) > 0.001) {
@@ -839,8 +850,8 @@ fun DanmakuOverlay(
                             } else if (est > rawStage + 0.35) {
                                 est = rawStage + 0.35
                             }
+                            lastRawPos = rawPos
                         }
-                        lastRawPos = rawPos
                     }
                     clockState.doubleValue = est
                     // Drop expired carry-over comments once they have glided completely off the left edge.
@@ -861,14 +872,8 @@ fun DanmakuOverlay(
             while (isActive) {
                 val tNow = clockState.doubleValue
                 withContext(Dispatchers.Default) {
-                    var lo = 0
-                    var hi = placed.size
-                    while (lo < hi) {
-                        val m = (lo + hi) ushr 1
-                        if (placed[m].stageTime < tNow - 0.5) lo = m + 1 else hi = m
-                    }
                     var warmed = 0
-                    var idx = lo
+                    var idx = placed.firstIndexAtOrAfter(tNow - 0.5)
                     while (idx < placed.size && warmed < 24) {
                         val p = placed[idx]
                         if (p.stageTime > tNow + 2.5) break
@@ -949,13 +954,7 @@ fun DanmakuOverlay(
             }
 
             // 2. Draw current episode comments on the continuous virtual stage clock.
-            var lo = 0
-            var hi = placed.size
-            while (lo < hi) {
-                val m = (lo + hi) ushr 1
-                if (placed[m].stageTime < t - duration) lo = m + 1 else hi = m
-            }
-            var i = lo
+            var i = placed.firstIndexAtOrAfter(t - duration)
             while (i < placed.size) {
                 val idx = i
                 val p = placed[idx]

@@ -50,15 +50,6 @@ object BottomTabPrefs {
         else -> null
     }
 
-    fun keyForRoute(route: String): String? = when (route) {
-        "home" -> KEY_HOME
-        "category" -> KEY_DISCOVER
-        "library/history" -> KEY_HISTORY
-        "library/favorites" -> KEY_FAVORITES
-        "profile" -> KEY_PROFILE
-        else -> null
-    }
-
     fun orderedKeys(savedOrder: List<String>): List<String> {
         val visible = buildList {
             add(KEY_HOME)
@@ -587,7 +578,7 @@ class SettingsStore(ctx: Context) {
             if (t.startsWith("site:")) return t.removePrefix("site:")
             if (t.startsWith("builtin:")) return t.removePrefix("builtin:")
             if (t.startsWith("plugin:")) return t
-            if (t in setOf("hongguo", "channels", "manga")) return t
+            if (t == "hongguo" || t == "channels" || t == "manga") return t
             return "plugin:$t"
         }
     }

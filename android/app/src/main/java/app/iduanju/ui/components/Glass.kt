@@ -9,73 +9,26 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Cancel
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import app.iduanju.ui.theme.IdjThemeColors
 
 private val PillShape = RoundedCornerShape(percent = 50)
-private val RailShape = RoundedCornerShape(28.dp)
-
-/**
- * Shared search input state bridging the morphing bottom Liquid Glass search dock
- * and [app.iduanju.ui.search.SearchScreen].
- */
-@Stable
-class SearchDockState(initialQuery: String = "") {
-    var query by mutableStateOf(initialQuery)
-    var submitted by mutableStateOf(initialQuery.trim())
-    var submitVersion by mutableIntStateOf(if (initialQuery.isNotBlank()) 1 else 0)
-    var clearVersion by mutableIntStateOf(0)
-    /**
-     * true while the user is editing the query: the bottom dock hides and SearchScreen shows its own input bar at the
-     * top with 历史搜索 / 搜索建议 directly below it. false = the dock rests at the bottom as `[←] [🔍 搜索…]`.
-     */
-    var isTyping by mutableStateOf(false)
-
-    fun submit(q: String = query) {
-        val trimmed = q.trim()
-        if (trimmed.isEmpty()) return
-        query = trimmed
-        submitted = trimmed
-        submitVersion++
-        isTyping = false
-    }
-
-    /** Leave typing mode without searching: the dock shows the last submitted query again. */
-    fun cancelTyping() {
-        query = submitted
-        isTyping = false
-    }
-
-    fun clear() {
-        query = ""
-        submitted = ""
-        clearVersion++
-    }
-}
 
 /** Global glass material, switchable live from 我的 → 外观. */
 enum class GlassStyle(val label: String) { LIQUID("液态玻璃"), FROSTED("毛玻璃") }
@@ -117,9 +70,6 @@ object GlassStylePref {
     }
 }
 
-/** Linear blend from the 不透明 end ([low], strength 0) to the 通透 end ([high], strength 1). */
-private fun glassLerp(low: Float, high: Float, s: Float) = low + (high - low) * s
-
 /** Opacity multiplier for LIQUID capsule fills: 1 at the default 72 %, denser below, sheerer above. */
 private fun liquidFillScale(s: Float) = 1f + (0.72f - s) * 1.25f
 
@@ -155,14 +105,6 @@ fun Modifier.glassSurface(
     fallbackBase = base,
     fallbackAlpha = fallbackAlpha,
 )
-
-/** Tint floor of the tab bar and the rail. */
-@Composable
-fun dockVeil(): Float = if (IdjThemeColors.dark) 0.50f else 0.62f
-
-/** Unselected tab: stronger than secondary, as pictures move under the glass. */
-@Composable
-fun dockLabel(): Color = IdjThemeColors.text.copy(alpha = 0.76f)
 
 /**
  * Top->bottom specular rim of a Liquid Glass capsule. With [accent] the rim glows in that colour (selected chips).
@@ -265,197 +207,6 @@ fun GlassIconButton(
     }
 }
 
-@Composable
-fun GlassCapsule(
-    modifier: Modifier = Modifier,
-    backdrop: GlassBackdropState? = null,
-    contentPadding: PaddingValues = PaddingValues(6.dp),
-    content: @Composable RowScope.() -> Unit,
-) {
-    Row(
-        modifier
-            .glassSurface(shape = PillShape, backdrop = backdrop, shadowRadius = 18.dp)
-            .padding(contentPadding),
-        verticalAlignment = Alignment.CenterVertically,
-        content = content,
-    )
-}
-
-@Composable
-fun GlassTabBar(
-    selected: Int,
-    items: List<Pair<String, @Composable (Boolean) -> Unit>>,
-    onSelect: (Int) -> Unit,
-    backdrop: GlassBackdropState? = null,
-    modifier: Modifier = Modifier,
-    searchSelected: Boolean = false,
-    onSearch: (() -> Unit)? = null,
-    searchIcon: (@Composable (Boolean) -> Unit)? = null,
-    searchDockState: SearchDockState? = null,
-    onCloseSearch: () -> Unit = {},
-) {
-    val c = IdjThemeColors
-    val liquid = GlassStylePref.style == GlassStyle.LIQUID
-    val focusManager = LocalFocusManager.current
-    val hasSearch = onSearch != null && searchIcon != null
-    val morph by animateFloatAsState(
-        targetValue = if (hasSearch && searchSelected) 1f else 0f,
-        animationSpec = spring(dampingRatio = 0.78f, stiffness = 360f),
-        label = "dockMorph",
-    )
-
-    // The morphed dock never grabs focus / pops the keyboard by itself; tapping its capsule enters typing mode.
-    LaunchedEffect(searchSelected) { if (!searchSelected) focusManager.clearFocus() }
-
-    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        BoxWithConstraints(
-            Modifier.widthIn(max = 420.dp).fillMaxWidth().padding(horizontal = 16.dp),
-        ) {
-            val gap = 10.dp
-            val circleSize = 58.dp
-            val totalW = maxWidth
-            val expandedW = if (hasSearch) (totalW - gap - circleSize).coerceAtLeast(circleSize) else totalW
-            val t = morph.coerceIn(0f, 1f)
-            val leftW = if (hasSearch) lerp(expandedW, circleSize, t) else totalW
-            val rightW = lerp(circleSize, expandedW, t)
-
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(gap),
-            ) {
-                // Left Liquid Glass Capsule: 4 navigation tabs (t -> 0) morphing into circular Back button (t -> 1)
-                Box(
-                    Modifier
-                        .width(leftW)
-                        .height(circleSize)
-                        .glassSurface(shape = PillShape, backdrop = backdrop, shadowRadius = 18.dp)
-                        .then(
-                            if (searchSelected) {
-                                Modifier.clickable {
-                                    focusManager.clearFocus()
-                                    onCloseSearch()
-                                }
-                            } else {
-                                Modifier
-                            },
-                        )
-                        .padding(if (t < 0.5f) 5.dp else 0.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (t < 0.5f) {
-                        val tabsAlpha = (1f - t * 2f).coerceIn(0f, 1f)
-                        Row(
-                            Modifier.fillMaxSize().graphicsLayer { alpha = tabsAlpha },
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            items.forEachIndexed { i, (label, icon) ->
-                                val on = i == selected && !searchSelected
-                                Box(
-                                    Modifier
-                                        .weight(1f)
-                                        .height(48.dp)
-                                        .then(
-                                            when {
-                                                // glossy refractive liquid pill: live clear selection lens or specular rim gradient
-                                                on && liquid && backdrop != null -> Modifier.glassSelectionLens(backdrop = backdrop, shape = PillShape)
-                                                on && liquid -> Modifier.glassPill(PillShape, selected = true, neutralSelected = true)
-                                                on -> Modifier.clip(PillShape).background(if (c.dark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.08f))
-                                                else -> Modifier.clip(PillShape)
-                                            },
-                                        )
-                                        .clickable { onSelect(i) },
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        icon(on)
-                                        Spacer(Modifier.height(2.dp))
-                                        Text(
-                                            label,
-                                            color = if (on) c.text else c.secondary,
-                                            fontSize = 11.sp,
-                                            fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
-                                            maxLines = 1,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    } else {
-                        val backAlpha = ((t - 0.5f) * 2f).coerceIn(0f, 1f)
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "返回",
-                            tint = c.text,
-                            modifier = Modifier.size(22.dp).graphicsLayer { alpha = backAlpha },
-                        )
-                    }
-                }
-
-                // Right Liquid Glass Capsule: circular Search button (t -> 0) morphing into full Liquid Glass Search Input Bar (t -> 1)
-                if (hasSearch) {
-                    val searchQuery = searchDockState?.query.orEmpty()
-                    Box(
-                        Modifier
-                            .width(rightW)
-                            .height(circleSize)
-                            .glassSurface(shape = PillShape, backdrop = backdrop, shadowRadius = 18.dp, activeOverlay = if (searchSelected) c.accent.copy(alpha = if (c.dark) 0.06f else 0.04f) else Color.Transparent)
-                            .clickable {
-                                if (!searchSelected) onSearch?.invoke() else searchDockState?.isTyping = true
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (t < 0.38f && !searchSelected) {
-                            val iconAlpha = (1f - t / 0.38f).coerceIn(0f, 1f)
-                            Box(Modifier.graphicsLayer { alpha = iconAlpha }, contentAlignment = Alignment.Center) {
-                                searchIcon?.invoke(false)
-                            }
-                        } else {
-                            val fieldAlpha = ((t - 0.25f) / 0.75f).coerceIn(0f, 1f)
-                            Row(
-                                Modifier
-                                    .fillMaxSize()
-                                    .padding(horizontal = 16.dp)
-                                    .graphicsLayer { alpha = fieldAlpha },
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(
-                                    Icons.Filled.Search,
-                                    contentDescription = "搜索",
-                                    tint = c.accent,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                                Spacer(Modifier.width(10.dp))
-                                // At rest the dock is a tap target, not a text field: tapping it opens the top input bar.
-                                Text(
-                                    searchQuery.ifEmpty { "搜索短剧 / 演员 / 频道…" },
-                                    color = if (searchQuery.isEmpty()) c.secondary else c.text,
-                                    fontSize = 15.sp,
-                                    fontWeight = if (searchQuery.isEmpty()) FontWeight.Normal else FontWeight.Medium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                if (searchQuery.isNotEmpty()) {
-                                    Spacer(Modifier.width(6.dp))
-                                    Icon(
-                                        Icons.Filled.Cancel,
-                                        contentDescription = "清除",
-                                        tint = c.secondary,
-                                        modifier = Modifier
-                                            .size(18.dp)
-                                            .clickable { searchDockState?.clear() },
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
 /**
  * Vertical floating navigation rail for expanded non-tablet windows (>= 840dp). Tablets use the bottom capsule.
  *
@@ -543,33 +294,6 @@ fun GlassNavigationRail(
         Spacer(Modifier.weight(1f))
         if (onSearch != null) Spacer(Modifier.height(48.dp))
     }
-}
-
-@Composable
-fun GlassChip(title: String, selected: Boolean, onClick: () -> Unit) {
-    val c = IdjThemeColors
-    Box(
-        Modifier
-            .clip(PillShape)
-            .background(if (selected) c.text else c.glass)
-            .then(if (selected) Modifier.border(0.9.dp, c.accent.copy(alpha = 0.55f), PillShape) else Modifier.dashedCapsuleBorder(c.hairline, width = 0.9.dp, dash = 4.5.dp, gap = 3.5.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-    ) {
-        Text(
-            title,
-            color = if (selected) c.bg else c.text.copy(alpha = 0.82f),
-            fontSize = 13.5.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-        )
-    }
-}
-
-fun posterBadge(total: Int, updated: Int = 0): String = when {
-    total > 0 && updated > 0 && updated < total -> "更新至${updated}集"
-    total > 0 -> "全${total}集"
-    updated > 0 -> "更新至${updated}集"
-    else -> ""
 }
 
 val PosterShape = RoundedCornerShape(10.dp)

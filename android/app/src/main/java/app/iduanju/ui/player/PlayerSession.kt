@@ -49,9 +49,17 @@ class VideoQueueSession(val player: ExoPlayer, val detail: HGSeriesDetail, val i
 private const val FULL_EPISODE_PREFETCH_LEAD_MS = 90_000L
 private const val FULL_EPISODE_PREFETCH_MIN_BUFFER_AHEAD_MS = 12_000L
 private const val NEXT_MEDIA_ITEM_PRELOAD_US = 15_000_000L
-private const val NEXT_SIDECAR_WARM_BUFFER_MS = 5_000L
 private const val NEXT_SIDECAR_WARM_TIMEOUT_MS = 8_000L
 private const val NEXT_PREFETCH_RETRY_COUNT = 4
+
+private fun Playable.canContinueWith(next: Playable): Boolean {
+    fun Playable.isProgressiveVideo() = !live && !hls &&
+        (kind == MediaKind.Progressive || (kind == null && uri.endsWith(".mp4", ignoreCase = true)))
+    if (!isProgressiveVideo() || !next.isProgressiveVideo()) return false
+    if (quality.isNullOrBlank() || quality != next.quality) return false
+    // Disk cache filenames encode an unspecified codec as "q".
+    return codec.ifBlank { "q" }.equals(next.codec.ifBlank { "q" }, ignoreCase = true)
+}
 
 internal fun canStartCompleteEpisodePrefetch(
     durationMs: Long,
@@ -258,10 +266,7 @@ class PlayerSession internal constructor(
     private var waitingForPlaybackSurface: ExoPlayer? = null
     /** The sidecar has decoded at least one video frame into its warm surface. */
     private var nextPlayerRenderedFirstFrame = false
-    /** True after the sidecar has enough data to cross the episode boundary without a rebuffer. */
-    private var nextPlayerWarmReady = false
     private var nextPlayerSurfaceListener: Player.Listener? = null
-    private var nextSidecarWarmJob: Job? = null
     private var autoTransitionWaitJob: Job? = null
     /** The promoted sidecar is visible only after the corresponding Compose slot updates. */
     private var promotedSurfaceAwaitingAttach by mutableStateOf(false)
@@ -438,7 +443,7 @@ class PlayerSession internal constructor(
                 " active=" + (attachedPlayer === player) + " retired=" + (attachedPlayer === retiredPlayer),
         )
         // Hidden slot attachment is intentional. Start the sidecar against its own TextureView so the decoder emits
-        // a real first frame before the episode boundary. It pauses after building the warm buffer.
+        // a real first frame before the episode boundary. It pauses on that frame while buffering continues.
         if (!visible && attachedPlayer === nextPlayer && !nextPlayerRenderedFirstFrame) {
             waitingForPlaybackSurface = attachedPlayer
             attachedPlayer.playWhenReady = true
@@ -494,6 +499,9 @@ class PlayerSession internal constructor(
             "retired=" + (retiredPlayer?.let { it.javaClass.simpleName + "@" + Integer.toHexString(System.identityHashCode(it)) } ?: "none"),
         )
         waitingForPlaybackSurface = null
+        // Either slot may be on top. Swap both layers before the next Compose pass.
+        videoSurfaceViews[attachedPlayer]?.alpha = 1f
+        retiredPlayer?.let { videoSurfaceViews[it]?.alpha = 0f }
         promotedSurfaceAwaitingAttach = false
         retiredReleaseEligible = true
         // The sidecar is already decoding against the hidden surface. Commit its audio only
@@ -502,6 +510,7 @@ class PlayerSession internal constructor(
         attachedPlayer.volume = if (muted) 0f else 1f
         attachedPlayer.playWhenReady = true
         attachedPlayer.play()
+        playing = attachedPlayer.isPlaying
         retiredPlayer?.takeIf { it !== attachedPlayer }?.let {
             TransitionTrace.log("retired_pause", it, "reason=frame_presented")
             it.pause()
@@ -549,15 +558,13 @@ class PlayerSession internal constructor(
     private fun releaseNextPlayer() {
         val next = nextPlayer
         nextPlayer = null
+        if (waitingForPlaybackSurface === next) waitingForPlaybackSurface = null
         autoTransitionWaitJob?.cancel()
         autoTransitionWaitJob = null
-        nextSidecarWarmJob?.cancel()
-        nextSidecarWarmJob = null
         if (next != null) clearSurfaceSlot(next)
         nextPlayerSurfaceListener?.let { listener -> next?.removeListener(listener) }
         nextPlayerSurfaceListener = null
         nextPlayerRenderedFirstFrame = false
-        nextPlayerWarmReady = false
         if (next != null && next !== player) {
             next.removeListener(listener)
             playbackObservers.forEach(next::removeListener)
@@ -575,22 +582,6 @@ class PlayerSession internal constructor(
         }
     }
 
-    private fun nextSidecarWarmTargetMs(sidecar: ExoPlayer): Long {
-        val duration = sidecar.duration
-        return if (duration > 0L) {
-            minOf(NEXT_SIDECAR_WARM_BUFFER_MS, (duration - 500L).coerceAtLeast(500L))
-        } else {
-            NEXT_SIDECAR_WARM_BUFFER_MS
-        }
-    }
-
-    private fun hasWarmSidecarBuffer(sidecar: ExoPlayer): Boolean {
-        if (fixture) return true
-        if (nextPlayerWarmReady) return true
-        val ready = sidecar.bufferedPosition - sidecar.currentPosition >= nextSidecarWarmTargetMs(sidecar)
-        if (ready) nextPlayerWarmReady = true
-        return ready
-    }
     private var streamsJob: Job? = null
     private var pollJob: Job? = null
     private var completedJob: Job? = null
@@ -658,6 +649,13 @@ class PlayerSession internal constructor(
             wakePoll()
         }
         override fun onPlayerError(e: PlaybackException) = onFailed(e)
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            // With a queued successor Media3 pauses at the boundary without entering STATE_ENDED.
+            if (!playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM &&
+                !queued && sleepMode == -1 && player.hasNextMediaItem()) {
+                finishEpisodeSleep()
+            }
+        }
         override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
             TransitionTrace.log("media_item_transition_callback", player, "reason=" + reason + " mediaId=" + mediaItem?.mediaId)
             handlePreparedNextTransition(mediaItem?.mediaId, reason)
@@ -871,14 +869,14 @@ class PlayerSession internal constructor(
         if (!canUsePreparedNextPlayer()) return false
         val prepared = preparedNextEpisode ?: return false
         val sidecar = nextPlayer ?: return false
+        if (sidecar.currentMediaItem?.mediaId != prepared.mediaId) return false
         if (sidecar.playbackState != Player.STATE_READY || !nextPlayerRenderedFirstFrame) return false
-        if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && !hasWarmSidecarBuffer(sidecar)) return false
         TransitionTrace.log(
             "switch_begin",
             sidecar,
             "reason=" + reason + " old=" + Integer.toHexString(System.identityHashCode(player)) +
                 " oldPos=" + player.currentPosition + " oldDur=" + player.duration +
-                " warm=" + hasWarmSidecarBuffer(sidecar),
+                " bufferedAhead=" + (sidecar.bufferedPosition - sidecar.currentPosition),
         )
         val previous = episode
         // The hidden sidecar already owns a decoded first frame. Avoid placing a scaled bitmap
@@ -898,12 +896,14 @@ class PlayerSession internal constructor(
             )
         }
         val old = player
+        sidecar.pauseAtEndOfMediaItems = old.pauseAtEndOfMediaItems
         old.removeListener(listener)
         if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
             // Start the prepared decoder on its hidden surface before Compose swaps the visible
             // layer. It stays muted and without audio focus until the visible slot attaches.
             sidecar.setAudioAttributes(old.audioAttributes, false)
             sidecar.volume = 0f
+            sidecar.setPlaybackSpeed(speed)
             sidecar.playWhenReady = true
             sidecar.play()
             TransitionTrace.log("sidecar_play_requested", sidecar, "reason=auto")
@@ -971,7 +971,8 @@ class PlayerSession internal constructor(
         }
 
         val currentMediaIndex = player.currentMediaItemIndex
-        if (currentMediaIndex > 0) player.removeMediaItems(0, currentMediaIndex)
+        val isPlaylistTransition = currentMediaIndex > 0
+        if (isPlaylistTransition) player.removeMediaItems(0, currentMediaIndex)
         pendingAutoTransition = null
         preparedNextEpisode = null
         cancelCompleteEpisodePrefetch()
@@ -997,13 +998,17 @@ class PlayerSession internal constructor(
         loadedAt = openedAt
         startedAt = 0L
         mediaReady = true
-        firstFrame = false
+        // A continuous renderer may never signal another first frame. The alternate player
+        // has already rendered on its own surface before automatic promotion.
+        val keepVideo = seamlessAuto && player.playbackState == Player.STATE_READY &&
+            (if (isPlaylistTransition) firstFrame else nextPlayerRenderedFirstFrame)
+        firstFrame = keepVideo
         buffering = player.playbackState == Player.STATE_BUFFERING
         error = null
         status = ""
         shade = false
-        switchingEpisode = true
-        handoff = handoff ?: cachedFirstFrame(epIndex)
+        switchingEpisode = !keepVideo
+        handoff = if (seamlessAuto) null else handoff ?: cachedFirstFrame(epIndex)
         centerSuppressed = true
         previousEpisodeDurationSec = if (seamlessAuto && previousDurationMs > 0L) previousDurationMs / 1_000.0 else 0.0
         lastTransitionSeamless = seamlessAuto
@@ -1012,13 +1017,25 @@ class PlayerSession internal constructor(
         holding = false
         holdLocked = false
         clock.reset()
+        if (isPlaylistTransition) {
+            clock.updateFromPlayer(
+                rawPosMs = player.currentPosition,
+                rawDurMs = player.duration,
+                rawBufferedMs = player.bufferedPosition,
+                live = live,
+                buffering = buffering,
+            )
+            tags = TechTags.from(player, quality)
+        }
         if (!prepared.playable.uri.startsWith("$CENC_SCHEME://")) {
             seekExtractor.setSource(prepared.playable.uri, prepared.playable.headers, prepared.playable.hls)
         }
         CencStore.focus(prepared.playable.uri.takeIf { it.startsWith("$CENC_SCHEME://") }?.removePrefix("$CENC_SCHEME://"))
         player.setPlaybackSpeed(if (live) 1f else speed)
-        watchFirstFrame()
+        if (!keepVideo) watchFirstFrame()
         startLongVideoPrefetch(prepared.playable)
+        // Playlist advances have no surface promotion callback to queue the following episode.
+        if (isPlaylistTransition) prefetch(prepared.episode, afterTransition = true)
         wakePoll()
     }
 
@@ -1159,7 +1176,8 @@ class PlayerSession internal constructor(
         if (switching || forced != null || forceResolve || forceSniff || !IdjApp.instance.settings.prefetchEnabled) {
             cancelCompleteEpisodePrefetch()
         }
-        if (switching || forced != null || forceResolve || forceSniff) releaseNextPlayer()
+        // A line change can reload the same episode index with a different successor.
+        releaseNextPlayer()
         longVideoPrefetch?.stop()
         longVideoPrefetch = null
         loadJob?.cancel(); watchJob?.cancel(); stallJob?.cancel(); prefetchJob?.cancel(); streamsJob?.cancel()
@@ -1299,7 +1317,7 @@ class PlayerSession internal constructor(
     }
 
     /** Next episodes: resolved, opened and their first bytes local, plus danmaku prefetch. */
-    private fun prefetch(ep: HGEpisode) {
+    private fun prefetch(ep: HGEpisode, afterTransition: Boolean = false) {
         if (channelList || queued || !IdjApp.instance.settings.prefetchEnabled) {
             if (BuildConfig.DEBUG) android.util.Log.d("IDJ", "prefetch skipped ep=${ep.ep} channel=$channelList queued=$queued enabled=${IdjApp.instance.settings.prefetchEnabled}")
             return
@@ -1307,14 +1325,10 @@ class PlayerSession internal constructor(
         val index = epIndex
         prefetchJob = scope.launch {
             TransitionTrace.log("prefetch_job_start", player, "ep=" + ep.ep + " index=" + index)
-            // Start warming the following episode while the current decoder is opening. Waiting for
-            // firstFrame serialized the two network requests and left short episodes with no usable
-            // sidecar by the time their final segment arrived. A short grace period lets the current
-            // stream claim its first connection without making prefetch depend on renderer callbacks.
-            // Short episodes have only a small window before the boundary. Start immediately
-            // after the current source is opened, while long videos retain their signed-address
-            // grace period below.
-            delay(if (clock.dur > 15 * 60_000L) 3_000L else 0L)
+            // Let the new episode present its opening frames before queueing another item.
+            // Initial startup still begins prefetch immediately for short videos.
+            if (clock.dur > 15 * 60_000L) delay(3_000L) else if (afterTransition) delay(150L)
+            if (epIndex != index || !IdjApp.instance.settings.prefetchEnabled) return@launch
             TransitionTrace.log("prefetch_after_delay", player, "ep=" + ep.ep + " index=" + index + " currentIndex=" + epIndex)
             val long = clock.dur > 15 * 60_000L
             // Long titles: only near the end, so a signed address does not expire before it is used.
@@ -1341,7 +1355,7 @@ class PlayerSession internal constructor(
                     nextPlayable = if (fixture) {
                         java.io.File(ctx.cacheDir, PlayerFixture.videoAsset).takeIf { it.length() > 0L }
                             ?.let { Playable(it.absolutePath, null, "", false) }
-                    } else {
+                    } else withContext(Dispatchers.IO) {
                         EpisodeCache.warm(nextEp, prefer, nextCacheScope)
                         EpisodeCache.peek(nextEp.vid, nextCacheScope)
                     }
@@ -1401,7 +1415,7 @@ class PlayerSession internal constructor(
                             bufferedAheadMs = player.bufferedPosition - player.currentPosition,
                         )
                         if (canStartCompletePrefetch) {
-                            EpisodeCache.preload(nextEpisode, prefer, cacheScope)
+                            withContext(Dispatchers.IO) { EpisodeCache.preload(nextEpisode, prefer, cacheScope) }
                             return@launch
                         }
                     }
@@ -1417,7 +1431,7 @@ class PlayerSession internal constructor(
     }
 
     private fun appendPreparedNext(index: Int, ep: HGEpisode, nextPlayable: Playable, resolved: app.iduanju.core.hongguo.HGResolvedVideo?) {
-        if (queued || channelList || sleepMode == -1 || epIndex + 1 != index) return
+        if (queued || channelList || sleepMode == -1 || epIndex + 1 != index || !IdjApp.instance.settings.prefetchEnabled) return
         val currentEpisode = episode ?: return
         if (player.currentMediaItem?.mediaId != mediaIdFor(lineIndex, epIndex, currentEpisode)) return
         val nextMediaId = mediaIdFor(lineIndex, index, ep)
@@ -1437,7 +1451,10 @@ class PlayerSession internal constructor(
             stream = selectedStream,
             danmakuUrl = resolved?.danmaku,
         )
-        val sidecarAllowed = canUsePreparedNextPlayer()
+        // For matching short episodes Media3 can keep the codec, audio sink and TextureView
+        // running across the exact boundary. A plugin may supply only the quality label.
+        val usePlaylist = autoNext && !isLongVideo && playable?.canContinueWith(nextPlayable) == true
+        val sidecarAllowed = !usePlaylist && canUsePreparedNextPlayer()
         if (BuildConfig.DEBUG) android.util.Log.d("IDJ", "next sidecar candidate media=$nextMediaId allowed=$sidecarAllowed")
         val sidecar = if (!sidecarAllowed) null else runCatching {
             PlayerFactory.create(ctx, handleAudioFocus = false).apply {
@@ -1455,7 +1472,6 @@ class PlayerSession internal constructor(
         }.getOrNull()
         if (sidecar != null) {
             nextPlayerRenderedFirstFrame = false
-            nextPlayerWarmReady = false
             // The sidecar is paused as soon as its first frame is decoded. A normal decoder
             // speed avoids delaying that first frame while preserving the hidden buffer.
             sidecar.setPlaybackSpeed(1f)
@@ -1467,7 +1483,6 @@ class PlayerSession internal constructor(
                     // warm marker. Production media always waits for onRenderedFirstFrame.
                     if (fixture && state == Player.STATE_READY && sidecar !in attachedVideoSurfaces) {
                         nextPlayerRenderedFirstFrame = true
-                        nextPlayerWarmReady = true
                         wakePoll()
                     }
                 }
@@ -1482,23 +1497,6 @@ class PlayerSession internal constructor(
                     // Keep the sidecar free of audio focus while it is hidden. The visible
                     // surface restores the focus policy at promotion time.
                     sidecar.setAudioAttributes(player.audioAttributes, false)
-                    if (nextSidecarWarmJob?.isActive != true) {
-                        nextSidecarWarmJob = scope.launch {
-                            val deadline = android.os.SystemClock.elapsedRealtime() + NEXT_SIDECAR_WARM_TIMEOUT_MS
-                            while (currentCoroutineContext().isActive && nextPlayer === sidecar &&
-                                android.os.SystemClock.elapsedRealtime() < deadline) {
-                                if (hasWarmSidecarBuffer(sidecar)) {
-                                    if (BuildConfig.DEBUG) android.util.Log.d("IDJ", "next sidecar warm ready media=$nextMediaId buffer=${sidecar.bufferedPosition - sidecar.currentPosition}")
-                                    break
-                                }
-                                delay(60L)
-                            }
-                            if (nextPlayer === sidecar) {
-                                sidecar.pause()
-                                wakePoll()
-                            }
-                        }
-                    }
                     wakePoll()
                 }
             }
@@ -1508,8 +1506,8 @@ class PlayerSession internal constructor(
             nextPlayer = sidecar
             if (BuildConfig.DEBUG) android.util.Log.d("IDJ", "next sidecar attached media=$nextMediaId")
         } else {
-            if (BuildConfig.DEBUG) android.util.Log.w("IDJ", "next sidecar unavailable media=$nextMediaId, using single-player fallback")
-            preparedNextEpisode = null
+            TransitionTrace.log("playlist_append", player, "mediaId=$nextMediaId")
+            // The Media3 transition callback needs this episode's metadata even without a sidecar.
             player.addMediaSource(PlayerSources.create(ctx, nextPlayable, mediaId = nextMediaId, longVideo = isLongVideo))
         }
     }
@@ -1532,51 +1530,28 @@ class PlayerSession internal constructor(
         pendingAutoTransition = null
     }
 
-    /**
-     * If the current item reaches its exact end before the sidecar has its safety buffer, keep
-     * the last decoded frame and wait for the sidecar instead of opening the next episode from
-     * scratch. This path is only used for a slow network.
-     */
+    /** Only wait for a decoder that is already preparing. A normal load can reuse an in-flight resolve. */
     private fun waitForPreparedAutoTransition(): Boolean {
-        if (!canUsePreparedNextPlayer() || autoTransitionWaitJob?.isActive == true) return false
+        val sidecar = nextPlayer ?: return false
+        if (!canUsePreparedNextPlayer() || sidecar.playerError != null || !IdjApp.instance.settings.prefetchEnabled) return false
+        if (autoTransitionWaitJob?.isActive == true) return true
+        val endedPlayer = player
         val currentIndex = epIndex
-        val previousEpisode = episode ?: return false
-        val previousDurationMs = clock.dur.takeIf { it > 0L } ?: (previousEpisode.duration * 1_000L)
-        if (preparedNextEpisode == null && prefetchJob?.isActive != true) prefetch(previousEpisode)
-        // The ended player's TextureView still owns its last decoded frame. Do not capture a
-        // scaled bitmap here because it can introduce a soft frame while the sidecar finishes
-        // warming.
         handoff = null
-        // Keep the ended player's last decoded frame visible while the next address and sidecar
-        // finish preparing. A loading overlay would make this bounded wait visible to the user.
         switchingEpisode = false
         centerSuppressed = true
         autoTransitionWaitJob = scope.launch {
             try {
                 val deadline = android.os.SystemClock.elapsedRealtime() + NEXT_SIDECAR_WARM_TIMEOUT_MS
-                while (currentCoroutineContext().isActive && epIndex == currentIndex &&
-                    android.os.SystemClock.elapsedRealtime() < deadline) {
-                    val prepared = preparedNextEpisode
-                    val sidecar = nextPlayer
-                    if (prepared != null && prepared.index == currentIndex + 1 && sidecar != null &&
-                        nextPlayerRenderedFirstFrame && hasWarmSidecarBuffer(sidecar)) break
-                    delay(60L)
+                while (player === endedPlayer && epIndex == currentIndex && nextPlayer === sidecar &&
+                    endedPlayer.playbackState == Player.STATE_ENDED && autoNext && sleepMode != -1) {
+                    if (switchToPreparedNext(Player.MEDIA_ITEM_TRANSITION_REASON_AUTO)) return@launch
+                    if (sidecar.playerError != null || android.os.SystemClock.elapsedRealtime() >= deadline) {
+                        loadNextAfterEnd()
+                        return@launch
+                    }
+                    delay(16L)
                 }
-                if (!currentCoroutineContext().isActive || epIndex != currentIndex) return@launch
-                if (preparedNextEpisode != null && nextPlayer != null &&
-                    switchToPreparedNext(Player.MEDIA_ITEM_TRANSITION_REASON_AUTO)) return@launch
-
-                // The sidecar failed to become usable within the bounded wait. Preserve the
-                // normal retry/failover behavior rather than leaving the session at the end.
-                recordEpisodeProgress(currentIndex, previousEpisode, previousDurationMs, previousDurationMs, force = true)
-                val nextIndex = currentIndex + 1
-                val nextEp = episodes.getOrNull(nextIndex) ?: return@launch
-                moveTo(
-                    nextIndex,
-                    positionMs = 0L,
-                    seamlessAuto = true,
-                    prevDurSec = (previousDurationMs / 1_000.0).takeIf { it > 0.5 } ?: previousEpisode.duration.toDouble(),
-                )
             } finally {
                 autoTransitionWaitJob = null
             }
@@ -1857,13 +1832,17 @@ class PlayerSession internal constructor(
         )
     }
 
+    private fun finishEpisodeSleep() {
+        setSleep(0, quiet = true)
+        player.pause()
+        hint = "本集已播完，定时暂停"
+    }
+
     private fun onEnded() {
         if (brokeOff()) return
         if (sleepMode == -1) {
             removePreparedNextFromPlaylist()
-            setSleep(0, quiet = true)
-            player.pause()
-            hint = "本集已播完，定时暂停"
+            finishEpisodeSleep()
             return
         }
         if (queued) return
@@ -1873,23 +1852,20 @@ class PlayerSession internal constructor(
             if (autoNext) {
                 if (switchToPreparedNext(Player.MEDIA_ITEM_TRANSITION_REASON_AUTO)) return
                 if (waitForPreparedAutoTransition()) return
-                val prevEp = episode
-                val prevDurMs = clock.dur.takeIf { it > 0L } ?: ((prevEp?.duration ?: 0) * 1000L)
-                val prevDurSec = (prevDurMs / 1000.0).takeIf { it > 0.5 }
-                    ?: (prevEp?.duration?.toDouble()?.takeIf { it > 0.5 } ?: 0.0)
-                if (prevEp != null && epIndex >= 0) {
-                    recordEpisodeProgress(epIndex, prevEp, prevDurMs, prevDurMs, force = true)
-                }
-                val nextIndex = epIndex + 1
-                val nextEp = episodes[nextIndex]
-                handoff = EpisodeCache.peekFirstFrame(nextEp.vid, cacheScope())
-                switchingEpisode = true
-                moveTo(nextIndex, positionMs = 0L, seamlessAuto = true, prevDurSec = prevDurSec)
+                loadNextAfterEnd()
             }
         } else if (n > 0) {
             ended = true
             onFinalEnded()
         }
+    }
+
+    private fun loadNextAfterEnd() {
+        val previous = episode ?: return
+        val durationMs = clock.dur.takeIf { it > 0L } ?: previous.duration * 1_000L
+        recordEpisodeProgress(epIndex, previous, durationMs, durationMs, force = true)
+        val durationSec = (durationMs / 1_000.0).takeIf { it > 0.5 } ?: previous.duration.toDouble()
+        moveTo(epIndex + 1, positionMs = 0L, seamlessAuto = true, prevDurSec = durationSec)
     }
 
     // ── transport ───────────────────────────────────────────────────────────────────────────────────────

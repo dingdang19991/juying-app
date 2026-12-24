@@ -228,8 +228,8 @@ private fun FieldRow(sync: WebDAVSync, field: SyncField, host: app.iduanju.ui.tv
     val toast = LocalTvToast.current
     val value = fieldValue(sync, field.name)
     val shown = if (field.isSecret) SECRET_DOT.repeat(value.length) else value
-    val subtitle = if (value.isEmpty()) field.placeholder else "$shown"
-    TvListRow(key = "sync:field:${field.name}", title = if (value.isEmpty()) field.label else field.label, subtitle = subtitle, icon = field.icon, onClick = {
+    val subtitle = if (value.isEmpty()) field.placeholder else shown
+    TvListRow(key = "sync:field:${field.name}", title = field.label, subtitle = subtitle, icon = field.icon, onClick = {
         openTextEntry(host, app.iduanju.ui.tv.components.TvTextEntrySpec(title = field.label, value = value, placeholder = field.placeholder, isSecret = field.isSecret, snippets = field.snippets) { next ->
             editConfig(sync, toast) { applyField(sync, field.name, next) }
         })

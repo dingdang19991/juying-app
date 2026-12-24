@@ -115,9 +115,10 @@ object SearchResultGrouper {
     /**
      * Relevance tier for search results against the user's query (lower is more relevant).
      */
-    fun searchRelevanceTier(item: HGSeries, query: String): Int {
-        val qRaw = query.trim().lowercase()
-        val qNorm = normalizeTitle(query)
+    fun searchRelevanceTier(item: HGSeries, query: String): Int =
+        searchRelevanceTier(item, query.trim().lowercase(), normalizeTitle(query))
+
+    private fun searchRelevanceTier(item: HGSeries, qRaw: String, qNorm: String): Int {
         if (qRaw.isEmpty() && qNorm.isEmpty()) return 0
         val candNorm = normalizeTitle(item.title)
         if (qNorm.isNotEmpty() && candNorm == qNorm) return 0
@@ -137,8 +138,10 @@ object SearchResultGrouper {
 
     fun rankByQuery(items: List<HGSeries>, query: String): List<HGSeries> {
         if (query.isBlank() || items.size <= 1) return items
+        val qRaw = query.trim().lowercase()
+        val qNorm = normalizeTitle(query)
         return items.withIndex()
-            .sortedWith(compareBy<IndexedValue<HGSeries>> { searchRelevanceTier(it.value, query) }.thenBy { it.index })
+            .sortedWith(compareBy<IndexedValue<HGSeries>> { searchRelevanceTier(it.value, qRaw, qNorm) }.thenBy { it.index })
             .map { it.value }
     }
 
@@ -148,14 +151,12 @@ object SearchResultGrouper {
         pinnedSourceIds: Set<String> = emptySet(),
         query: String = "",
     ): List<Group> {
-        val order = ArrayList<String>()
         val buckets = LinkedHashMap<String, MutableList<HGSeries>>()
         val seenIds = HashMap<String, MutableSet<String>>()
 
         for (item in items) {
             val key = normalizeTitle(item.title)
             val list = buckets.getOrPut(key) {
-                order += key
                 seenIds[key] = HashSet()
                 ArrayList()
             }
@@ -164,8 +165,7 @@ object SearchResultGrouper {
             }
         }
 
-        val groups = order.mapNotNull { key ->
-            val list = buckets[key] ?: return@mapNotNull null
+        val groups = buckets.entries.mapNotNull { (key, list) ->
             if (list.isEmpty()) return@mapNotNull null
             val ranked = list.withIndex().sortedWith(
                 compareByDescending<IndexedValue<HGSeries>> { sourceOf(it.value) in pinnedSourceIds }
@@ -176,9 +176,11 @@ object SearchResultGrouper {
             Group(key = key, items = ranked)
         }
         if (query.isBlank() || groups.size <= 1) return groups
+        val qRaw = query.trim().lowercase()
+        val qNorm = normalizeTitle(query)
         return groups.withIndex()
             .sortedWith(
-                compareBy<IndexedValue<Group>> { g -> g.value.items.minOf { searchRelevanceTier(it, query) } }
+                compareBy<IndexedValue<Group>> { g -> g.value.items.minOf { searchRelevanceTier(it, qRaw, qNorm) } }
                     .thenBy { it.index },
             )
             .map { it.value }

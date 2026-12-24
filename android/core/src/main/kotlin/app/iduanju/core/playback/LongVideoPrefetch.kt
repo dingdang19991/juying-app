@@ -85,12 +85,13 @@ object HlsMedia {
         val lastEnd = HashMap<String, Long>()
         for (raw in text.split('\n')) {
             val line = raw.trim()
+            val upper = line.uppercase()
             when {
-                line.uppercase().startsWith("#EXTINF:") -> {
+                upper.startsWith("#EXTINF:") -> {
                     val d = line.drop(8).substringBefore(",").trim().toDoubleOrNull() ?: 0.0
                     pending = if (d.isFinite()) d else 0.0
                 }
-                line.uppercase().startsWith("#EXT-X-BYTERANGE:") -> {
+                upper.startsWith("#EXT-X-BYTERANGE:") -> {
                     val p = line.drop(17).split("@")
                     val len = p.firstOrNull()?.toLongOrNull()
                     if (len != null && len > 0) byteRange = len to (if (p.size > 1) p[1].toLongOrNull() else null)

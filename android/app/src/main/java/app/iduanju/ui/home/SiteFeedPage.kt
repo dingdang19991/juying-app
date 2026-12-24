@@ -119,7 +119,7 @@ fun FeedGrid(key: String, cats: List<Pair<String, String>>, load: (String, Int) 
                 items.clear()
                 bucket.items.clear()
             }
-            val seen = items.map { it.seriesId }.toHashSet()
+            val seen = items.mapTo(HashSet(items.size)) { it.seriesId }
             val fresh = p.items.filter { seen.add(it.seriesId) }
             items.addAll(fresh)
             bucket.items.addAll(fresh)

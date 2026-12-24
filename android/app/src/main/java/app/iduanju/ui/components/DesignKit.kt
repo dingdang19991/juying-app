@@ -12,7 +12,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -29,7 +28,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBackIos
 import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -65,7 +63,6 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.sp
@@ -321,7 +318,10 @@ fun YMTabIcon(glyph: YMTabGlyph, size: Dp = 21.dp, active: Boolean = false, modi
             subpaths
         } else {
             val pm = androidx.compose.ui.graphics.PathMeasure()
-            val lengths = subpaths.map { p -> pm.setPath(p, false); pm.length }
+            val lengths = FloatArray(subpaths.size) { index ->
+                pm.setPath(subpaths[index], false)
+                pm.length
+            }
             var remaining = lengths.sum() * progress
             buildList {
                 subpaths.forEachIndexed { idx, p ->
@@ -749,18 +749,6 @@ fun RoundIconButton(icon: ImageVector, label: String, tone: Tone = Tone.Glass, s
 fun BackButton(tone: Tone = Tone.Glass, onClick: () -> Unit) =
     RoundIconButton(Icons.AutoMirrored.Rounded.ArrowBackIos, "返回", tone) { onClick() }
 
-/** `.capbtn`: 36 dp capsule. */
-@Composable
-fun CapsuleButton(title: String, icon: ImageVector? = null, trailing: ImageVector? = null, onClick: () -> Unit) {
-    val c = IdjThemeColors
-    Row(Modifier.height(36.dp).clip(CircleShape).background(c.glass).border(1.dp, c.hairline, CircleShape).pressClick(label = title, onClick = onClick)
-        .padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (icon != null) Icon(icon, null, Modifier.size(16.dp), tint = c.secondary)
-        Text(title, color = c.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 200.dp))
-        if (trailing != null) Icon(trailing, null, Modifier.size(14.dp), tint = c.secondary)
-    }
-}
-
 /** [Play]: the primary 播放 action — the same saturated brand-blue capsule in light and dark (never theme-inverted). */
 enum class PillTone { Accent, Ink, White, Play }
 
@@ -810,18 +798,6 @@ fun DSNavBar(
         Text(title, Modifier.weight(1f).graphicsLayer { alpha = titleAlphaState?.value ?: titleAlpha }, color = IdjThemeColors.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
             maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         Box(Modifier.width(96.dp), contentAlignment = Alignment.CenterEnd) { trailing() }
-    }
-}
-
-/** `.search`: 46 dp glass capsule (placeholder only; the real field lives in the search screens). */
-@Composable
-fun DSSearchBar(placeholder: String = "搜索你想看的作品", modifier: Modifier = Modifier, ink: Color? = null, trailing: @Composable RowScope.() -> Unit = {}) {
-    val c = IdjThemeColors
-    Row(modifier.fillMaxWidth().height(46.dp).clip(CircleShape).background(c.glass).dashedCapsuleBorder(c.glassBorder, width = 1.dp, dash = 5.5.dp, gap = 4.dp).padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Icon(Icons.Rounded.Search, null, Modifier.size(20.dp), tint = ink ?: c.secondary)
-        Text(placeholder, Modifier.weight(1f), color = ink ?: c.secondary, fontSize = 16.sp, maxLines = 1)
-        trailing()
     }
 }
 

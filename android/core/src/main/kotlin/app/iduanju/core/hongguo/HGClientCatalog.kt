@@ -1,28 +1,15 @@
 package app.iduanju.core.hongguo
 
-import app.iduanju.core.util.Bytes
 import app.iduanju.core.util.GoURL
 import app.iduanju.core.util.J
 import app.iduanju.core.util.ProviderException
 import app.iduanju.core.util.u
-import okhttp3.CookieJar
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
-import java.io.File
-import java.net.InetSocketAddress
-import java.net.Proxy
-import java.security.MessageDigest
 import java.util.concurrent.Callable
 import java.util.concurrent.TimeUnit
-import java.util.zip.GZIPOutputStream
-import java.io.ByteArrayOutputStream
-import javax.crypto.Cipher
-import javax.crypto.spec.IvParameterSpec
-import javax.crypto.spec.SecretKeySpec
 import app.iduanju.core.hongguo.HongguoClient.Companion.UA
 import app.iduanju.core.hongguo.HongguoClient.Companion.URL_BOOK_DIR
 import app.iduanju.core.hongguo.HongguoClient.Companion.URL_DETAIL
@@ -30,7 +17,6 @@ import app.iduanju.core.hongguo.HongguoClient.Companion.URL_RANK_CELL
 import app.iduanju.core.hongguo.HongguoClient.Companion.nowMs
 import app.iduanju.core.hongguo.HongguoClient.Companion.rankSelected
 import app.iduanju.core.hongguo.HongguoClient.Companion.rankSubIds
-import app.iduanju.core.hongguo.HongguoClient.PlayerEmptyBody
 
 // ---- search (list.go buildSearchTabURL / parseSearchJSONForTab) ----
 

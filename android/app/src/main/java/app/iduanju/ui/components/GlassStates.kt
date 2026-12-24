@@ -27,8 +27,6 @@ import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.platform.InspectorInfo
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -108,15 +106,6 @@ fun RowSkeleton(modifier: Modifier = Modifier, thumb: Dp = 56.dp) {
             SkeletonBlock(Modifier.fillMaxWidth(0.66f).height(14.dp), 4.dp)
             SkeletonBlock(Modifier.fillMaxWidth(0.4f).height(11.dp), 4.dp)
         }
-    }
-}
-
-/** Centred spinner with an optional caption, for a wait inside an already laid-out area. */
-@Composable
-fun LoadingState(modifier: Modifier = Modifier, text: String? = null) {
-    Column(modifier.fillMaxWidth().padding(24.dp).semantics { stateDescription = text ?: "加载中" }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        GlassSpinner()
-        if (text != null) Text(text, color = IdjThemeColors.secondary, fontSize = 13.sp, textAlign = TextAlign.Center)
     }
 }
 

@@ -72,7 +72,7 @@ fun LibraryListScreen(
             editing = false
             selected.clear()
         } else {
-            val valid = favItems.map { it.first }.toHashSet()
+            val valid = favItems.mapTo(HashSet()) { it.first }
             selected.removeAll { it !in valid }
         }
     }

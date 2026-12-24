@@ -12,7 +12,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
@@ -203,7 +202,13 @@ fun ProfileScreen() {
             RowDivider()
             ActRow("清空播放缓存", ProfileIcons.trash, scope, notify) { withContext(Dispatchers.IO) { java.io.File(ctx.cacheDir, "hg-play").deleteRecursively() }; "播放缓存已清空" }
             RowDivider()
-            LinkRow("GitHub原作者：my-name-is-alan", ProfileIcons.link, sub = "github.com/my-name-is-alan") {
+            LinkRow("本项目作者", ProfileIcons.link, sub = "github.com/dingdang19991") {
+                runCatching {
+                    ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/dingdang19991")))
+                }.onFailure { notify("无法打开 GitHub") }
+            }
+            RowDivider()
+            LinkRow("本项目基于 my-name-is-alan 的源码开发", ProfileIcons.link, sub = "github.com/my-name-is-alan") {
                 runCatching {
                     ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/my-name-is-alan")))
                 }.onFailure { notify("无法打开 GitHub") }

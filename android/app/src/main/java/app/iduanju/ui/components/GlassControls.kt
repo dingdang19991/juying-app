@@ -252,15 +252,6 @@ fun CheckRow(title: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit
     }
 }
 
-/** Row with a trailing switch; the whole row toggles. */
-@Composable
-fun ToggleRow(title: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier, note: String? = null, enabled: Boolean = true) {
-    val haptics = rememberHaptics()
-    OptionRowFrame(title, note, modifier.toggleable(checked, remember { MutableInteractionSource() }, null, enabled, Role.Switch) { haptics.toggle(it); onCheckedChange(it) }, enabled) {
-        GlassSwitch(checked, null, enabled = enabled)
-    }
-}
-
 /** Single-choice row: accent-soft fill, accent text and ✓ when selected (`.prow`). */
 @Composable
 fun SelectRow(title: String, selected: Boolean, modifier: Modifier = Modifier, note: String? = null, detail: String = "", radio: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
@@ -422,17 +413,6 @@ fun GlassProgressBar(progress: () -> Float, modifier: Modifier = Modifier, heigh
                 if (k > 0f) drawRoundRect(colors.accent, size = Size(size.width * k, size.height), cornerRadius = CornerRadius(size.height / 2f, size.height / 2f))
             },
     )
-}
-
-/** Thin indeterminate bar for list footers / page refreshes. */
-@Composable
-fun GlassLoadingBar(modifier: Modifier = Modifier, height: Dp = 3.dp, colors: IdjColors = IdjThemeColors) {
-    val t = rememberInfiniteTransition(label = "bar")
-    val k = t.animateFloat(-0.4f, 1f, infiniteRepeatable(tween(1100, easing = LinearEasing)), label = "k")
-    Box(modifier.fillMaxWidth().height(height).clip(CircleShape).progressSemantics().drawBehind {
-        drawRect(if (colors.dark) Color.White.copy(0.10f) else Color.Black.copy(0.06f))
-        drawRoundRect(colors.accent, Offset(size.width * k.value, 0f), Size(size.width * 0.4f, size.height), CornerRadius(size.height / 2f, size.height / 2f))
-    })
 }
 
 // MARK: chips / segments

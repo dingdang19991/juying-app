@@ -54,6 +54,7 @@ class PlayerMediaSession(
     private var coverUrl: String? = null
     private var cover: Bitmap? = null
     private var coverJob: Job? = null
+    private var notificationJob: Job? = null
     private var isPlaying = false
     private var actions = 0L
     private var released = false
@@ -139,8 +140,24 @@ class PlayerMediaSession(
         updateNotification()
     }
 
-    private fun updateNotification() = runCatching {
-        if (actions == 0L || owner !== this) return@runCatching
+    private fun updateNotification() {
+        if (actions == 0L || owner !== this) return
+        // Metadata and playback state change together on auto-advance. Coalesce them before
+        // doing the PendingIntent binder calls, and publish only the latest snapshot.
+        notificationJob?.cancel()
+        notificationJob = scope.launch(Dispatchers.Main) {
+            val currentMetadata = metadata
+            val currentCover = cover
+            val playing = isPlaying
+            val availableActions = actions
+            val notification = withContext(Dispatchers.IO) {
+                runCatching { buildNotification(currentMetadata, currentCover, playing, availableActions) }.getOrNull()
+            } ?: return@launch
+            if (owner === this@PlayerMediaSession) runCatching { notifications.notify(NOTIFICATION_ID, notification) }
+        }
+    }
+
+    private fun buildNotification(metadata: MediaMetadata, cover: Bitmap?, isPlaying: Boolean, actions: Long): Notification {
         val builder = newNotificationBuilder().setSmallIcon(android.R.drawable.ic_media_play)
             .setContentTitle(metadata.getString(MediaMetadata.METADATA_KEY_TITLE))
             .setContentText(metadata.getString(MediaMetadata.METADATA_KEY_ARTIST))
@@ -158,7 +175,7 @@ class PlayerMediaSession(
             if (isPlaying) "Pause" else "Play", playPauseAction)
         if (actions and PlaybackState.ACTION_SKIP_TO_NEXT != 0L) add(android.R.drawable.ic_media_next, "Next", nextAction)
         builder.setStyle(Notification.MediaStyle().setMediaSession(session.sessionToken).setShowActionsInCompactView(*IntArray(count) { it }))
-        notifications.notify(NOTIFICATION_ID, builder.build())
+        return builder.build()
     }
 
     /** API 26 起通知必须绑定渠道 id，更低版本没有渠道，用无参构造（API 26 起废弃，但在 21–25 上是唯一可用的重载）。 */

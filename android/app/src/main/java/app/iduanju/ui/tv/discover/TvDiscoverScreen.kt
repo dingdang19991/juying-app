@@ -20,7 +20,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.iduanju.IdjApp
@@ -98,7 +97,7 @@ private fun RankPanel(vm: TvDiscoverState, sources: List<TvSource>, open: (Strin
         }
     }
     val actorBoard = TvBoard("__tv_peopleRank", "剧星榜")
-    val boards = boardResult?.getOrNull().orEmpty() + listOf(actorBoard)
+    val boards = boardResult?.getOrNull().orEmpty() + actorBoard
     val board = vm.selectedBoard(boards).takeUnless { it == actorBoard && vm.boardId != actorBoard.id && (boardResult?.isSuccess != true || !source.supportsActorRank) }
     val isActor = board == actorBoard
     var retry by remember(source, board?.id) { mutableIntStateOf(0) }

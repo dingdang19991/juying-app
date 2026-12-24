@@ -58,9 +58,10 @@ private val CellShape = RoundedCornerShape(TvDimens.cellRadius)
 
 /** 详情的线路：有多线路就列出来，否则一条默认线路（[detail.episodes] 永远是默认线路）。 */
 fun tvEpisodeLines(detail: HGSeriesDetail): List<TvEpisodeLine> {
-    val lines = detail.lines.filter { it.episodes.isNotEmpty() }
-    if (lines.isNotEmpty()) return lines.map { TvEpisodeLine(it.id, it.name, it.episodes) }
-    return listOf(TvEpisodeLine(DEFAULT_LINE_ID, "默认线路", detail.episodes))
+    val lines = detail.lines.mapNotNull { line ->
+        if (line.episodes.isEmpty()) null else TvEpisodeLine(line.id, line.name, line.episodes)
+    }
+    return lines.ifEmpty { listOf(TvEpisodeLine(DEFAULT_LINE_ID, "默认线路", detail.episodes)) }
 }
 
 /** 默认选集状态：区间定位到当前集所在分组。 */

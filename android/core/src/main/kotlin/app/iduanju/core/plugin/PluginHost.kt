@@ -656,7 +656,7 @@ class PluginHost(
                 val line = raw.trim()
                 when {
                     line.startsWith("#EXT-X-STREAM-INF:") -> pv = attrs(line.drop(18))
-                    line.startsWith("#EXTINF:") -> pd = line.drop(8).split(",").first().toDoubleOrNull()
+                    line.startsWith("#EXTINF:") -> pd = line.drop(8).substringBefore(',').toDoubleOrNull()
                     line.startsWith("#EXT-X-KEY:") -> { val at = attrs(line.drop(11)); key = JSONObject().put("method", at["METHOD"] ?: "").put("uri", at["URI"]?.let(::abs) ?: "").put("iv", at["IV"] ?: "") }
                     !line.startsWith("#") && line.isNotEmpty() -> {
                         val v = pv

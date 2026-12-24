@@ -42,7 +42,7 @@ object HLSAdFilter {
                 up.startsWith("#EXT-X-ENDLIST") -> { trailer.add(line); continue }
                 up.startsWith("#EXTINF") -> {
                     started = true; cur.extinf = line
-                    cur.duration = line.drop(8).split(",").firstOrNull()?.trim()?.toDoubleOrNull()?.takeIf { it in 0.0..86_400.0 } ?: 0.0
+                    cur.duration = line.drop(8).substringBefore(',').trim().toDoubleOrNull()?.takeIf { it in 0.0..86_400.0 } ?: 0.0
                     continue
                 }
             }
@@ -63,7 +63,11 @@ object HLSAdFilter {
         fun dir(s: Segment) = s.url?.path?.let { p -> val i = p.lastIndexOf('/'); if (i >= 0) p.substring(0, i + 1) else "" } ?: ""
         fun <K> major(idx: List<Int>, k: (Segment) -> K): Pair<K, Double>? {
             val w = LinkedHashMap<K, Double>()
-            for (i in idx) w[k(segs[i])] = (w[k(segs[i])] ?: 0.0) + maxOf(segs[i].duration, 0.001)
+            for (i in idx) {
+                val segment = segs[i]
+                val groupKey = k(segment)
+                w[groupKey] = (w[groupKey] ?: 0.0) + maxOf(segment.duration, 0.001)
+            }
             return w.maxByOrNull { it.value }?.let { it.key to it.value }
         }
         val all = segs.indices.toList()

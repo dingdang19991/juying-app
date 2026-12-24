@@ -1,35 +1,13 @@
 package app.iduanju.data
 
 import android.content.Context
-import android.util.Base64
 import app.iduanju.IdjApp
-import app.iduanju.core.hls.HLSAdFilter
-import app.iduanju.core.plugin.DomainRule
-import app.iduanju.core.plugin.PluginBundle
-import app.iduanju.core.plugin.PluginSubscription
-import app.iduanju.core.sync.SyncV2Archive
-import app.iduanju.plugin.PluginStore
-import app.iduanju.ui.home.BoardCache
-import app.iduanju.ui.home.HomeCacheRevision
-import app.iduanju.ui.home.HomeFingerprint
-import app.iduanju.ui.home.HomeStateSnapshot
-import app.iduanju.ui.home.PluginEditorialCache
-import app.iduanju.ui.home.applyRestore
-import app.iduanju.ui.home.homeRefreshGate
-import app.iduanju.ui.home.toFingerprint
-import app.iduanju.ui.profile.invalidateActorRanking
-import app.iduanju.ui.search.clearSearchHotCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.ByteArrayOutputStream
 import java.io.File
-import java.util.zip.Deflater
-import java.util.zip.Inflater
-import app.iduanju.data.AppBackup.BackupException
 import app.iduanju.data.AppBackup.RemoteCarryover
-import app.iduanju.data.AppBackup.RestoreSummary
 
 
 /** 未压缩的归档 JSON；WebDAV 同步在上传前还要往里写删除记录（portable.configTombstones）。 */

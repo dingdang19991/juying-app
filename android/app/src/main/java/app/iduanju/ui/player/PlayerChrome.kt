@@ -3,7 +3,6 @@ package app.iduanju.ui.player
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -43,7 +42,6 @@ import app.iduanju.ui.components.ButtonTone
 import app.iduanju.ui.components.DS
 import app.iduanju.ui.components.EpisodeNames
 import app.iduanju.ui.components.GlassButton
-import app.iduanju.ui.components.GlassIconButton
 import app.iduanju.ui.components.GlassSpinner
 import app.iduanju.ui.components.Motion
 import app.iduanju.ui.components.glassSurface

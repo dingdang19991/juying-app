@@ -2,7 +2,6 @@ package app.iduanju.core.hongguo
 
 import app.iduanju.core.util.Bytes
 import app.iduanju.core.util.ProviderException
-import app.iduanju.core.util.u
 
 /**
  * SM3 + (later) X-Medusa mint tables. Tables.bin is loaded from classpath

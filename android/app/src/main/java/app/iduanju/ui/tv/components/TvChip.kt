@@ -1,12 +1,10 @@
 package app.iduanju.ui.tv.components
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -20,9 +18,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
@@ -133,21 +129,6 @@ fun TvIconButton(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) { TvIconView(icon, tint = tint, size = TvDimens.controlIconSize) }
-}
-
-/** 手绘感下划线（选中 Tab 下方）：一条倾斜的 accent 粗线。 */
-@Composable
-fun TvInkUnderline(modifier: Modifier = Modifier) {
-    val accent = IdjThemeColors.accent
-    Canvas(modifier.size(width = 34.dp, height = 7.dp)) {
-        drawLine(
-            color = accent,
-            start = Offset(0f, size.height * 0.7f),
-            end = Offset(size.width, size.height * 0.3f),
-            strokeWidth = 2.5.dp.toPx(),
-            cap = StrokeCap.Round,
-        )
-    }
 }
 
 /** 顶部胶囊 Tab（参考 PC 端滑动胶囊风格）：选中为青柠柔光胶囊 + 细描边，聚焦为高对比强调态。 */

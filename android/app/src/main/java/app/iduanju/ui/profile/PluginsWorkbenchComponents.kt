@@ -1,8 +1,5 @@
 package app.iduanju.ui.profile
 
-import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -10,11 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,7 +16,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material3.Icon
@@ -43,36 +36,23 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.iduanju.IdjApp
-import app.iduanju.core.plugin.PluginException
 import app.iduanju.core.plugin.PluginManifest
 import app.iduanju.core.plugin.PluginSubscription
-import app.iduanju.plugin.PluginAccountManager
 import app.iduanju.plugin.PluginStore
-import app.iduanju.ui.components.CheckRow
 import app.iduanju.ui.components.GlassConfirm
 import app.iduanju.ui.components.GlassMenu
 import app.iduanju.ui.components.GlassMenuDivider
 import app.iduanju.ui.components.GlassMenuItem
 import app.iduanju.ui.components.GlassSearchField
-import app.iduanju.ui.components.GlassSpinner
 import app.iduanju.ui.components.GlassSwitch
 import app.iduanju.ui.components.GlassTextField
-import app.iduanju.ui.components.GlassToast
-import app.iduanju.ui.components.Hairline
 import app.iduanju.ui.components.Motion
 import app.iduanju.ui.components.PillButton
-import app.iduanju.ui.components.PillTone
 import app.iduanju.ui.components.PlainIconButton
 import app.iduanju.ui.components.dsCard
 import app.iduanju.ui.components.glassSurface
 import app.iduanju.ui.components.rowClick
-import app.iduanju.ui.theme.IdjColors
 import app.iduanju.ui.theme.IdjThemeColors
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 @Composable
 internal fun SubscriptionDetailContent(

@@ -2,8 +2,6 @@ package app.iduanju.ui.components
 
 import android.graphics.Canvas as AndroidCanvas
 import android.graphics.Color as AndroidColor
-import android.graphics.ColorMatrix
-import android.graphics.ColorMatrixColorFilter
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.RenderEffect
@@ -13,10 +11,6 @@ import android.graphics.Shader
 import android.os.Build
 import androidx.annotation.ColorInt
 import androidx.annotation.RequiresApi
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.shape.CornerBasedShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
@@ -28,13 +22,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.nativeCanvas
@@ -42,17 +31,11 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.dp
-import app.iduanju.ui.theme.IdjThemeColors
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.ceil
-import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /**
@@ -73,14 +56,6 @@ data class GlassShape(val bounds: Rect, val radius: Float)
 
 /** A selection mark drawn out of a glass surface. */
 data class GlassMark(val bounds: RectF, val radius: Float, val alpha: Float)
-
-/** The padded source rectangle a glass node records: union of [shapes] expanded by [padPx]. */
-internal fun glassSource(shapes: List<GlassShape>, padPx: Int): Rect {
-    val source = Rect(shapes.first().bounds)
-    for (i in 1 until shapes.size) source.union(shapes[i].bounds)
-    source.inset(-padPx, -padPx)
-    return source
-}
 
 /**
  * Optical constants for control (<= 64 dp) vs panel (>= 160 dp) adaptive glass rendering.
@@ -303,14 +278,16 @@ fun Modifier.glassBackdropSource(
                 try {
                     node.setPosition(0, 0, w, h)
                     val bg = if (backgroundColor != Color.Unspecified) backgroundColor else state.defaultBackground
-                    if (bg != Color.Unspecified) {
-                        state.lastBackgroundArgb = bg.toArgb()
+                    val hasBackground = bg != Color.Unspecified
+                    val backgroundArgb = if (hasBackground) bg.toArgb() else AndroidColor.TRANSPARENT
+                    if (hasBackground) {
+                        state.lastBackgroundArgb = backgroundArgb
                     }
                     state.isRecording = true
                     val rec = node.beginRecording(w, h)
                     try {
-                        if (bg != Color.Unspecified) {
-                            rec.drawColor(bg.toArgb())
+                        if (hasBackground) {
+                            rec.drawColor(backgroundArgb)
                         }
                         val prevCanvas = drawContext.canvas
                         val prevSize = drawContext.size
@@ -581,9 +558,9 @@ internal class GlassSheet(
     private var highSigma = 0f
     @ColorInt private var tintColor = AndroidColor.TRANSPARENT
     private var pressVeil = 0f
-    private var pressAmount = 0f
-    private var touchX = 0f
-    private var touchY = 0f
+    private val pressAmount = 0f
+    private val touchX = 0f
+    private val touchY = 0f
     private var glowRadius = GLOW_RADIUS_DP * density
     private var glowAmount = GLOW_AMOUNT
     private var pressDim = 0f
@@ -643,12 +620,6 @@ internal class GlassSheet(
             lowSigma = 0f; highSigma = 0f
             hasPanel = false; hasHigh = false; hasGlow = false; hasEdge = false
         }
-    }
-
-    fun setPress(amount: Float, x: Float, y: Float) {
-        pressAmount = amount
-        touchX = x
-        touchY = y
     }
 
     private fun shadowReachDp(panelT: Float): Float {

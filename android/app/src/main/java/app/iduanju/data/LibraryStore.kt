@@ -329,7 +329,7 @@ class LibraryStore(ctx: Context) {
     /** Merges cloud watch history (e.g. from Hongguo account); manual sync (`restoreCleared = true`) restores cleared/deleted cloud entries. */
     fun mergeCloudWatchHistory(incoming: List<WatchProgress>, restoreCleared: Boolean = false): Int {
         if (incoming.isEmpty()) return 0
-        val incomingSids = incoming.map { normalizePortableSid(it.seriesId) }.toHashSet()
+        val incomingSids = incoming.mapTo(HashSet(incoming.size)) { normalizePortableSid(it.seriesId) }
         val (merged, mergedMeta) = mergeWatchHistoryState(
             localItems = history.toList(),
             localMeta = watchHistoryMeta(),

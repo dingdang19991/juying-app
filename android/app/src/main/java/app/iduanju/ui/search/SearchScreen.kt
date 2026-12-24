@@ -17,7 +17,6 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -63,8 +62,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.iduanju.IdjApp
-import app.iduanju.core.hongguo.HGRankGenre
-import app.iduanju.core.hongguo.HGRankSub
 import app.iduanju.core.hongguo.HGSeries
 import app.iduanju.core.util.SearchResultGrouper
 import app.iduanju.ui.components.*
@@ -87,6 +84,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 
 private object AndroidPinyinMatcher {
     private val cache = java.util.concurrent.ConcurrentHashMap<String, Pair<String, String>>()
+    private val tokenSeparator = Regex("[^a-z0-9]+")
     private val transliterator by lazy {
         // ICU Transliterator 需要 API 29；低版本返回 null，由 tokens() 回落到原文字符串匹配
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return@lazy null
@@ -102,8 +100,11 @@ private object AndroidPinyinMatcher {
     private fun tokens(text: String): Pair<String, String> {
         cache[text]?.let { return it }
         val latin = transliterateLatin(text)?.lowercase() ?: text.lowercase()
-        val parts = latin.split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }
-        val res = parts.joinToString("") to parts.mapNotNull { it.firstOrNull() }.joinToString("")
+        val parts = latin.split(tokenSeparator).filter { it.isNotEmpty() }
+        val initials = buildString(parts.size) {
+            for (part in parts) append(part.first())
+        }
+        val res = parts.joinToString("") to initials
         if (cache.size > 512) cache.clear()
         cache[text] = res
         return res

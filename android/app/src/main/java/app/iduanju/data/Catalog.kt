@@ -85,10 +85,6 @@ object Catalog {
         }
     }
 
-    fun invalidateAll() {
-        detailCache.clear()
-    }
-
     private val directVideos = java.util.concurrent.ConcurrentHashMap<String, Pair<HGSeriesDetail, HGStream>>()
 
     fun registerDirectVideo(title: String, cover: String, source: String, stream: HGStream): String {

@@ -48,8 +48,6 @@ object J {
         return o as? JSONObject ?: throw ProviderException.upstream("非 JSON 对象响应")
     }
     fun parseAny(s: String): Any? = try { JSONTokener(s).nextValue() } catch (_: Exception) { null }
-    fun JSONObject.opt2(k: String): Any? = if (has(k) && !isNull(k)) opt(k) else null
-
     /** Sorted-key JSON like Swift JSONSerialization(.sortedKeys, .withoutEscapingSlashes) / Go json.Marshal(map). */
     fun encodeSorted(obj: Any?): ByteArray = buildString { enc(obj, this) }.toByteArray(Charsets.UTF_8)
     private fun enc(o: Any?, sb: StringBuilder) {

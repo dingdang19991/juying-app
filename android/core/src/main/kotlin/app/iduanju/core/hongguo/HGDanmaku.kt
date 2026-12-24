@@ -318,12 +318,15 @@ class HGDanmakuClient(private val identity: () -> Pair<String, String>) {
             return "#FFFFFF"
         }
 
+        private val modeKeys = listOf("mode", "danmaku_type", "position", "fix_type", "danmaku_position")
+
         private fun mode(vararg holders: JSONObject): HGDanmaku.Mode {
-            for (h in holders) for (k in listOf("mode", "danmaku_type", "position", "fix_type", "danmaku_position")) {
+            for (h in holders) for (k in modeKeys) {
                 val v = h.opt(k) ?: continue
-                val t = J.str(v).lowercase()
-                if (t in setOf("top", "2", "fix_top", "顶部")) return HGDanmaku.Mode.top
-                if (t in setOf("bottom", "3", "fix_bottom", "底部")) return HGDanmaku.Mode.bottom
+                when (J.str(v).lowercase()) {
+                    "top", "2", "fix_top", "顶部" -> return HGDanmaku.Mode.top
+                    "bottom", "3", "fix_bottom", "底部" -> return HGDanmaku.Mode.bottom
+                }
             }
             return HGDanmaku.Mode.scroll
         }
@@ -365,9 +368,11 @@ object DanmakuText {
 
 /** Merge duplicate / near-duplicate comments close together (iOS DanmakuMerger). */
 object DanmakuMerger {
+    private val emojiCode = Regex("\\[[^\\[\\]]{1,6}\\]")
+
     fun normalize(s: String): String {
         val out = StringBuilder()
-        val stripped = s.replace(Regex("\\[[^\\[\\]]{1,6}\\]"), "")
+        val stripped = s.replace(emojiCode, "")
         stripped.lowercase().codePoints().forEach { cp ->
             val t = Character.getType(cp)
             if (Character.isWhitespace(cp) || t in PUNCT_SYM) return@forEach
@@ -380,13 +385,18 @@ object DanmakuMerger {
     private val PUNCT_SYM = setOf(Character.CONNECTOR_PUNCTUATION, Character.DASH_PUNCTUATION, Character.START_PUNCTUATION, Character.END_PUNCTUATION,
         Character.INITIAL_QUOTE_PUNCTUATION, Character.FINAL_QUOTE_PUNCTUATION, Character.OTHER_PUNCTUATION,
         Character.MATH_SYMBOL, Character.CURRENCY_SYMBOL, Character.MODIFIER_SYMBOL, Character.OTHER_SYMBOL).map { it.toInt() }.toSet()
-    private fun bigrams(s: String): Set<String> = if (s.length < 2) setOf(s) else (0 until s.length - 1).map { s.substring(it, it + 2) }.toSet()
+    private fun bigrams(s: String): Set<String> {
+        if (s.length < 2) return setOf(s)
+        return (0 until s.length - 1).mapTo(HashSet()) { s.substring(it, it + 2) }
+    }
+
     private fun similar(a: String, b: String, ga: Set<String>, gb: Set<String>): Boolean {
         if (a == b) return true
         val short = minOf(a.length, b.length); if (short < 4) return false
         if (a.contains(b) || b.contains(a)) return short.toDouble() / maxOf(a.length, b.length) >= 0.75
-        val inter = ga.intersect(gb).size; val uni = (ga + gb).size
-        return uni > 0 && inter.toDouble() / uni >= 0.8
+        val intersection = if (ga.size <= gb.size) ga.count { it in gb } else gb.count { it in ga }
+        val union = ga.size - intersection + gb.size
+        return union > 0 && intersection.toDouble() / union >= 0.8
     }
     fun merge(items: List<HGDanmaku>, window: Double = 12.0): List<HGDanmaku> {
         class G(val item: HGDanmaku, val key: String, val grams: Set<String>, var best: Int)

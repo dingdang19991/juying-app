@@ -240,17 +240,6 @@ object Motion {
         else outgoingFade(MENU_DRAWER) +
             slideOutHorizontally(tween((MENU_DRAWER * 0.72f).toInt(), easing = ContinuityEase)) { it / 4 }
 
-    /** Corner-origin menu/panel expand transition (transform-only). */
-    fun cornerEnter(origin: TransformOrigin, reduceMotion: Boolean): EnterTransition =
-        if (reduceMotion) fadeIn(tween(REDUCED_FADE))
-        else fadeIn(tween((MENU_DRAWER * 0.35f).toInt(), easing = ContinuityEase)) +
-            scaleIn(tween(MENU_DRAWER, easing = ContinuityEase), initialScale = 0.84f, transformOrigin = origin)
-
-    fun cornerExit(origin: TransformOrigin, reduceMotion: Boolean): ExitTransition =
-        if (reduceMotion) fadeOut(tween(REDUCED_FADE))
-        else outgoingFade(MENU_DRAWER) +
-            scaleOut(tween((MENU_DRAWER * 0.65f).toInt(), easing = ContinuityEase), targetScale = 0.88f, transformOrigin = origin)
-
     // ── Page transitions ────────────────────────────────────────────────────────────────────────────────
     val pagePushEnter: EnterTransition get() =
         slideInHorizontally(tween(LONG, easing = ContinuityEase)) { it / 5 } + fadeIn(tween(SHORT))
