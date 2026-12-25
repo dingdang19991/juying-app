@@ -2,6 +2,7 @@ package app.iduanju.data
 
 import android.content.Context
 import android.util.Base64
+import app.iduanju.core.util.writeBytesAtomically
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -176,12 +177,7 @@ object AppBackup {
     internal fun b64(bytes: ByteArray): String = Base64.encodeToString(bytes, Base64.NO_WRAP)
     internal fun unb64(s: String): ByteArray = Base64.decode(s, Base64.DEFAULT)
 
-    internal fun writeAtomic(dest: File, bytes: ByteArray) {
-        dest.parentFile?.mkdirs()
-        val tmp = File(dest.path + ".tmp")
-        tmp.writeBytes(bytes)
-        if (!tmp.renameTo(dest)) { dest.delete(); tmp.renameTo(dest) }
-    }
+    internal fun writeAtomic(dest: File, bytes: ByteArray) = dest.writeBytesAtomically(bytes)
 
     internal fun isSafeSingleName(name: String): Boolean =
         name.isNotEmpty() && name != "." && name != ".." && !name.contains('/') && !name.contains('\\') && !name.contains('\u0000')

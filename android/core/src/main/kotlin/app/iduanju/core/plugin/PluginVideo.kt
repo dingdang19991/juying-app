@@ -589,8 +589,8 @@ class PluginVideo(val inst: PluginInstance, private val extraDomains: List<Strin
     private fun normColor(raw: Any?): String {
         if (raw is Number) return String.format("#%06X", raw.toInt().coerceIn(0, 0xFFFFFF))
         val s = PluginOut.s(raw, 16).trim()
-        if (Regex("^#[0-9A-Fa-f]{6}$").matches(s)) return s.uppercase()
-        if (Regex("^[0-9A-Fa-f]{6}$").matches(s)) return "#" + s.uppercase()
+        if (HASHED_COLOR.matches(s)) return s.uppercase()
+        if (BARE_COLOR.matches(s)) return "#" + s.uppercase()
         s.toIntOrNull()?.let { return String.format("#%06X", it.coerceIn(0, 0xFFFFFF)) }
         return "#FFFFFF"
     }
@@ -602,6 +602,9 @@ class PluginVideo(val inst: PluginInstance, private val extraDomains: List<Strin
     }
 
     companion object {
+        private val HASHED_COLOR = Regex("^#[0-9A-Fa-f]{6}$")
+        private val BARE_COLOR = Regex("^[0-9A-Fa-f]{6}$")
+
         internal fun parseBlocks(
             raw: Any?,
             media: DomainPolicy,

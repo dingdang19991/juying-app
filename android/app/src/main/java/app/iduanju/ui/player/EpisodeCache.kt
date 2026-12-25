@@ -83,9 +83,11 @@ object EpisodeCache {
     val folder: String by lazy { dir().canonicalPath + File.separator }
     private val directory get() = File(IdjApp.instance.cacheDir, "hg-play")
     private fun dir(): File = directory.apply { mkdirs() }
+    private val unsafeFileChar = Regex("[^A-Za-z0-9_-]")
+
     /** Long ids keep a readable head and a hash, so cache filenames stay short and distinct. */
-    private fun safeName(vid: String) = vid.replace(Regex("[^A-Za-z0-9_-]"), "_").let { if (it.length <= 80) it else it.take(47) + "-" + md5(vid) }
-    private fun safePart(s: String?) = s.orEmpty().replace(Regex("[^A-Za-z0-9_-]"), "").take(24).ifEmpty { "q" }
+    private fun safeName(vid: String) = vid.replace(unsafeFileChar, "_").let { if (it.length <= 80) it else it.take(47) + "-" + md5(vid) }
+    private fun safePart(s: String?) = s.orEmpty().replace(unsafeFileChar, "").take(24).ifEmpty { "q" }
     internal fun md5(s: String): String = java.security.MessageDigest.getInstance("MD5").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
     internal fun cacheId(vid: String, scope: String = ""): String =
         if (scope.isBlank()) vid else "$vid-${md5(scope).take(12)}"

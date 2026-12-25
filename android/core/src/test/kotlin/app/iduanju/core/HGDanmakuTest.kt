@@ -23,12 +23,29 @@ class HGDanmakuTest {
         assertEquals(52, h["X-Gorgon"]!!.length); assertTrue(h["X-Argus"]!!.isNotEmpty()); assertTrue(h["X-Ladon"]!!.isNotEmpty())
     }
 
-    /** -Plive=1 : real signed request for a hot series' first episode. */
     @Test fun cleanControlDropsObjectReplacement() {
         assertEquals("真的帅啊", HGDanmakuClient.cleanControl("真的帅啊\uFFFC"))
         assertEquals("a b", HGDanmakuClient.cleanControl("\uFEFFa\nb"))
     }
 
+    @Test fun cleanTextReusesUnmodifiedStringsAndKeepsControlSemantics() {
+        val plain = "𠮷野家[点赞]😂 中间  空格"
+        assertSame(plain, HGDanmakuClient.cleanControl(plain))
+        assertEquals(plain, HGDanmakuClient.cleanControl("\u3000$plain\u00a0"))
+        assertEquals("甲 乙 丙 丁 戊", HGDanmakuClient.cleanControl("\uFEFF甲\u0000乙\u007f丙\u2028丁\u2029戊\uFFFC"))
+        assertEquals("a\u0085b", HGDanmakuClient.cleanControl("a\u0085b"))
+        assertEquals("", HGDanmakuClient.cleanControl("\t\uFFFC\r\n"))
+    }
+
+    @Test fun displayPreservesUnknownAndMalformedEmojiBoundaries() {
+        assertEquals("开😂👍[未定义]尾", DanmakuText.display("开[笑哭][赞][未定义]尾"))
+        assertEquals("[]👍[123456]👍", DanmakuText.display("[][赞][123456][赞]"))
+        assertEquals("👍[1234567][赞]", DanmakuText.display("[赞][1234567][赞]"))
+        assertEquals("𠮷😂后[未闭合", DanmakuText.display("𠮷[笑哭]后[未闭合"))
+        assertEquals("[[笑哭]👍", DanmakuText.display("[[笑哭][赞]"))
+    }
+
+    /** -Plive=1 : real signed request for a hot series' first episode. */
     @Test fun live() {
         assumeTrue(System.getProperty("idj.live") == "1")
         val hg = HongguoClient(File("build/hg-live-data").also { it.mkdirs() })

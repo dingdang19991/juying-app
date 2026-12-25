@@ -13,6 +13,7 @@ import app.iduanju.core.sync.SyncV2Segment
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.io.IOException
 
 /**
  * 同步 v2（规格 `shared/sync/sync-v2.md`）：清单 + 内容寻址 blob 的增量传输，合并规则仍走 [SyncV2Gateway]
@@ -164,8 +165,17 @@ internal class SyncV2Flow(
     /** 内容寻址：哈希相同的 blob 不再 PUT；返回 false 表示 412，需要整轮重来。 */
     private fun uploadSegment(raw: ByteArray, descriptor: SyncV2Segment): Boolean {
         if (!transport.putBlob(descriptor.sha256, SyncV2Deflate.deflate(raw))) return false
-        cache.store(raw)
+        cacheIfPossible(raw)
         return true
+    }
+
+    /** Only the local copy is optional. Transport and content validation failures still abort the round. */
+    private fun cacheIfPossible(raw: ByteArray) {
+        try {
+            cache.store(raw)
+        } catch (e: IOException) {
+            java.util.logging.Logger.getLogger("IDJ").warning("同步分段未缓存（${e.javaClass.simpleName}）")
+        }
     }
 
     /** 提交后清理：缓存保留新旧两代与本地导出引用的段，远端孤儿 blob 删除失败不影响已提交的 manifest。 */
@@ -264,7 +274,7 @@ internal class SyncV2Flow(
         val raw = runCatching { SyncV2Deflate.inflate(blob) }
             .getOrElse { throw WebDAVSync.SyncException("同步段 $name 解压失败：${it.message.orEmpty()}") }
         if (SyncV2Hash.mismatch(descriptor, raw)) throw WebDAVSync.SyncException("同步段 $name 校验失败，请先重新同步")
-        cache.store(raw)
+        cacheIfPossible(raw)
         return raw
     }
 

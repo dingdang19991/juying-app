@@ -33,6 +33,8 @@ import androidx.compose.ui.unit.sp
 import app.iduanju.IdjApp
 import app.iduanju.core.playback.PrefetchSettings
 import app.iduanju.data.BottomTabPrefs
+import app.iduanju.ui.player.EpisodeCache.ClearResult
+import app.iduanju.ui.player.LongVideoCache
 import app.iduanju.ui.LocalNavigate
 import app.iduanju.ui.components.ButtonTone
 import app.iduanju.ui.components.GlassButton
@@ -70,7 +72,7 @@ fun SourcesScreen(onBack: () -> Unit) {
     var prefetchCacheBytes by remember { mutableLongStateOf(-1L) }
     val prefetchScope = rememberCoroutineScope()
     LaunchedEffect(Unit) {
-        prefetchCacheBytes = withContext(Dispatchers.IO) { app.iduanju.ui.player.LongVideoCache.totalBytes() }
+        prefetchCacheBytes = withContext(Dispatchers.IO) { LongVideoCache.totalBytes() }
     }
     val speedOptions = remember { listOf(0.75f, 1.0f, 1.25f, 1.5f, 2.0f) }
     var defaultSpeed by remember {
@@ -312,9 +314,13 @@ fun SourcesScreen(onBack: () -> Unit) {
                 sub = "上限 2 GB · 长视频预缓冲专用，与播放缓存分开",
             ) {
                 prefetchScope.launch {
-                    withContext(Dispatchers.IO) { app.iduanju.ui.player.LongVideoCache.clear() }
-                    prefetchCacheBytes = withContext(Dispatchers.IO) { app.iduanju.ui.player.LongVideoCache.totalBytes() }
-                    message = "已清空长视频预缓冲缓存"
+                    val result = withContext(Dispatchers.IO) { LongVideoCache.clear() }
+                    prefetchCacheBytes = withContext(Dispatchers.IO) { LongVideoCache.totalBytes() }
+                    message = when (result) {
+                        ClearResult.InUse -> "缓存使用中，请退出播放后重试"
+                        ClearResult.Incomplete -> "长视频预缓冲缓存未完全清空，请重试"
+                        ClearResult.Cleared -> "已清空长视频预缓冲缓存"
+                    }
                 }
             }
             RowDivider()

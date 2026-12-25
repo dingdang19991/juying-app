@@ -333,6 +333,10 @@ class HGDanmakuClient(private val identity: () -> Pair<String, String>) {
 
         // U+FFFC (object replacement, left by stripped inline stickers) and BOM render as an "OBJ" box on Android; iOS draws nothing
         fun cleanControl(s: String): String {
+            // Every character changed below fits in one UTF-16 code unit.
+            if (s.none { it < ' ' || it == '\u007F' || it == '\u2028' || it == '\u2029' || it == '\uFFFC' || it == '\uFEFF' }) {
+                return s.trim()
+            }
             val cps = s.codePoints().filter { it != 0xFFFC && it != 0xFEFF }.map { if (it < 0x20 || it == 0x7F || it == 0x2028 || it == 0x2029) ' '.code else it }.toArray()
             return String(cps, 0, cps.size).trim()
         }
@@ -351,18 +355,20 @@ object DanmakuText {
         "尴尬" to "😅", "汗" to "😓", "擦汗" to "😓", "困" to "😪", "睡" to "😴", "再见" to "👋", "拜拜" to "👋", "鄙视" to "😒",
         "委屈" to "🥺", "难过" to "😞", "撇嘴" to "😕", "调皮" to "😜", "吐舌" to "😛", "奸笑" to "😏", "皱眉" to "😣", "泪奔" to "😭")
     fun display(s: String): String {
-        if (!s.contains('[')) return s
-        val out = StringBuilder(); var rest = s
-        while (true) {
-            val open = rest.indexOf('['); if (open < 0) break
-            out.append(rest, 0, open)
-            val close = rest.indexOf(']', open)
-            if (close < 0 || close - open > 7) { out.append(rest.substring(open)); return out.toString() }
-            val code = rest.substring(open + 1, close)
-            out.append(emoji[code] ?: "[$code]")
-            rest = rest.substring(close + 1)
+        var open = s.indexOf('[')
+        if (open < 0) return s
+        val out = StringBuilder(s.length)
+        var start = 0
+        while (open >= 0) {
+            val close = s.indexOf(']', open + 1)
+            if (close < 0 || close - open > 7) break
+            out.append(s, start, open)
+            val replacement = emoji[s.substring(open + 1, close)]
+            if (replacement == null) out.append(s, open, close + 1) else out.append(replacement)
+            start = close + 1
+            open = s.indexOf('[', start)
         }
-        return out.append(rest).toString()
+        return out.append(s, start, s.length).toString()
     }
 }
 

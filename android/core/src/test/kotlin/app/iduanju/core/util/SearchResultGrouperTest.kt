@@ -57,6 +57,19 @@ class SearchResultGrouperTest {
     }
 
     @Test
+    fun switchSourceMatcherIsScopedToOneTargetAndKeepsAllFourTiers() {
+        val matcher = SearchResultGrouper.SwitchSourceMatcher("霸道总裁爱上我（HD）")
+        val other = SearchResultGrouper.SwitchSourceMatcher("远方")
+        assertEquals(0, matcher.tier("霸道总裁爱上我 4K"))
+        assertEquals(1, matcher.tier("霸道总裁爱上我第二季"))
+        assertEquals(2, matcher.tier("霸道总裁之爱上我"))
+        assertEquals(3, matcher.tier("远方"))
+        assertEquals(0, other.tier("远方"))
+        assertEquals(3, matcher.tier(""))
+        assertEquals(3, SearchResultGrouper.SwitchSourceMatcher(" ").tier("远方"))
+    }
+
+    @Test
     fun switchSourceMatchTierExcludesUnrelatedResults() {
         assertEquals(0, SearchResultGrouper.switchSourceMatchTier("闪婚总裁（HD）", "闪婚总裁"))
         assertEquals(1, SearchResultGrouper.switchSourceMatchTier("闪婚总裁第二季", "闪婚总裁"))

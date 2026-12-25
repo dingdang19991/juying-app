@@ -28,17 +28,38 @@ object HLSLocal {
         var best: String? = null; var bw = -1L
         for ((i, l) in lines.withIndex()) {
             if (!l.uppercase().startsWith("#EXT-X-STREAM-INF")) continue
-            val b = Regex("""BANDWIDTH=(\d+)""", RegexOption.IGNORE_CASE).find(l)?.groupValues?.get(1)?.toLongOrNull() ?: 0
-            val u = lines.drop(i + 1).firstOrNull { it.isNotEmpty() && !it.startsWith("#") } ?: continue
-            if (b > bw) { bw = b; best = resolve(base, u) }
+            val b = peakBandwidth(l)
+            if (b <= bw) continue
+            var j = i + 1
+            while (j < lines.size && (lines[j].isEmpty() || lines[j].startsWith("#"))) j++
+            if (j < lines.size) { bw = b; best = resolve(base, lines[j]) }
         }
         return best
+    }
+
+    /** Attribute names must match in full. CODECS and other quoted values may contain commas. */
+    private fun peakBandwidth(line: String): Long {
+        var start = line.indexOf(':') + 1
+        var quoted = false
+        for (i in start..line.length) {
+            if (i < line.length && line[i] == '"') quoted = !quoted
+            if (i < line.length && (quoted || line[i] != ',')) continue
+            val field = line.substring(start, i)
+            if (field.substringBefore('=').trim().equals("BANDWIDTH", ignoreCase = true)) {
+                return field.substringAfter('=', "").trim().toLongOrNull()?.coerceAtLeast(0) ?: 0L
+            }
+            start = i + 1
+        }
+        return 0L
     }
 
     fun prepare(url: String, fetch: (String) -> String): Prepared {
         var u = url
         var text = fetch(u)
-        repeat(2) { bestVariant(text, URI(u))?.let { v -> u = v; text = fetch(u) } ?: return@repeat }
+        for (depth in 0 until 2) {
+            u = bestVariant(text, URI(u)) ?: break
+            text = fetch(u)
+        }
         val abs = absolutize(text, URI(u))
         val r = if (HLSAdFilter.enabled) HLSAdFilter.filter(abs, URI(u)) else HLSAdFilter.Result(abs, 0, 0.0, emptyList())
         return Prepared(r.text, u, r.removed, r.removedSeconds)

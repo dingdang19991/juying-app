@@ -34,7 +34,8 @@ internal fun TvDetailSeasons(detail: HGSeriesDetail, memory: TvPageMemory, onOpe
     if (alternatives.isEmpty()) return
 
     val current = seasons.firstOrNull { it.seriesId == detail.seriesId }
-    val currentLabel = current?.let { SeasonParser.label(it, seasons) }
+    val labels = SeasonParser.Labels(seasons)
+    val currentLabel = current?.let(labels::label)
     val scroll = TvMemory.stateOf(memory, "seasons:scroll") { ScrollState(0) }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(TvDimens.spaceSm)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -48,7 +49,7 @@ internal fun TvDetailSeasons(detail: HGSeriesDetail, memory: TvPageMemory, onOpe
                 key(season.seriesId) {
                     val cover = season.cover.ifBlank { Catalog.peekCover(season.seriesId) }
                     val meta = listOfNotNull(
-                        SeasonParser.label(season, seasons),
+                        labels.label(season),
                         season.episodeCount.takeIf { it > 0 }?.let { "$it 集" },
                     ).joinToString(" · ")
                     TvPosterCard(

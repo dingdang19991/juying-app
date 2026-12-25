@@ -301,6 +301,16 @@ internal object MediaHeadCache {
 internal object LongVideoCache {
     private var opened = false
     private var cache: SimpleCache? = null
+    private var writers = 0
+
+    suspend fun <T> withWriter(block: suspend (SimpleCache) -> T): T {
+        val active = synchronized(this) { get()?.also { writers++ } } ?: throw java.io.IOException("prefetch cache unavailable")
+        return try {
+            block(active)
+        } finally {
+            synchronized(this) { writers-- }
+        }
+    }
 
     @Synchronized
     fun get(): SimpleCache? {
@@ -326,11 +336,19 @@ internal object LongVideoCache {
     }
 
     @Synchronized
-    fun clear() {
-        runCatching { cache?.release() }
-        cache = null
-        opened = false
-        runCatching { File(IdjApp.instance.cacheDir, "long-prefetch").deleteRecursively() }
+    fun clear(): EpisodeCache.ClearResult {
+        if (writers > 0 || PlayerSession.hasActiveSession) return EpisodeCache.ClearResult.InUse
+        val cleared = runCatching {
+            try {
+                cache?.release()
+            } finally {
+                cache = null
+                opened = false
+            }
+            val dir = File(IdjApp.instance.cacheDir, "long-prefetch")
+            dir.deleteRecursively() && !dir.exists()
+        }.onFailure { android.util.Log.w("IDJ", "long-video cache cleanup failed", it) }.getOrDefault(false)
+        return if (cleared) EpisodeCache.ClearResult.Cleared else EpisodeCache.ClearResult.Incomplete
     }
 }
 

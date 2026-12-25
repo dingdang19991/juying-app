@@ -4,6 +4,9 @@ package app.iduanju.ui.player
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.iduanju.IdjApp
+import app.iduanju.core.hls.HLSAdFilter
+import app.iduanju.core.hongguo.HGStream
+import app.iduanju.core.hongguo.HGStreamKind
 import app.iduanju.ui.player.EpisodeCache.ClearResult
 import java.io.File
 import java.util.concurrent.CountDownLatch
@@ -26,6 +29,59 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class PlaybackCacheTest {
+    @Test
+    fun localPlaylistUsesPeakRateAndKeepsRemoteMasterForSeparateAudio() = runBlocking<Unit> {
+        val variants = "#EXT-X-STREAM-INF:AVERAGE-BANDWIDTH=1200,BANDWIDTH=5000\nhigh/index.m3u8\n" +
+            "#EXT-X-STREAM-INF:AVERAGE-BANDWIDTH=2000,BANDWIDTH=3000\nlow/index.m3u8"
+        val media = "#EXTM3U\n#EXTINF:5,\npart.ts\n#EXT-X-ENDLIST"
+        val audio = """#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="main",NAME="main",URI="audio.m3u8""""
+        val enabled = HLSAdFilter.enabled
+        try {
+            HLSAdFilter.enabled = true
+            MockWebServer().use { server ->
+                server.enqueue(MockResponse().setBody("#EXTM3U\n$variants"))
+                server.enqueue(MockResponse().setBody(media))
+                val stream = HGStream("qa", null, server.url("/master.m3u8").toString(), kind = HGStreamKind.hls)
+                val local = EpisodeCache.open("peak-${System.nanoTime()}", stream)
+                assertTrue(local.uri.startsWith("/"))
+                val playlist = File(local.uri)
+                try {
+                    assertTrue(playlist.readText().contains(server.url("/high/part.ts").toString()))
+                } finally {
+                    playlist.delete()
+                }
+                server.enqueue(MockResponse().setBody("#EXTM3U\n$audio\n" + variants.replace("INF:", "INF:AUDIO=\"main\",")))
+                server.enqueue(MockResponse().setBody(media))
+                val remote = EpisodeCache.open("audio-${System.nanoTime()}", stream)
+                assertEquals(stream.url, remote.uri)
+            }
+        } finally {
+            HLSAdFilter.enabled = enabled
+        }
+    }
+
+    @Test
+    fun longVideoWriterPreventsClearUntilReleasedAndCacheReopens() = runBlocking<Unit> {
+        val app = IdjApp.instance
+        assumeTrue(app.packageName.startsWith("app.juying.android.legadoport"))
+        val episode = File.createTempFile("keep", ".m3u8", File(app.cacheDir, "hg-play").apply { mkdirs() })
+        try {
+            episode.writeText("keep")
+            LongVideoCache.withWriter { cache ->
+                cache.checkInitialization()
+                assertEquals(ClearResult.InUse, LongVideoCache.clear())
+                cache.checkInitialization()
+            }
+            assertEquals(ClearResult.Cleared, LongVideoCache.clear())
+            assertFalse(File(app.cacheDir, "long-prefetch").exists())
+            assertEquals("keep", episode.readText())
+            checkNotNull(LongVideoCache.get()).checkInitialization()
+            assertEquals(0L, LongVideoCache.totalBytes())
+        } finally {
+            episode.delete()
+        }
+    }
+
     @Test
     fun thumbnailsUseBufferedBytesWithoutFetchingTheRestOfTheEpisode() = runBlocking {
         assumeTrue(android.os.Build.VERSION.SDK_INT >= 23)

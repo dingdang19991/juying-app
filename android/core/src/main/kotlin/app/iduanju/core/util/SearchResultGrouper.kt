@@ -93,13 +93,22 @@ object SearchResultGrouper {
         return (2.0 * overlap) / ((a.length - 1) + (b.length - 1))
     }
 
+    /** One immutable target shared by the parallel searches in a single switch-source request. */
+    class SwitchSourceMatcher(targetTitle: String) {
+        private val targetNorm = normalizeTitle(targetTitle)
+
+        fun tier(candidateTitle: String): Int = matchNormalizedTarget(candidateTitle, targetNorm)
+    }
+
     /**
      * Title match tier for 换源 (switch-source):
      * 0 = exact normalized title match, 1 = containment match,
      * 2 = strong bigram similarity (>= 0.55), 3 = unrelated (excluded).
      */
-    fun switchSourceMatchTier(candidateTitle: String, targetTitle: String): Int {
-        val targetNorm = normalizeTitle(targetTitle)
+    fun switchSourceMatchTier(candidateTitle: String, targetTitle: String): Int =
+        matchNormalizedTarget(candidateTitle, normalizeTitle(targetTitle))
+
+    private fun matchNormalizedTarget(candidateTitle: String, targetNorm: String): Int {
         val candNorm = normalizeTitle(candidateTitle)
         if (targetNorm.isEmpty() || candNorm.isEmpty()) return 3
         if (candNorm == targetNorm) return 0

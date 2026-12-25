@@ -7,6 +7,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
 
 /** 本地 blob 缓存（规格「本地缓存」）：哈希/长度校验、损坏降级与剪枝。 */
@@ -17,6 +18,18 @@ class SyncV2BlobCacheTest {
 
     @After fun cleanup() {
         root.deleteRecursively()
+    }
+
+    @Test
+    fun failedReplacementDoesNotClaimAStoredBlobOrLeaveScratchFiles() {
+        val content = "blocked".toByteArray()
+        val target = File(root, SyncV2Hash.of(content))
+        assertTrue(target.mkdir())
+        File(target, "keep").writeText("unchanged")
+        org.junit.Assert.assertThrows(IOException::class.java) { cache.store(content) }
+        assertEquals("unchanged", File(target, "keep").readText())
+        assertEquals(listOf(target), root.listFiles()?.toList())
+        assertTrue(cache.hashes().isEmpty())
     }
 
     @Test

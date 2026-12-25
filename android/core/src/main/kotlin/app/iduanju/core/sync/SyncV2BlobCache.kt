@@ -1,5 +1,6 @@
 package app.iduanju.core.sync
 
+import app.iduanju.core.util.writeBytesAtomically
 import java.io.File
 
 /**
@@ -29,19 +30,13 @@ class SyncV2BlobCache(private val root: File) {
         if (target.isFile && target.length() == content.size.toLong() && runCatching { SyncV2Hash.of(target.readBytes()) }.getOrNull() == sha256) {
             return sha256
         }
-        root.mkdirs()
-        val tmp = File(root, "$sha256.tmp")
-        tmp.writeBytes(content)
-        if (!tmp.renameTo(target)) {
-            target.delete()
-            tmp.renameTo(target)
-        }
+        target.writeBytesAtomically(content)
         return sha256
     }
 
     /** 目录里现有的段哈希（供规划时判断缓存是否可能命中；命中与否仍以 [read] 为准）。 */
     fun hashes(): Set<String> =
-        root.list()?.filter { SyncV2Hash.isDigest(it) }?.toSet().orEmpty()
+        root.listFiles()?.filter { SyncV2Hash.isDigest(it.name) && it.isFile }?.mapTo(HashSet()) { it.name }.orEmpty()
 
     /** 缓存剪枝：只保留 [keep] 里引用的段；其余在容量压力下清理，不影响正确性。 */
     fun prune(keep: Set<String>) {

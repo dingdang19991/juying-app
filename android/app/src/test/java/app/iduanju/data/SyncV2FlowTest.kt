@@ -116,6 +116,19 @@ class SyncV2FlowTest {
     }
 
     @Test
+    fun unavailableLocalCacheDoesNotBlockUploadOrVerifiedDownload() = runBlockingTest {
+        val blocked = File(cacheDir, "blocked").apply { writeText("keep") }
+        val uncached = SyncV2Flow(transport, gateway, SyncV2BlobCache(blocked))
+        assertFalse(uncached.syncNow().hasMergedRemote)
+        assertNotNull(transport.manifestBytes())
+        transport.reset()
+        uncached.pullOnly()
+        assertTrue(transport.log.any { it.startsWith("GET blob") })
+        assertTrue(transport.puts.isEmpty())
+        assertEquals("keep", blocked.readText())
+    }
+
+    @Test
     fun initialUploadWhenNothingIsRemote() = runBlockingTest {
         val outcome = flow.syncNow()
 

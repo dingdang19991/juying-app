@@ -13,6 +13,7 @@ import app.iduanju.core.plugin.PluginInstallHttp
 import app.iduanju.core.update.AppRelease
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
 import java.security.MessageDigest
@@ -21,7 +22,9 @@ import java.security.MessageDigest
  * Checks GitHub Releases for a newer `*-android` build, downloads its APK and hands it to the system installer.
  * Auto checks (app start) are throttled and silent on failure; 我的 → 检查更新 reports every outcome.
  */
-class AppUpdater(private val ctx: Context) {
+class AppUpdater internal constructor(private val ctx: Context, private val client: () -> OkHttpClient) {
+    constructor(ctx: Context) : this(ctx, { PluginInstallHttp.updateClient })
+
     sealed interface Phase {
         data object Idle : Phase
         data class Downloading(val read: Long, val total: Long) : Phase
@@ -30,7 +33,7 @@ class AppUpdater(private val ctx: Context) {
     }
 
     private val sp = ctx.getSharedPreferences("idj", Context.MODE_PRIVATE)
-    private val http get() = PluginInstallHttp.updateClient
+    private val http get() = client()
     private val dir get() = File(ctx.cacheDir, "updates").apply { mkdirs() }
 
     /** Release shown in the update dialog (null = no dialog). */
@@ -72,9 +75,9 @@ class AppUpdater(private val ctx: Context) {
     suspend fun autoCheck() {
         val now = System.currentTimeMillis()
         if (!AppRelease.shouldAutoCheck(autoCheckEnabled, sp.getLong(KEY_LAST, 0), now, AUTO_INTERVAL_MS)) return
-        val r = runCatching { fetchNewer() }.getOrNull() ?: return
+        val r = runCatching { fetchLatest() }.getOrNull() ?: return
         sp.edit().putLong(KEY_LAST, now).apply()
-        if (r.tag != sp.getString(KEY_IGNORED, null)) present(r)
+        if (AppRelease.compare(r.version, currentVersion) > 0 && r.tag != sp.getString(KEY_IGNORED, null)) present(r)
     }
 
     /** 我的 → 检查更新: always queries, ignores 忽略此版本, returns a footer message when there is no dialog. */
@@ -82,7 +85,7 @@ class AppUpdater(private val ctx: Context) {
         if (checking) return null
         checking = true
         return try {
-            val r = fetchNewer()
+            val r = fetchLatest()?.takeIf { AppRelease.compare(it.version, currentVersion) > 0 }
             sp.edit().putLong(KEY_LAST, System.currentTimeMillis()).apply()
             if (r == null) "已是最新版本（${currentVersion.joinToString(".")}）" else { present(r); null }
         } catch (e: Exception) {
@@ -101,7 +104,7 @@ class AppUpdater(private val ctx: Context) {
     private fun present(r: AppRelease) {
         offer = r
         val f = apkFile(r)
-        phase = if (f.isFile && f.length() == r.apkSize) Phase.Ready(f) else Phase.Idle
+        phase = if (r.apkSize > 0 && f.isFile && f.length() == r.apkSize) Phase.Ready(f) else Phase.Idle
     }
 
     private suspend fun fetchReleasesJson(): String = withContext(Dispatchers.IO) {
@@ -131,8 +134,7 @@ class AppUpdater(private val ctx: Context) {
 
     suspend fun fetchReleaseList(): List<AppRelease> = AppRelease.allAndroid(fetchReleasesJson())
 
-    private suspend fun fetchNewer(): AppRelease? =
-        AppRelease.newestAndroid(fetchReleasesJson())?.takeIf { AppRelease.compare(it.version, currentVersion) > 0 }
+    private suspend fun fetchLatest(): AppRelease? = AppRelease.newestAndroid(fetchReleasesJson())
 
     private fun apkFile(r: AppRelease) = File(dir, "iDuanJu-${r.versionName}-android.apk")
 
@@ -182,7 +184,10 @@ class AppUpdater(private val ctx: Context) {
                             part.delete()
                             error("校验失败（SHA-256 不一致）")
                         }
-                        val f = apkFile(r); part.renameTo(f)
+                        val size = part.length()
+                        if (size <= 0L || (r.apkSize > 0L && size != r.apkSize)) error("安装包大小不符")
+                        val f = apkFile(r)
+                        if (!part.renameTo(f) || !f.isFile || f.length() != size) error("安装包保存失败，请检查存储空间")
                         return@withContext Phase.Ready(f)
                     } catch (e: Exception) {
                         part.delete()

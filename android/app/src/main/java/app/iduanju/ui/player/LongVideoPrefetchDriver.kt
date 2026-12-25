@@ -168,8 +168,7 @@ internal class LongVideoPrefetchDriver(
     }
 
     /** Downloads one unit into the long-video cache; returns the bytes now held for it. */
-    private suspend fun fetchUnit(unit: PrefetchUnit, headers: Map<String, String>): Int {
-        val cache = LongVideoCache.get() ?: throw IOException("prefetch cache unavailable")
+    private suspend fun fetchUnit(unit: PrefetchUnit, headers: Map<String, String>): Int = LongVideoCache.withWriter { cache ->
         val spec = DataSpec.Builder().setUri(unit.url)
             .setPosition(unit.range?.first ?: 0L)
             .setLength(unit.range?.let { it.last - it.first + 1 } ?: C.LENGTH_UNSET.toLong())
@@ -183,6 +182,6 @@ internal class LongVideoPrefetchDriver(
             }
         }
         runInterruptible { CacheWriter(source, spec, null, listener).cache() }
-        return bytes.toInt()
+        bytes.toInt()
     }
 }

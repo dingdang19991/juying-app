@@ -19,6 +19,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -109,14 +110,16 @@ fun TvEpisodePicker(
 ) {
     val line = lines.firstOrNull { it.id == state.lineId } ?: lines.firstOrNull()
     val eps = line?.episodes.orEmpty()
+    val total = eps.size
+    val ranges = remember(total, episodePageSize) { episodePickerRanges(total, episodePageSize) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(TvDimens.spaceMd)) {
         if (lines.size > 1) PickerRow("线路 · 共 ${lines.size} 条") {
             lines.forEach { l ->
                 TvChip("${keyPrefix}:line:${l.id}", l.name, { onChange(state.updated(lineId = l.id, rangeIndex = 0)) }, isSelected = l.id == line?.id, count = l.episodes.size, zone = "$keyPrefix:lines")
             }
         }
-        PickerRow("") { RangeChips(keyPrefix, eps, state, onChange, episodePageSize) }
-        if (line != null) EpisodeCells(keyPrefix, eps, state, currentEpisode, episodePageSize, gridColumns) { onPick(line, it) }
+        PickerRow("") { RangeChips(keyPrefix, eps, state, onChange, ranges) }
+        if (line != null) EpisodeCells(keyPrefix, eps, state, currentEpisode, ranges, gridColumns) { onPick(line, it) }
     }
 }
 
@@ -135,10 +138,9 @@ private fun RangeChips(
     eps: List<HGEpisode>,
     state: TvEpisodePickerState,
     onChange: (TvEpisodePickerState) -> Unit,
-    episodePageSize: Int?,
+    ranges: List<IntRange>,
 ) {
     val zone = "$keyPrefix:ranges"
-    val ranges = episodePickerRanges(eps.size, episodePageSize)
     val selected = state.rangeIndex.coerceIn(0, ranges.lastIndex.coerceAtLeast(0))
     ranges.indices.forEach { index ->
         TvChip("$keyPrefix:range:$index", EpisodeGroups.label(ranges[index], eps), { onChange(state.updated(rangeIndex = index)) }, isSelected = index == selected, zone = zone)
@@ -152,12 +154,11 @@ private fun EpisodeCells(
     eps: List<HGEpisode>,
     state: TvEpisodePickerState,
     currentEpisode: Int,
-    episodePageSize: Int?,
+    ranges: List<IntRange>,
     gridColumns: Int,
     onPick: (HGEpisode) -> Unit,
 ) {
     val columns = gridColumns.coerceAtLeast(1)
-    val ranges = episodePickerRanges(eps.size, episodePageSize)
     val range = ranges.getOrNull(state.rangeIndex.coerceIn(0, (ranges.size - 1).coerceAtLeast(0))) ?: return
     val shown = eps.subList(range.first, range.last + 1)
     val zone = "$keyPrefix:grid"

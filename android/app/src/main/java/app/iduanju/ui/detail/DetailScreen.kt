@@ -85,6 +85,7 @@ import app.iduanju.core.hongguo.HGSeries
 import app.iduanju.core.hongguo.HGSeriesDetail
 import app.iduanju.core.hongguo.HGStream
 import app.iduanju.core.hongguo.HGStreamKind
+import app.iduanju.core.util.SearchResultGrouper
 import app.iduanju.data.WatchProgress
 import app.iduanju.ui.components.*
 import app.iduanju.ui.theme.IdjThemeColors
@@ -2214,6 +2215,7 @@ private fun RelatedShelf(
             if (base.isNotBlank()) go(actorSearchRoute(base, currentId))
         }
     }
+    val labels = app.iduanju.core.hongguo.SeasonParser.Labels(items)
     LazyRow(Modifier.padding(top = 12.dp), contentPadding = PaddingValues(start = inset, end = inset, top = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         items(items.distinctBy { it.seriesId }, key = { it.seriesId }) { s ->
             val on = s.seriesId == currentId
@@ -2225,7 +2227,7 @@ private fun RelatedShelf(
                     }
                 }
                 Text(s.title, color = c.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
-                val seasonLabel = app.iduanju.core.hongguo.SeasonParser.label(s, items)
+                val seasonLabel = labels.label(s)
                 val sub = listOfNotNull(seasonLabel, if (s.episodeCount > 0) "${s.episodeCount} 集" else null).joinToString(" · ")
                 if (sub.isNotEmpty()) Text(sub, color = c.secondary, fontSize = 11.sp, maxLines = 1, modifier = Modifier.padding(top = 2.dp))
             }
@@ -2306,6 +2308,7 @@ private fun SwitchSourceSheet(
         val seen = java.util.Collections.synchronizedSet(HashSet<String>())
 
         withContext(Dispatchers.IO) {
+            val matcher = SearchResultGrouper.SwitchSourceMatcher(q)
             val searchLimit = Semaphore(8)
             coroutineScope {
                 sources.forEach { (srcKey, srcLabel) ->
@@ -2328,7 +2331,7 @@ private fun SwitchSourceSheet(
 
                         for (it in items) {
                             if (it.seriesId != currentSid && seen.add(it.seriesId)) {
-                                val tier = app.iduanju.core.util.SearchResultGrouper.switchSourceMatchTier(it.title, q)
+                                val tier = matcher.tier(it.title)
                                 if (tier <= 2) {
                                     collected += SwitchSourceCandidate(
                                         sourceKey = srcKey,

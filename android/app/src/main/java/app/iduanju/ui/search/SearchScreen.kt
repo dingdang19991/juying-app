@@ -245,7 +245,7 @@ fun SearchScreen(
         val trimmed = query.trimStart()
         if (trimmed.startsWith("@") && !trimmed.contains(" ")) {
             val kw = trimmed.drop(1)
-            sources.filter { (id, name) -> AndroidPinyinMatcher.matches(name, id, kw) }.take(6)
+            sources.firstMatches(6) { (id, name) -> AndroidPinyinMatcher.matches(name, id, kw) }
         } else emptyList()
     }
     var liveSuggestions by remember { mutableStateOf<List<HGSeries>>(emptyList()) }
@@ -1048,16 +1048,16 @@ private fun SearchSuggestionsList(
 ) {
     val c = IdjThemeColors
     val histHits = remember(query, history) {
-        history.filter { it.contains(query, ignoreCase = true) && !it.equals(query, ignoreCase = true) }.take(5)
+        history.firstMatches(5) { it.contains(query, ignoreCase = true) && !it.equals(query, ignoreCase = true) }
     }
     val liveIds = remember(liveSuggestions) { liveSuggestions.mapTo(HashSet()) { it.seriesId } }
     val hotHits = remember(query, hot, liveIds) {
-        hot.filter {
+        hot.firstMatches(10) {
             it.seriesId !in liveIds && (
                 it.title.contains(query, ignoreCase = true) ||
                     it.tags.any { t -> t.contains(query, ignoreCase = true) }
                 )
-        }.take(10)
+        }
     }
 
     LazyColumn(

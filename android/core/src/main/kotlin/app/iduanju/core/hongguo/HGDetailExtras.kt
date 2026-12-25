@@ -371,18 +371,24 @@ object SeasonParser {
         return "第${i.number}季"
     }
 
-    fun label(s: HGSeries, list: List<HGSeries>): String? {
-        val parsed = list.map { it to parse(it.title) }
-        if (parsed.none { it.second.explicit }) return null
-        val i = parse(s.title)
-        if (i.explicit) return "第${i.number}季"
-        spinoffTag(s.title)?.let { return it }
-        if (parsed.any { it.second.explicit && it.second.number == 1 }) return null
-        val primary = parsed
-            .filter { !it.second.explicit && spinoffTag(it.first.title) == null }
-            .sortedWith(compareBy<Pair<HGSeries, Info>> { it.first.title.length }.thenByDescending { it.first.episodeCount })
-            .firstOrNull()?.first
-        return if (primary?.seriesId == s.seriesId) "第1季" else null
+    fun label(s: HGSeries, list: List<HGSeries>): String? = Labels(list).label(s)
+
+    /** Scoped to one rendering of a series list. Titles and episode counts may change on refresh. */
+    class Labels(items: List<HGSeries>) {
+        private val titles = items.associate { it.title to parse(it.title) }
+        private val hasSeasons = titles.values.any { it.explicit }
+        private val primaryId = if (!hasSeasons || titles.values.any { it.explicit && it.number == 1 }) null else
+            items.asSequence()
+                .filter { !titles.getValue(it.title).explicit && spinoffTag(it.title) == null }
+                .minWithOrNull(compareBy<HGSeries> { it.title.length }.thenByDescending { it.episodeCount })?.seriesId
+
+        fun label(s: HGSeries): String? {
+            if (!hasSeasons) return null
+            val i = titles[s.title] ?: parse(s.title)
+            if (i.explicit) return "第${i.number}季"
+            spinoffTag(s.title)?.let { return it }
+            return if (primaryId == s.seriesId) "第1季" else null
+        }
     }
 
     fun sorted(items: List<HGSeries>): List<HGSeries> = items.map { it to parse(it.title) }.sortedWith { a, b ->

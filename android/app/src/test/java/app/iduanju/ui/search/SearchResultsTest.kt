@@ -12,6 +12,20 @@ import org.junit.Test
 class SearchResultsTest {
     private val all = SearchPlan("新剧", "__all__", listOf("a", "b"))
 
+    @Test fun suggestionsStopAtTheirLimitAndPreserveOrderAndDuplicates() {
+        val input = listOf("a", "b", "a", "c", "b", "d")
+        var visits = 0
+        assertEquals(listOf("a", "a"), input.firstMatches(2) { visits++; it == "a" })
+        assertEquals(3, visits)
+        assertTrue(input.firstMatches(0) { error("empty limit") }.isEmpty())
+        for (limit in listOf(5, 6, 10)) {
+            val many = List(80) { input[it % input.size] }
+            assertEquals(many.filter { it != "a" }.take(limit), many.firstMatches(limit) { it != "a" })
+            assertEquals(listOf("b", "b"), input.firstMatches(limit) { it == "b" })
+            assertTrue(many.firstMatches(limit) { false }.isEmpty())
+        }
+    }
+
     @Test fun failureIsDistinctFromAnEmptySuccessfulSearch() = runBlocking {
         val failed = SearchResults(all).load { _, _, _ -> error("offline") }
         assertNotNull(failed.error)

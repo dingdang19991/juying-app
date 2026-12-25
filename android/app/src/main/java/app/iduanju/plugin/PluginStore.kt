@@ -166,7 +166,7 @@ class PluginStore(private val ctx: Context,
     private fun buildStaticCaps(b: PluginBundle): Set<String> {
         val out = HashSet<String>(b.manifest.capabilities)
         for (name in KNOWN_OPTIONAL_EXPORTS) {
-            if (Regex("""(?:async\s+)?$name\s*(?:\(|:)""").containsMatchIn(b.source)) out.add(name)
+            if (name !in out && Regex("""(?:async\s+)?$name\s*(?:\(|:)""").containsMatchIn(b.source)) out.add(name)
         }
         return out
     }

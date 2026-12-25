@@ -5,6 +5,8 @@ import android.content.ContextWrapper
 import android.content.SharedPreferences
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.iduanju.IdjApp
+import app.iduanju.plugin.PluginStore
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -100,6 +102,127 @@ class AppBackupRestoreTest {
         }
         val settings = JSONObject().put("restoreTest", ArchiveCodec.stringEntry("value"))
         AppBackup.restore(context, archive(JSONObject().put("player", settings)))
+    }
+
+    @Test
+    fun malformedPluginDoesNotReplaceBundleOrPublishIncomingIndex() = runBlocking<Unit> {
+        val root = File(app.cacheDir, "restore-invalid-" + System.nanoTime()).apply { check(mkdirs()) }
+        val prefs = app.getSharedPreferences("invalid-restore-test", Context.MODE_PRIVATE)
+        val context = object : ContextWrapper(app) {
+            override fun getFilesDir() = root
+            override fun getSharedPreferences(name: String, mode: Int) = prefs
+        }
+        val id = "com.example.invalid"
+        val target = File(root, "plugins/$id/bundle.idjplugin")
+        fun index(version: String) = JSONArray().put(JSONObject().put("id", id).put("version", version)).toString()
+        val settings = JSONObject().put(PluginStore.KEY, ArchiveCodec.stringEntry(index("2")))
+        val portable = JSONObject().put("pluginBundles", JSONArray().put(
+            JSONObject().put("id", id).put("bundleText", "{broken")
+        ))
+        val files = JSONObject().put("manifest.json", ArchiveCodec.encodeText("""{"id":"$id","entry":"main.js"}"""))
+            .put("main.js", ArchiveCodec.encodeText("test"))
+        try {
+            prefs.edit().putString(PluginStore.KEY, index("1")).commit()
+            check(target.parentFile!!.mkdirs())
+            target.writeText("previous")
+            val native = JSONObject().put("idj", settings)
+            val backups = listOf(
+                JSONObject(String(archive(native, portable))),
+                JSONObject(String(archive(native))).put("pluginFiles", JSONObject().put(id, files)),
+                JSONObject(String(archive(native, portable))).put("pluginFiles", JSONObject().put(id,
+                    JSONObject().put("bundle.idjplugin", ArchiveCodec.encodeText("duplicate")))),
+            )
+            for (backup in backups) {
+                val failure = runCatching { AppBackup.restore(context, backup) }.exceptionOrNull()
+                assertTrue("expected a partial restore error for $id, got $failure", failure is AppBackup.BackupException)
+                assertEquals("previous", target.readText())
+                assertEquals(index("1"), prefs.getString(PluginStore.KEY, null))
+            }
+        } finally {
+            prefs.edit().clear().commit()
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun portableFailureDoesNotIndexBrokenEntryOrPreventOtherPluginRestore() = runBlocking<Unit> {
+        val root = File(app.cacheDir, "restore-portable-" + System.nanoTime()).apply { check(mkdirs()) }
+        val prefs = app.getSharedPreferences("portable-restore-test", Context.MODE_PRIVATE)
+        val context = object : ContextWrapper(app) {
+            override fun getFilesDir() = root
+            override fun getSharedPreferences(name: String, mode: Int) = prefs
+        }
+        fun manifest(id: String) = """{"schema":1,"id":"$id","name":"Test","version":"1.0.0",
+            "author":{"name":"test"},"type":"video","adult":false,"minAppVersion":"1.0","entry":"main.js",
+            "permissions":{"http":["example.org"]},"capabilities":["home","detail","play"]}"""
+        val broken = "com.example.broken"
+        val other = "com.example.other"
+        val bundle = JSONObject().put("manifest", JSONObject(manifest(broken)))
+            .put("files", JSONObject().put("main.js", "test")).toString()
+        val portable = JSONObject().put("pluginBundles", JSONArray().put(JSONObject()
+            .put("id", broken).put("bundleText", bundle).put("storageJson", "{}").put("enabled", false)))
+        val files = JSONObject().put("manifest.json", ArchiveCodec.encodeText(manifest(other)))
+            .put("main.js", ArchiveCodec.encodeText("test"))
+        val backup = JSONObject().put("portable", portable).put("pluginFiles", JSONObject()
+            .put(other, files).put(broken, JSONObject().put("bundle.idjplugin", ArchiveCodec.encodeText(bundle))))
+        val blocked = File(root, "plugins/$broken/storage.json")
+        val previous = File(blocked.parentFile, "bundle.idjplugin")
+        try {
+            prefs.edit().clear().commit()
+            check(blocked.mkdirs())
+            File(blocked, "keep").writeText("old")
+            previous.writeText("previous")
+            val failure = runCatching { AppBackup.restore(context, backup) }.exceptionOrNull()
+            assertTrue(failure is AppBackup.BackupException)
+            assertEquals("previous", previous.readText())
+            assertTrue(File(root, "plugins/$other/bundle.idjplugin").isFile)
+            val index = JSONArray(prefs.getString(PluginStore.KEY, "[]"))
+            assertEquals(1, index.length())
+            assertEquals(other, index.getJSONObject(0).getString("id"))
+            check(blocked.deleteRecursively())
+            AppBackup.restore(context, backup)
+            assertEquals(bundle, previous.readText())
+            assertEquals("{}", blocked.readText())
+            val retried = JSONArray(prefs.getString(PluginStore.KEY, "[]"))
+            assertEquals(2, retried.length())
+            assertFalse(retried.getJSONObject(1).getBoolean("enabled"))
+        } finally {
+            prefs.edit().clear().commit()
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun pluginFileFailurePreservesPriorIndexAndAllowsRetry() = runBlocking<Unit> {
+        val root = File(app.cacheDir, "restore-test-" + System.nanoTime()).apply { check(mkdirs()) }
+        val prefs = app.getSharedPreferences(root.name, Context.MODE_PRIVATE)
+        val context = object : ContextWrapper(app) {
+            override fun getFilesDir() = root
+            override fun getSharedPreferences(name: String, mode: Int) = prefs
+        }
+        val id = "com.example.backup"
+        val old = JSONArray().put(JSONObject().put("id", id).put("version", "1")).toString()
+        val next = JSONArray().put(JSONObject().put("id", id).put("version", "2")).toString()
+        val settings = JSONObject().put(PluginStore.KEY, ArchiveCodec.stringEntry(next))
+        val target = File(root, "plugins/$id/bundle.idjplugin")
+        val backup = JSONObject(String(archive(JSONObject().put("idj", settings))))
+            .put("pluginFiles", JSONObject().put(id, JSONObject().put("bundle.idjplugin", ArchiveCodec.encodeText("new"))))
+        try {
+            prefs.edit().putString(PluginStore.KEY, old).commit()
+            check(target.mkdirs())
+            File(target, "keep").writeText("old")
+            val failure = runCatching { AppBackup.restore(context, backup) }.exceptionOrNull()
+            assertTrue("expected partial restore error, got $failure", failure is AppBackup.BackupException)
+            assertEquals(old, prefs.getString(PluginStore.KEY, null))
+            assertEquals("old", File(target, "keep").readText())
+            check(target.deleteRecursively())
+            AppBackup.restore(context, backup)
+            assertEquals("new", target.readText())
+            assertEquals(next, prefs.getString(PluginStore.KEY, null))
+        } finally {
+            prefs.edit().clear().commit()
+            root.deleteRecursively()
+        }
     }
 
     private fun archive(native: JSONObject, portable: JSONObject? = null): ByteArray = JSONObject()

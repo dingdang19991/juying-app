@@ -48,7 +48,10 @@ internal class SyncMergeSession(
     override suspend fun saveBase(doc: SyncDocument, tombstones: Map<String, Map<String, Long>>) {
         withContext(Dispatchers.IO) {
             runCatching { baseStore.save(doc.copy(tombstones = tombstones), target) }
-                .onFailure { baseStore.clear() }
+                .onFailure {
+                    baseStore.clear()
+                    java.util.logging.Logger.getLogger("IDJ").warning("同步基线保存失败（${it.javaClass.simpleName}）")
+                }
         }
     }
 

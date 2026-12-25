@@ -217,6 +217,23 @@ class PluginHostTest {
         try { h.handle("http.request", JSONObject().put("url", "https://www.example.com/next").toString()); fail() } catch (e: PluginException) { assertEquals("E_RATE_LIMIT", e.code) }
     }
 
+    @Test fun seasonLabelsUseAllEntriesAndRefreshAfterMetadataChanges() {
+        val first = app.iduanju.core.hongguo.HGSeries("a", "甲剧", episodeCount = 3)
+        val second = app.iduanju.core.hongguo.HGSeries("b", "乙剧", episodeCount = 3)
+        val next = app.iduanju.core.hongguo.HGSeries("b", "乙剧第二季")
+        val spin = app.iduanju.core.hongguo.HGSeries("c", "乙剧番外")
+        val items = listOf(first, second, next, spin)
+        fun labels(): List<String?> {
+            val batch = app.iduanju.core.hongguo.SeasonParser.Labels(items)
+            return items.map(batch::label)
+        }
+        assertEquals(listOf("第1季", null, "第2季", "番外"), labels())
+        second.episodeCount++
+        assertEquals(listOf(null, "第1季", "第2季", "番外"), labels())
+        next.title = "乙剧"
+        assertEquals(listOf(null, null, null, null), labels())
+    }
+
     @Test fun seasonParserHandlesSubtitleSuffixesAndSpinoffs() {
         val sp = app.iduanju.core.hongguo.SeasonParser
         val s1 = app.iduanju.core.hongguo.HGSeries(seriesId = "s1", title = "和离后我带女儿横扫魔域", episodeCount = 1000)

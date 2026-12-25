@@ -10,6 +10,18 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 
+/** Only the visible suggestions need matching. Keep duplicates and source order. */
+internal inline fun <T> List<T>.firstMatches(limit: Int, matches: (T) -> Boolean): List<T> {
+    if (limit <= 0 || isEmpty()) return emptyList()
+    val hits = ArrayList<T>(minOf(size, limit))
+    for (item in this) {
+        if (!matches(item)) continue
+        hits.add(item)
+        if (hits.size == limit) break
+    }
+    return hits
+}
+
 internal data class SearchPlan(
     val keyword: String,
     val source: String,
