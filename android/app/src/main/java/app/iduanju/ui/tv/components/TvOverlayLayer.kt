@@ -83,7 +83,7 @@ fun TvOverlayLayer(host: TvOverlayHost) {
                 if (layer.spec.managesOwnFocus || host.top !== layer || registry.activeScope !== layer.scope) {
                     return@LaunchedEffect
                 }
-                val target = waitForFocusable(registry, layer.scope, layer.spec.autofocusKey)
+                val target = waitForFocusable(registry, layer.scope, layer.focusKey)
                 androidx.compose.runtime.withFrameNanos { }
                 if (host.top === layer && registry.activeScope === layer.scope) {
                     registry.requestFocus(target)

@@ -1,8 +1,10 @@
 package app.iduanju
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Intent
 import android.graphics.Rect
 import android.os.ParcelFileDescriptor
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
@@ -39,15 +41,22 @@ class M3UImportNativeTest {
         }
     }
 
+    // DocumentsUI can expose the navigation icon only through its content description.
+    private fun AccessibilityNodeInfo.findLabel(labels: List<String>): AccessibilityNodeInfo? {
+        if (isVisibleToUser && (text?.toString() in labels || contentDescription?.toString() in labels)) return this
+        for (i in 0 until childCount) {
+            getChild(i)?.findLabel(labels)?.let { return it }
+        }
+        return null
+    }
+
     /** Taps the first visible node of the active window whose text or description is one of [labels]; returns that window's package. */
     private fun tapActiveWindow(labels: List<String>, ms: Long): String? {
         val end = System.currentTimeMillis() + ms
         while (System.currentTimeMillis() < end) {
-            val node = ins.uiAutomation.rootInActiveWindow?.let { root ->
-                labels.firstNotNullOfOrNull { l ->
-                    root.findAccessibilityNodeInfosByText(l).firstOrNull { it.isVisibleToUser && (it.text?.toString() == l || it.contentDescription?.toString() == l) }
-                }
-            }
+            val automation = ins.uiAutomation
+            val root = automation.rootInActiveWindow ?: automation.windows.firstOrNull { it.isFocused }?.root
+            val node = root?.findLabel(labels)
             if (node != null) {
                 val b = Rect().also { node.getBoundsInScreen(it) }
                 shell("input tap ${b.centerX()} ${b.centerY()}")
@@ -56,6 +65,25 @@ class M3UImportNativeTest {
             Thread.sleep(300)
         }
         return null
+    }
+
+    private fun pickFromDownloads(): String? {
+        val automation = ins.uiAutomation
+        val info = automation.serviceInfo
+        val previousFlags = info.flags
+        try {
+            // After the activity loses focus some devices return a null active root until windows are requested.
+            info.flags = previousFlags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS or
+                AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS
+            automation.serviceInfo = info
+            tapActiveWindow(listOf(fileName), 8000)?.let { return it }
+            assertNotNull("picker roots", tapActiveWindow(listOf("显示根目录", "Show roots"), 5000))
+            assertNotNull("picker Downloads root", tapActiveWindow(listOf("下载", "Downloads"), 5000))
+            return tapActiveWindow(listOf(fileName), 10000)
+        } finally {
+            info.flags = previousFlags
+            automation.serviceInfo = info
+        }
     }
 
     @Test fun pickedM3UBecomesAPlayingHomeChannel() {
@@ -72,15 +100,12 @@ class M3UImportNativeTest {
         try {
             assertTrue("staged into Download", shell("ls /sdcard/Download/").contains(fileName))
             ActivityScenario.launch<MainActivity>(Intent(ctx, MainActivity::class.java).putExtra("route", "plugins")).use {
-                val importRow = "从文件导入（.idjplugin / .m3u）"
-                waitFor("plugins screen", 15000) { ui.onAllNodesWithText(importRow).fetchSemanticsNodes().isNotEmpty() }
-                ui.onNodeWithText(importRow).performClick()
+                val add = "添加插件或订阅"
+                waitFor("plugins screen", 15000) { ui.onAllNodesWithContentDescription(add).fetchSemanticsNodes().isNotEmpty() }
+                ui.onNodeWithContentDescription(add).performClick()
+                ui.onNodeWithText("从文件导入（支持多选）").performClick()
                 // The picker reopens wherever it was last left; fall back to its Downloads root.
-                val picker = tapActiveWindow(listOf(fileName), 8000) ?: run {
-                    assertNotNull("picker roots", tapActiveWindow(listOf("显示根目录", "Show roots"), 5000))
-                    assertNotNull("picker Downloads root", tapActiveWindow(listOf("下载", "Downloads"), 5000))
-                    tapActiveWindow(listOf(fileName), 10000)
-                }
+                val picker = pickFromDownloads()
                 assertNotNull("$fileName in the system picker", picker)
                 assertNotEquals(ctx.packageName, picker)
                 waitFor("install message", 30000) { ui.onAllNodesWithText("已安装「$name」", substring = true).fetchSemanticsNodes().isNotEmpty() }
@@ -94,11 +119,17 @@ class M3UImportNativeTest {
                 val card = hasClickAction() and hasText(title)
                 waitFor("channel card", 30000) { ui.onAllNodes(card).fetchSemanticsNodes().isNotEmpty() }
                 ui.onAllNodes(card).onFirst().performClick()
-                val play = hasClickAction() and (hasText("开始播放") or hasText("继续第", substring = true))
+                val play = hasClickAction() and (
+                    hasText("开始播放") or hasText("继续播放 ", substring = true) or hasText("继续第", substring = true)
+                )
                 waitFor("detail play button", 30000) { ui.onAllNodes(play).fetchSemanticsNodes().isNotEmpty() }
                 UiEvidence.playerPositionMs = 0; UiEvidence.playerPlaying = false
                 ui.onAllNodes(play).onFirst().performClick()
-                waitFor("2 s of playback", 60000) { UiEvidence.playerPlaying && UiEvidence.playerPositionMs >= 2000 }
+                waitFor("playback to start", 60000) { UiEvidence.playerPlaying }
+                val initialPosition = UiEvidence.playerPositionMs
+                waitFor("2 s of playback", 60000) {
+                    UiEvidence.playerPlaying && UiEvidence.playerPositionMs >= initialPosition + 2000
+                }
 
                 val evidence = JSONObject().put("picker_package", picker).put("plugin_id", id).put("plugin_name", rec.name)
                     .put("type", rec.type).put("origin", rec.origin).put("home_channel", channel).put("title", title)

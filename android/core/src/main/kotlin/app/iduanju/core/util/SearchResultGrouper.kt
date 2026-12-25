@@ -118,9 +118,13 @@ object SearchResultGrouper {
     fun searchRelevanceTier(item: HGSeries, query: String): Int =
         searchRelevanceTier(item, query.trim().lowercase(), normalizeTitle(query))
 
-    private fun searchRelevanceTier(item: HGSeries, qRaw: String, qNorm: String): Int {
+    private fun searchRelevanceTier(
+        item: HGSeries,
+        qRaw: String,
+        qNorm: String,
+        candNorm: String = normalizeTitle(item.title),
+    ): Int {
         if (qRaw.isEmpty() && qNorm.isEmpty()) return 0
-        val candNorm = normalizeTitle(item.title)
         if (qNorm.isNotEmpty() && candNorm == qNorm) return 0
         if (qNorm.isNotEmpty() && candNorm.startsWith(qNorm)) return 1
         if (qNorm.isNotEmpty() &&
@@ -136,13 +140,18 @@ object SearchResultGrouper {
         return 5
     }
 
+    // The six relevance tiers are already ordered. Append in encounter order to keep ties stable.
+    private inline fun <T> rankByTier(items: List<T>, tier: (T) -> Int): List<T> {
+        val tiers = List(6) { ArrayList<T>() }
+        for (item in items) tiers[tier(item)].add(item)
+        return tiers.flatten()
+    }
+
     fun rankByQuery(items: List<HGSeries>, query: String): List<HGSeries> {
         if (query.isBlank() || items.size <= 1) return items
         val qRaw = query.trim().lowercase()
         val qNorm = normalizeTitle(query)
-        return items.withIndex()
-            .sortedWith(compareBy<IndexedValue<HGSeries>> { searchRelevanceTier(it.value, qRaw, qNorm) }.thenBy { it.index })
-            .map { it.value }
+        return rankByTier(items) { searchRelevanceTier(it, qRaw, qNorm) }
     }
 
     fun group(
@@ -167,23 +176,19 @@ object SearchResultGrouper {
 
         val groups = buckets.entries.mapNotNull { (key, list) ->
             if (list.isEmpty()) return@mapNotNull null
-            val ranked = list.withIndex().sortedWith(
-                compareByDescending<IndexedValue<HGSeries>> { sourceOf(it.value) in pinnedSourceIds }
-                    .thenByDescending { it.value.cover.isNotEmpty() }
-                    .thenByDescending { it.value.episodeCount }
-                    .thenBy { it.index },
-            ).map { it.value }
+            val ranked = list.sortedWith(
+                compareByDescending<HGSeries> { sourceOf(it) in pinnedSourceIds }
+                    .thenByDescending { it.cover.isNotEmpty() }
+                    .thenByDescending { it.episodeCount },
+            )
             Group(key = key, items = ranked)
         }
         if (query.isBlank() || groups.size <= 1) return groups
         val qRaw = query.trim().lowercase()
         val qNorm = normalizeTitle(query)
-        return groups.withIndex()
-            .sortedWith(
-                compareBy<IndexedValue<Group>> { g -> g.value.items.minOf { searchRelevanceTier(it, qRaw, qNorm) } }
-                    .thenBy { it.index },
-            )
-            .map { it.value }
+        return rankByTier(groups) { group ->
+            group.items.minOf { searchRelevanceTier(it, qRaw, qNorm, group.key) }
+        }
     }
 
     fun inferSourceId(seriesId: String): String = when {

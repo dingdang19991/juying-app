@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -44,6 +45,38 @@ class TvFocusEngineTest {
         ui.onNodeWithTag(CURRENT).assertIsFocused()
         ui.runOnIdle { assertTrue(TvFocusEngine.move(registry, TvKey.Direction.Down)) }
         ui.onNodeWithTag(FIRST).assertIsFocused()
+    }
+
+    @Test
+    fun focusedButtonKeepsFocusWhenItsDownTargetLoads() {
+        val registry = TvFocusRegistry()
+        val loaded = mutableStateOf(false)
+        ui.setContent {
+            CompositionLocalProvider(LocalTvRegistry provides registry) {
+                TvPage("focus-load", initialFocus = { CURRENT }) {
+                    Box(Modifier.size(240.dp, 180.dp)) {
+                        val down = if (loaded.value) EXPLICIT else SPATIAL
+                        Box(tvFocus(
+                            CURRENT, {}, Modifier.offset(80.dp, 8.dp).size(40.dp),
+                            nav = mapOf(TvKey.Direction.Down to down),
+                        ).modifier)
+                        Box(tvFocus(SPATIAL, {}, Modifier.offset(80.dp, 48.dp).size(40.dp)).modifier)
+                        if (loaded.value) {
+                            Box(tvFocus(EXPLICIT, {}, Modifier.offset(80.dp, 108.dp).size(40.dp)).modifier)
+                        }
+                    }
+                }
+            }
+        }
+
+        ui.onNodeWithTag(CURRENT).assertIsFocused()
+        ui.runOnIdle { loaded.value = true }
+        ui.onNodeWithTag(CURRENT).assertIsFocused()
+        ui.runOnIdle {
+            assertEquals(CURRENT, registry.currentKey)
+            assertTrue(TvFocusEngine.move(registry, TvKey.Direction.Down))
+        }
+        ui.onNodeWithTag(EXPLICIT).assertIsFocused()
     }
 
     @Test

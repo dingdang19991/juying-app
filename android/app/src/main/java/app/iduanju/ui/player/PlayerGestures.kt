@@ -129,6 +129,7 @@ internal fun GestureLayer(session: PlayerSession, ui: PlayerUi, hud: GestureHud,
     val isLandscape by rememberUpdatedState(landscape)
     val settle = remember { arrayOfNulls<Job>(1) }
     val holdSteps = remember { listOf(1.5f, 2.0f, 2.5f, 3.0f) }
+    val seekGeneration = session.clock.generation
     Box(
         modifier
             .pointerInput(session) {
@@ -299,20 +300,37 @@ internal fun GestureLayer(session: PlayerSession, ui: PlayerUi, hud: GestureHud,
                     }
                 }
             }
-            .pointerInput(session) {
+            .pointerInput(session, seekGeneration) {
                 var start = 0L
                 var acc = 0f
                 var on = false
+                var seekHint: String? = null
                 fun target(): Long = (start + (acc / size.width * 90_000).toLong()).coerceIn(0, session.clock.dur.coerceAtLeast(0))
-                detectHorizontalDragGestures(
-                    onDragStart = { on = !ui.locked && !session.live && !session.holding && ui.panel == null && session.clock.dur > 0; start = session.player.currentPosition; acc = 0f },
-                    onDragEnd = { if (on) session.seekTo(target()); if (on) session.hint = null },
-                    onDragCancel = { if (on) session.hint = null },
-                ) { change, d ->
-                    if (!on) return@detectHorizontalDragGestures
-                    change.consume()
-                    acc += d
-                    session.hint = fmtClock(target()) + " / " + fmtClock(session.clock.dur)
+                fun clearHint() {
+                    if (seekHint != null && session.hint == seekHint) session.hint = null
+                    seekHint = null
+                }
+                try {
+                    detectHorizontalDragGestures(
+                        onDragStart = {
+                            on = !ui.locked && !session.live && !session.holding && ui.panel == null && session.clock.dur > 0
+                            start = session.player.currentPosition
+                            acc = 0f
+                        },
+                        onDragEnd = {
+                            if (on && session.clock.generation == seekGeneration) session.seekTo(target())
+                            clearHint()
+                        },
+                        onDragCancel = ::clearHint,
+                    ) { change, d ->
+                        if (!on || session.clock.generation != seekGeneration) return@detectHorizontalDragGestures
+                        change.consume()
+                        acc += d
+                        seekHint = fmtClock(target()) + " / " + fmtClock(session.clock.dur)
+                        session.hint = seekHint
+                    }
+                } finally {
+                    clearHint()
                 }
             },
     )

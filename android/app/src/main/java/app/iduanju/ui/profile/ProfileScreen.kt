@@ -25,6 +25,7 @@ import app.iduanju.core.theme.AppAppearanceMode
 import app.iduanju.ui.LocalNavigate
 import app.iduanju.ui.components.*
 import app.iduanju.ui.home.rootBottomInset
+import app.iduanju.ui.player.EpisodeCache
 import app.iduanju.ui.theme.IdjThemeColors
 import coil.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
@@ -200,7 +201,13 @@ fun ProfileScreen() {
                 coil.Coil.imageLoader(ctx).let { l -> l.memoryCache?.clear(); withContext(Dispatchers.IO) { l.diskCache?.clear() } }; "封面缓存已清空"
             }
             RowDivider()
-            ActRow("清空播放缓存", ProfileIcons.trash, scope, notify) { withContext(Dispatchers.IO) { java.io.File(ctx.cacheDir, "hg-play").deleteRecursively() }; "播放缓存已清空" }
+            ActRow("清空播放缓存", ProfileIcons.trash, scope, notify) {
+                when (withContext(Dispatchers.IO) { EpisodeCache.clearPlaybackCache() }) {
+                    EpisodeCache.ClearResult.Cleared -> "播放缓存已清空"
+                    EpisodeCache.ClearResult.InUse -> "播放缓存正在使用，请稍后重试"
+                    EpisodeCache.ClearResult.Incomplete -> "部分播放缓存未能清除，请稍后重试"
+                }
+            }
             RowDivider()
             LinkRow("本项目作者", ProfileIcons.link, sub = "github.com/dingdang19991") {
                 runCatching {

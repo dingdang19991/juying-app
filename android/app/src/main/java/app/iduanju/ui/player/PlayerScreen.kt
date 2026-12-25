@@ -61,7 +61,7 @@ private fun PlayerContent(seriesId: String, startEp: Int, onBack: () -> Unit, qu
     val enhance = remember(session) { EnhanceState(ctx.applicationContext, session) }
     val nextDrama = remember(session) { NextDramaController(ctx.applicationContext, session) }
     val hud = remember { GestureHud() }
-    val seekPreview = remember { SeekPreviewState() }
+    val seekPreview = session.seekPreview
     val pip = remember(session, activity) { PlayerPip(ctx, activity, session, ui) }
     val switchSeries by rememberUpdatedState(onSwitchSeries)
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
@@ -74,7 +74,8 @@ private fun PlayerContent(seriesId: String, startEp: Int, onBack: () -> Unit, qu
         session.hasSurface = { enhance.textureView?.isAvailable == true }
         session.inForeground = {
             val pipNow = PipHost.isInPip.value || activity.isInPipMode()
-            pipNow || lifecycleOwner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
+            pipNow || lifecycleOwner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) ||
+                session.queued || PlayerPrefs.getBackgroundPlay(ctx)
         }
         nextDrama.onSwitchSeries = { switchSeries(it) }
         session.start()

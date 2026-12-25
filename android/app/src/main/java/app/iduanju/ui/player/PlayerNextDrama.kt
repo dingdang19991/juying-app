@@ -210,6 +210,8 @@ object PlayerNextDrama {
     /** A recent prepared stream for [vid], consumed once. */
     fun takePrepared(vid: String): Deferred<Playable>? =
         streams.remove(vid)?.takeIf { System.currentTimeMillis() - it.second < STREAM_TTL_MS }?.first
+
+    internal fun clearPreparedStreams() = streams.clear()
 }
 
 /** 播完连刷推荐 countdown card: poster, title, meta, tags; 立即播放 fills up as the countdown runs. */

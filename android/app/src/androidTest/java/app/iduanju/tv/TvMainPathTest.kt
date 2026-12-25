@@ -25,13 +25,12 @@ import app.iduanju.tv.support.hasTag
 import app.iduanju.tv.support.press
 import app.iduanju.tv.support.pressUntil
 import app.iduanju.tv.support.textOf
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.ExternalResource
 import org.junit.runner.RunWith
 import java.util.concurrent.ConcurrentLinkedQueue
 
@@ -59,30 +58,33 @@ private class Path(val ui: TvRule) {
  */
 @RunWith(AndroidJUnit4::class)
 class TvMainPathTest {
-    @get:Rule val ui = createAndroidComposeRule<TvActivity>()
-
     private val library get() = IdjApp.instance.library
-    private var installedPlugins: List<PluginStore.Installed> = emptyList()
+    // 首页启动后更换片源会移除刚获得初始焦点的节点。
+    @get:Rule(order = 0)
+    val fixture = object : ExternalResource() {
+        private var installedPlugins: List<PluginStore.Installed> = emptyList()
 
-    @Before fun prepareFixture() {
-        library.clearHistory()
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
-        instrumentation.runOnMainSync {
-            val store = IdjApp.instance.plugins
-            installedPlugins = store.plugins.toList()
-            store.plugins.clear()
-            TvFixture.install()
+        override fun before() {
+            library.clearHistory()
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                val plugins = IdjApp.instance.plugins.plugins
+                installedPlugins = plugins.toList()
+                plugins.clear()
+                TvFixture.install()
+            }
+        }
+
+        override fun after() {
+            library.clearHistory()
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                val plugins = IdjApp.instance.plugins.plugins
+                plugins.clear()
+                plugins.addAll(installedPlugins)
+            }
         }
     }
 
-    @After fun releasePlayer() {
-        library.clearHistory()
-        InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            val plugins = IdjApp.instance.plugins.plugins
-            plugins.clear()
-            plugins.addAll(installedPlugins)
-        }
-    }
+    @get:Rule(order = 1) val ui = createAndroidComposeRule<TvActivity>()
 
     private fun <T> step(name: String, block: () -> T): T {
         try {
@@ -107,11 +109,12 @@ class TvMainPathTest {
 
     @Test
     fun railSwitchesTabsAndRetainsFocusUntilEnteringContent() {
+        fun isHomeContent(key: String?) = key == "hero:play" || key?.startsWith("home:") == true
         ui.waitUntil(PLAYBACK_TIMEOUT_MS) {
-            val focused = ui.focusedTag()
-            focused?.startsWith("home:") == true || focused == "rail:home"
+            val key = ui.focusedTag()
+            isHomeContent(key) || key == "rail:home"
         }
-        if (ui.focusedTag()?.startsWith("home:") == true) ui.press(Key.Back)
+        if (isHomeContent(ui.focusedTag())) ui.press(Key.Back)
         assertEquals("rail:home", ui.focusedTag())
         ui.press(Key.DirectionRight)
         assertEquals("rail:discover", ui.focusedTag())
@@ -124,7 +127,7 @@ class TvMainPathTest {
         ui.press(Key.Back)
         assertEquals("rail:home", ui.focusedTag())
         ui.press(Key.DirectionCenter)
-        assertTrue(ui.focusedTag()?.startsWith("home:") == true)
+        assertTrue("首页焦点应回到内容区，实际 ${ui.focusedTag()}", isHomeContent(ui.focusedTag()))
     }
 
     @Test

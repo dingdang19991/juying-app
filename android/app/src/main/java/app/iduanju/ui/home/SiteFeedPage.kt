@@ -31,6 +31,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.iduanju.IdjApp
 import app.iduanju.core.hongguo.HGSeries
+import app.iduanju.core.util.VerificationRequiredException
+import app.iduanju.huangguo.VerifyRequiredState
 import app.iduanju.ui.components.*
 import app.iduanju.ui.theme.IdjThemeColors
 import kotlinx.coroutines.Dispatchers
@@ -79,22 +81,23 @@ fun PluginFeedPage(p: app.iduanju.plugin.PluginStore.Installed, onOpen: (String)
     }, onOpen, isPrimary = isPrimary, showHero = !p.adult)
 }
 
+private class FeedFailure(val reset: Boolean, val cause: Exception)
+
 /** 最新/推荐 + category chips, 3-column poster grid with in-memory cache, pull-to-refresh, and paging. */
 @Composable
 fun FeedGrid(key: String, cats: List<Pair<String, String>>, load: (String, Int) -> app.iduanju.core.hongguo.HGPage, onOpen: (String) -> Unit, isPrimary: Boolean = false, showHero: Boolean = false) {
     val c = IdjThemeColors
-    val scope = rememberCoroutineScope()
     var sel by remember(key) { mutableIntStateOf((FeedGridCache.selectedTab[key] ?: 0).coerceIn(0, (cats.size - 1).coerceAtLeast(0))) }
     val safeSel = sel.coerceIn(0, (cats.size - 1).coerceAtLeast(0))
     val activeCat = cats.getOrNull(safeSel)?.first ?: ""
     val bucket = remember(key, activeCat) { FeedGridCache.bucket(key, activeCat) }
+    val scope = key(bucket) { rememberCoroutineScope() }
     val items = remember(key, activeCat) { mutableStateListOf<HGSeries>().apply { addAll(bucket.items) } }
     var page by remember(key, activeCat) { mutableIntStateOf(bucket.page) }
     var hasMore by remember(key, activeCat) { mutableStateOf(bucket.hasMore) }
     var loading by remember(key, activeCat) { mutableStateOf(false) }
     var refreshing by remember(key, activeCat) { mutableStateOf(false) }
-    var error by remember(key, activeCat) { mutableStateOf<String?>(null) }
-    var verify by remember(key, activeCat) { mutableStateOf<app.iduanju.core.util.VerificationRequiredException?>(null) }
+    var failure by remember(key, activeCat) { mutableStateOf<FeedFailure?>(null) }
     // One scroll position per category; the chip row keeps its own across them.
     val grid = rememberSaveable(key, activeCat, saver = LazyGridState.Saver) { LazyGridState(bucket.firstIndex, bucket.firstOffset) }
     val chips = rememberLazyListState()
@@ -111,7 +114,8 @@ fun FeedGrid(key: String, cats: List<Pair<String, String>>, load: (String, Int) 
         if (loading) return
         if (!reset && !hasMore) return
         loading = true
-        if (reset) refreshing = true
+        refreshing = reset
+        failure = null
         try {
             val targetPage = if (reset) 1 else page
             val p = withContext(Dispatchers.IO) { load(activeCat, targetPage) }
@@ -128,21 +132,30 @@ fun FeedGrid(key: String, cats: List<Pair<String, String>>, load: (String, Int) 
             bucket.hasMore = hasMore
             bucket.page = page
             bucket.loaded = true
-            error = null
-            verify = null
-        } catch (e: CancellationException) { throw e }
-        catch (e: app.iduanju.core.util.VerificationRequiredException) { verify = e; error = "需要验证" }
-        catch (e: Exception) { error = e.message ?: "加载失败" }
-        finally {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            failure = FeedFailure(reset, e)
+            // Keep the new retry row visible when the first poster was anchored at the top.
+            if (reset && !grid.canScrollBackward) grid.requestScrollToItem(0)
+        } finally {
             loading = false
             refreshing = false
+        }
+    }
+    fun retry() {
+        scope.launch {
+            val failed = failure ?: return@launch
+            more(reset = failed.reset)
         }
     }
     LaunchedEffect(key, activeCat) {
         if (!bucket.loaded && items.isEmpty()) more()
     }
     val nearEnd by remember(grid) { derivedStateOf { (grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= grid.layoutInfo.totalItemsCount - 6 } }
-    LaunchedEffect(nearEnd, items.size) { if (nearEnd && items.isNotEmpty()) more() }
+    LaunchedEffect(bucket, nearEnd, items.size, hasMore) {
+        if (nearEnd && hasMore && items.isNotEmpty() && failure == null) more()
+    }
 
     val cols = LocalLayoutMetrics.current.posterCols
     val full: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
@@ -167,6 +180,14 @@ fun FeedGrid(key: String, cats: List<Pair<String, String>>, load: (String, Int) 
                         FeedGridCache.selectedTab[key] = i
                     }
                 }
+                val failed = failure
+                if (failed != null && (items.isEmpty() || failed.reset)) {
+                    item("state", full, "state") {
+                        val cause = failed.cause
+                        if (cause is VerificationRequiredException) VerifyRequiredState(cause, ::retry)
+                        else ErrorState("加载失败", note = cause.message, onRetry = ::retry)
+                    }
+                }
                 if (heroVisible) item("hero", full, "hero") {
                     PosterHero(cats.getOrNull(safeSel)?.second ?: "", heroItems, onOpen, horizontalPadding = 0.dp)
                 }
@@ -174,23 +195,23 @@ fun FeedGrid(key: String, cats: List<Pair<String, String>>, load: (String, Int) 
                     Box(Modifier.padding(vertical = 6.dp)) { ContinueRow(watching, onOpen) }
                 }
                 items(gridItems, key = { it.seriesId }, contentType = { "poster" }) { HomePosterCard(it, onOpen) }
-                if (items.isEmpty()) {
-                    val v = verify
-                    when {
-                        v != null -> item("state", full, "state") { app.iduanju.huangguo.VerifyRequiredState(v) { scope.launch { more() } } }
-                        error != null -> item("state", full, "state") { ErrorState("加载失败", note = error) { scope.launch { more() } } }
-                        loading || !bucket.loaded -> items(cols * 3, key = { "skeleton$it" }, contentType = { "skeleton" }) { PosterSkeleton() }
-                        else -> item("state", full, "state") {
-                            EmptyState("该分类暂无内容", note = "当前分类暂未返回片源，请尝试切换其他具体分类。", icon = Icons.Rounded.VideoLibrary)
-                        }
+                if (items.isEmpty() && failed == null) {
+                    if (loading || !bucket.loaded) {
+                        items(cols * 3, key = { "skeleton$it" }, contentType = { "skeleton" }) { PosterSkeleton() }
+                    } else item("state", full, "state") {
+                        EmptyState("该分类暂无内容", note = "当前分类暂未返回片源，请尝试切换其他具体分类。", icon = Icons.Rounded.VideoLibrary)
                     }
-                } else item("footer", full, "footer") {
+                }
+                if (items.isNotEmpty()) item("footer", full, "footer") {
                     Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
-                        val v = verify
+                        val cause = failed?.takeUnless { it.reset }?.cause
                         when {
                             loading && !refreshing -> GlassSpinner(size = 24.dp)
-                            v != null -> app.iduanju.huangguo.VerifyRequiredState(v) { scope.launch { more() } }
-                            error != null -> GlassTextButton(error!! + " · 点击重试", color = c.secondary, fontSize = 13.sp) { app.iduanju.ui.components.SiteVerifyHost.clearCooldown(); scope.launch { more() } }
+                            cause is VerificationRequiredException -> VerifyRequiredState(cause, ::retry)
+                            cause != null -> GlassTextButton((cause.message ?: "加载失败") + " · 点击重试", color = c.secondary, fontSize = 13.sp) {
+                                SiteVerifyHost.clearCooldown()
+                                retry()
+                            }
                         }
                     }
                 }

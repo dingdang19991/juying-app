@@ -84,17 +84,23 @@ internal class TvPlayerPanels(private val host: TvOverlayHost, private val sessi
             })
             return
         }
-        val current = session.episode?.ep ?: 0
+        val initialEpisode = session.episode?.ep ?: 0
         val lines = tvEpisodeLines(detail)
-        val state = mutableStateOf(defaultPickerState(detail, current, session.line?.id, TV_PLAYER_EPISODE_PAGE_SIZE))
+        val state = mutableStateOf(defaultPickerState(detail, initialEpisode, session.line?.id, TV_PLAYER_EPISODE_PAGE_SIZE))
         open(TvOverlaySpec(
             title = "选集 · 共${session.episodes.size}集", subtitle = detail.title, variant = TvOverlayVariant.Side,
-            autofocusKey = "$EPISODE_PREFIX:ep:$current", animateTransitions = false,
+            autofocusKey = "$EPISODE_PREFIX:ep:$initialEpisode", animateTransitions = false, returnFocusKey = "player:episodes",
         ) {
-            TvEpisodePicker(lines, state.value, EPISODE_PREFIX, current, onChange = { state.value = it }, onPick = { line, episode ->
-                close()
-                session.selectTvEpisode(line.id, episode.ep)
-            },
+            TvEpisodePicker(
+                lines = lines,
+                state = state.value,
+                keyPrefix = EPISODE_PREFIX,
+                currentEpisode = session.episode?.ep ?: 0,
+                onChange = { state.value = it },
+                onPick = { line, episode ->
+                    close()
+                    session.selectTvEpisode(line.id, episode.ep)
+                },
                 modifier = Modifier.padding(top = TvDimens.spaceMd),
                 episodePageSize = TV_PLAYER_EPISODE_PAGE_SIZE,
                 gridColumns = TV_PLAYER_EPISODE_GRID_COLUMNS,

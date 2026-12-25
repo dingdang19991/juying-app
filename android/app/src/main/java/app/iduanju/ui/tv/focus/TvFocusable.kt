@@ -6,6 +6,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -90,10 +91,11 @@ fun tvFocus(
             }
         }
     }
-    DisposableEffect(key, scope, catchAll, nav) {
+    // Updating direction targets must not unregister a button that still owns focus.
+    SideEffect { node.nav = nav }
+    DisposableEffect(node, registry, scope, catchAll) {
         node.scope = scope
         node.catchAll = catchAll
-        node.nav = nav
         node.onClick = { if (latestEnabled) latestOnClick() }
         registry.register(node)
         onDispose { registry.unregister(key, node) }

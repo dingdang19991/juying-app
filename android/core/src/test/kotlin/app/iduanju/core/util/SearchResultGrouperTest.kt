@@ -44,6 +44,19 @@ class SearchResultGrouperTest {
     }
 
     @Test
+    fun groupUsesBestMetadataMatchEvenWhenAnotherSourceIsPinnedAndKeepsTiesStable() {
+        val unrelated = HGSeries(seriesId = "p.a:1", title = "花开")
+        val pinned = HGSeries(seriesId = "p.a:2", title = "日出")
+        val other = HGSeries(seriesId = "p.b:1", title = "星辰", tags = listOf("林风"))
+        val match = HGSeries(seriesId = "p.b:2", title = "日出（HD）", author = "林风")
+        val groups = SearchResultGrouper.group(
+            listOf(unrelated, pinned, other, match), pinnedSourceIds = setOf("plugin:a"), query = "林风",
+        )
+        assertEquals(listOf(pinned, other, unrelated), groups.map { it.primary })
+        assertEquals(listOf(pinned, match), groups.first().items)
+    }
+
+    @Test
     fun switchSourceMatchTierExcludesUnrelatedResults() {
         assertEquals(0, SearchResultGrouper.switchSourceMatchTier("闪婚总裁（HD）", "闪婚总裁"))
         assertEquals(1, SearchResultGrouper.switchSourceMatchTier("闪婚总裁第二季", "闪婚总裁"))

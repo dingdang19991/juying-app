@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
+import app.iduanju.IdjApp
+import app.iduanju.core.plugin.PluginVideo
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -302,6 +304,13 @@ class LibraryStore(ctx: Context) {
         save()
     }
 
+    /** Keep prior sync decisions intact. Other devices can supply the removed records on the next merge. */
+    fun clearLocalHistory() {
+        history.clear()
+        save()
+    }
+
+    /** Propagate this clear to other devices when their watch histories are merged. */
     fun clearHistory() {
         val now = System.currentTimeMillis()
         val maxExisting = history.maxOfOrNull { it.updatedAt } ?: 0L
@@ -370,22 +379,18 @@ class LibraryStore(ctx: Context) {
         }
         trimFavMeta()
         save()
-        app.iduanju.core.plugin.PluginVideo.parseSid(nsid)?.let { (pid, rawSid) ->
-            runCatching { app.iduanju.IdjApp.instance.pluginAccounts.syncFavoriteAsync(pid, rawSid, nowFavorite) }
+        PluginVideo.parseSid(nsid)?.let { (pluginId, seriesId) ->
+            runCatching { IdjApp.instance.pluginAccounts.syncFavoriteAsync(pluginId, seriesId, nowFavorite) }
         }
     }
 
-    fun removeFavorite(sid: String) {
-        val nsid = normalizePortableSid(sid)
-        val removed = favorites.remove(nsid) ?: favorites.remove(sid)
-        val now = System.currentTimeMillis()
-        val prevAdd = maxOf(removed?.third ?: 0L, favAdded[nsid] ?: 0L)
-        favAdded.remove(nsid)
-        favDeleted[nsid] = maxOf(now, prevAdd + 1L, (favDeleted[nsid] ?: 0L) + 1L)
-        trimFavMeta()
-        save()
-        app.iduanju.core.plugin.PluginVideo.parseSid(nsid)?.let { (pid, rawSid) ->
-            runCatching { app.iduanju.IdjApp.instance.pluginAccounts.syncFavoriteAsync(pid, rawSid, false) }
+    fun removeFavorite(sid: String) = removeFavorites(listOf(sid))
+
+    private fun syncRemovedFavorites(sids: Collection<String>) {
+        val byPlugin = sids.mapNotNull { PluginVideo.parseSid(it) }
+            .groupBy({ it.first }, { it.second })
+        for ((pluginId, seriesIds) in byPlugin) {
+            runCatching { IdjApp.instance.pluginAccounts.syncFavoritesAsync(pluginId, seriesIds, favorite = false) }
         }
     }
 
@@ -417,22 +422,26 @@ class LibraryStore(ctx: Context) {
     fun removeFavorites(sids: Collection<String>) {
         if (sids.isEmpty()) return
         val now = System.currentTimeMillis()
-        for (raw in sids) {
+        val removedSids = ArrayList<String>()
+        for (raw in sids.toList()) {
             val nsid = normalizePortableSid(raw)
             val removed = favorites.remove(nsid) ?: favorites.remove(raw)
+            if (removed != null) removedSids.add(nsid)
             val prevAdd = maxOf(removed?.third ?: 0L, favAdded[nsid] ?: 0L)
             favAdded.remove(nsid)
             favDeleted[nsid] = maxOf(now, prevAdd + 1L, (favDeleted[nsid] ?: 0L) + 1L)
         }
         trimFavMeta()
         save()
+        syncRemovedFavorites(removedSids)
     }
 
     fun clearFavorites() {
         val now = System.currentTimeMillis()
         val maxAdd = maxOf(favorites.values.maxOfOrNull { it.third } ?: 0L, favAdded.values.maxOrNull() ?: 0L)
         val clearTs = maxOf(now, maxAdd + 1L, favClearedAt + 1L)
-        for (k in favorites.keys.toList()) {
+        val removedSids = favorites.keys.toList()
+        for (k in removedSids) {
             val nsid = normalizePortableSid(k)
             favAdded.remove(nsid)
             favDeleted[nsid] = maxOf(clearTs, (favDeleted[nsid] ?: 0L) + 1L)
@@ -442,6 +451,7 @@ class LibraryStore(ctx: Context) {
         favClearedAt = clearTs
         trimFavMeta()
         save()
+        syncRemovedFavorites(removedSids)
     }
 
     private fun trimHistoryMeta() {

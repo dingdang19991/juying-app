@@ -45,6 +45,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -54,8 +55,14 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 @Stable
 class SeekPreviewState {
-    var fraction by mutableStateOf<Float?>(null)
-        private set
+    private class Drag(val clock: PlaybackClock, initial: Float) {
+        val generation = clock.generation
+        var fraction by mutableFloatStateOf(initial.coerceIn(0f, 1f))
+    }
+
+    private var drag by mutableStateOf<Drag?>(null)
+    // The preview flow can see the new duration before Compose disposes the old track.
+    val fraction: Float? get() = drag?.takeIf { it.clock.generation == it.generation }?.fraction
     /** Playback position when the drag started, for the +15s / -8s delta. */
     var startMs by mutableLongStateOf(0L)
         private set
@@ -67,10 +74,23 @@ class SeekPreviewState {
         private set
 
     val active: Boolean get() = fraction != null
+    internal val bufferedMs: Long get() = drag?.clock?.buffered ?: 0L
 
-    fun begin(f: Float, positionMs: Long) { startMs = positionMs; fraction = f.coerceIn(0f, 1f) }
-    fun update(f: Float) { if (fraction != null) fraction = f.coerceIn(0f, 1f) }
-    fun end() { fraction = null }
+    /** A backwards drag can target the middle while playback is about to change episodes. */
+    internal fun canExtractFrame(): Boolean {
+        val current = drag ?: return false
+        val target = fraction ?: return false
+        val duration = current.clock.dur
+        val latest = maxOf(current.clock.pos, (target * duration).toLong())
+        return duration > 0L && duration - latest > PREVIEW_MIN_REMAINING_MS
+    }
+
+    fun begin(f: Float, clock: PlaybackClock) {
+        startMs = clock.pos
+        drag = Drag(clock, f)
+    }
+    fun update(f: Float) { drag?.fraction = f.coerceIn(0f, 1f) }
+    fun end() { drag = null }
 
     fun onTrackPositioned(c: LayoutCoordinates) {
         val b = c.boundsInRoot()
@@ -89,12 +109,18 @@ class SeekPreviewState {
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SeekPreviewExtractor {
-    private class Source(val url: String, val headers: Map<String, String>, val extractable: Boolean)
+    private class Source(
+        val url: String,
+        val headers: Map<String, String>,
+        val extractable: Boolean,
+        @Volatile var partial: CencFile? = null,
+    ) {
+        val frames = LruCache<Int, ImageBitmap>(MAX_THUMBS)
+    }
     private class Pending(val bucket: Int, val src: Source, val job: Deferred<ImageBitmap?>, val started: AtomicBoolean)
 
     private val serial = Dispatchers.IO.limitedParallelism(1)
     private val scope = CoroutineScope(SupervisorJob() + serial)
-    private val cache = LruCache<Int, ImageBitmap>(MAX_THUMBS)
 
     @Volatile private var source: Source? = null
     /** Main thread only. */
@@ -111,20 +137,37 @@ class SeekPreviewExtractor {
 
     /** Point at the current playable stream. [hls] (or an `.m3u8` URL) disables extraction; null detaches. */
     fun setSource(url: String?, headers: Map<String, String> = emptyMap(), hls: Boolean = false) {
-        if (url == source?.url) return
+        val current = source
+        if (url == current?.url) {
+            // Promotion keeps any decoded frames and the in-flight request for this same file.
+            if (current?.partial != null) {
+                current.partial = null
+                scope.launch { closeRetriever() }
+                generation++
+            }
+            return
+        }
         detach()
         if (url.isNullOrEmpty()) return
         source = Source(url, headers, extractable = !hls && !url.substringBefore('?').endsWith(".m3u8", ignoreCase = true))
     }
 
-    fun cached(positionMs: Long): ImageBitmap? = cache.get(bucketOf(positionMs))
+    internal fun setPartialSource(file: CencFile) {
+        if (source?.partial === file) return
+        detach()
+        source = Source(file.target.absolutePath, emptyMap(), extractable = true, partial = file)
+    }
+
+    internal val isPartial: Boolean get() = source?.partial != null
+
+    fun cached(positionMs: Long): ImageBitmap? = source?.frames?.get(bucketOf(positionMs))
 
     suspend fun frameAt(positionMs: Long): ImageBitmap? {
         val src = source?.takeIf { it.extractable } ?: return null
         val bucket = bucketOf(positionMs)
-        cache.get(bucket)?.let { return it }
+        src.frames.get(bucket)?.let { return it }
         val cur = pending
-        val job = if (cur != null && cur.bucket == bucket && cur.src === src && !cur.job.isCancelled) cur.job else {
+        val job = if (cur != null && cur.bucket == bucket && cur.src === src && cur.job.isActive) cur.job else {
             // A request that already reached the retriever finishes and lands in the cache; a queued one is stale.
             if (cur != null && !cur.started.get()) cur.job.cancel()
             val started = AtomicBoolean(false)
@@ -143,14 +186,13 @@ class SeekPreviewExtractor {
         pending?.job?.cancel()
         pending = null
         source = null
-        cache.evictAll()
         generation++
         scope.launch { closeRetriever() }
     }
 
     private fun extract(src: Source, bucket: Int): ImageBitmap? {
         if (source !== src) return null
-        cache.get(bucket)?.let { return it }
+        src.frames.get(bucket)?.let { return it }
         val r = open(src) ?: return null
         val timeUs = (bucket * BUCKET_MS + BUCKET_MS / 2) * 1000L
         val bmp = try {
@@ -162,9 +204,14 @@ class SeekPreviewExtractor {
         } catch (e: Exception) {
             android.util.Log.w("IDJ", "seek preview frame failed", e)
             null
-        } ?: return null
+        }
+        if (bmp == null) {
+            if (src.partial != null) closeRetriever()
+            return null
+        }
         val img = bmp.asImageBitmap()
-        if (source === src) cache.put(bucket, img)
+        if (source !== src) return null
+        src.frames.put(bucket, img)
         return img
     }
 
@@ -173,8 +220,17 @@ class SeekPreviewExtractor {
         closeRetriever()
         openedSrc = src
         val r = MediaMetadataRetriever()
+        val partial = src.partial
         return try {
             when {
+                partial != null && Build.VERSION.SDK_INT >= 23 -> {
+                    r.setDataSource(object : android.media.MediaDataSource() {
+                        override fun getSize() = partial.cachedLength
+                        override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int) =
+                            partial.readCached(position, buffer, offset, size)
+                        override fun close() = Unit // The player owns the file.
+                    })
+                }
                 src.url.startsWith("/") -> r.setDataSource(src.url)
                 src.url.startsWith("file://") -> r.setDataSource(android.net.Uri.parse(src.url).path)
                 else -> r.setDataSource(src.url, src.headers)
@@ -185,7 +241,7 @@ class SeekPreviewExtractor {
         } catch (e: Exception) {
             android.util.Log.i("IDJ", "seek preview unavailable for this source: ${e.javaClass.simpleName}")
             runCatching { r.release() }
-            openFailed = true
+            if (partial == null) openFailed = true else openedSrc = null
             null
         }
     }
@@ -229,11 +285,10 @@ fun SeekPreviewOverlay(
     modifier: Modifier = Modifier,
 ) {
     var origin by remember { mutableStateOf(Offset.Zero) }
-    var frame by remember { mutableStateOf<ImageBitmap?>(null) }
     val gen = extractor.generation
-    LaunchedEffect(gen) { frame = null }
+    var frame by remember(extractor, gen) { mutableStateOf<ImageBitmap?>(null) }
     val active = state.active
-    LaunchedEffect(active, gen) {
+    LaunchedEffect(active, extractor, gen) {
         if (!active) return@LaunchedEffect
         var lastRequestAt = 0L
         snapshotFlow { state.fraction?.let { f -> SeekPreviewExtractor.bucketOf((f * durationProvider()).toLong()) } }
@@ -242,9 +297,17 @@ fun SeekPreviewOverlay(
                 if (bucket == null) return@collectLatest
                 val posMs = bucket * 2000L
                 extractor.cached(posMs)?.let { frame = it; return@collectLatest }
+                // A new target may still be downloading. Do not show the previous target under its timestamp.
+                frame = null
+                if (!state.canExtractFrame()) return@collectLatest
+                if (extractor.isPartial) {
+                    // Wait for playback to buffer the requested keyframe. Completion restarts this effect.
+                    snapshotFlow { state.bufferedMs }.first { it >= posMs + 2_000L }
+                }
                 // Throttle: at most one extraction request per ~130 ms; a newer bucket cancels this wait.
                 val wait = THROTTLE_MS - (System.currentTimeMillis() - lastRequestAt)
                 if (wait > 0) delay(wait)
+                if (!state.canExtractFrame() || gen != extractor.generation) return@collectLatest
                 lastRequestAt = System.currentTimeMillis()
                 extractor.frameAt(posMs)?.let { frame = it }
             }
@@ -313,6 +376,7 @@ private fun SeekPreviewCard(frame: ImageBitmap?, coverUrl: String, imgW: android
 }
 
 private const val THROTTLE_MS = 130L
+internal const val PREVIEW_MIN_REMAINING_MS = 5_000L
 
 private fun fmtPreview(ms: Long): String {
     val s = (ms.coerceAtLeast(0L) / 1000).toInt(); val h = s / 3600; val m = s / 60 % 60; val r = s % 60

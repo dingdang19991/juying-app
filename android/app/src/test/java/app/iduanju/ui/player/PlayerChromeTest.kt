@@ -9,6 +9,32 @@ import org.junit.Test
 
 class PlayerChromeTest {
     @Test
+    fun longSourcesAndUnknownDurationsDoNotTriggerFullEpisodeDownloads() {
+        assertFalse(canPrefetchWholeEpisode(true, 60_000L, 60))
+        assertFalse(canPrefetchWholeEpisode(true, 60_000L, 0))
+        assertFalse(canPrefetchWholeEpisode(false, 60_000L, 0))
+        assertFalse(canPrefetchWholeEpisode(false, 0L, 120))
+        assertFalse(canPrefetchWholeEpisode(false, 1_000_000L, 120))
+        assertFalse(canPrefetchWholeEpisode(false, 60_000L, 181))
+        assertTrue(canPrefetchWholeEpisode(false, 60_000L, 180))
+        assertTrue(shouldDeferEpisodeWarmup(0L, 0L, longVideo = true))
+        assertFalse(shouldDeferEpisodeWarmup(0L, 0L, longVideo = false))
+        assertTrue(shouldDeferEpisodeWarmup(1_000_000L, 909_999L, longVideo = true))
+        assertFalse(shouldDeferEpisodeWarmup(1_000_000L, 910_000L, longVideo = true))
+        assertFalse(shouldDeferEpisodeWarmup(180_000L, 0L, longVideo = true))
+    }
+
+    @Test
+    fun startupBufferGraceOnlyAppliesToSlowConnectionsWithLittleHeadroom() {
+        assertFalse(needsMoreStartupBuffer(200L, 1f, -1, 500_000L))
+        assertFalse(needsMoreStartupBuffer(200L, 1f, 1_000_000, -1L))
+        assertFalse(needsMoreStartupBuffer(200L, 1f, 1_000_000, 1_250_000L))
+        assertTrue(needsMoreStartupBuffer(800L, 1f, 1_000_000, 600_000L))
+        assertFalse(needsMoreStartupBuffer(1_500L, 1f, 1_000_000, 600_000L))
+        assertTrue(needsMoreStartupBuffer(1_500L, 2f, 1_000_000, 1_250_000L))
+    }
+
+    @Test
     fun orientationToggleAlwaysEnabledForPhones() {
         assertTrue(canTogglePlayerOrientation(tablet = false, landscape = false, manualLandscape = null))
         assertTrue(canTogglePlayerOrientation(tablet = false, landscape = true, manualLandscape = null))
@@ -194,6 +220,16 @@ class PlayerChromeTest {
         assertFalse(shouldShowPlayerSeekButtons(live = false, enabled = false))
         assertTrue(shouldShowPlayerSeekButtons(live = false, enabled = true))
         assertFalse(shouldShowPlayerSeekButtons(live = true, enabled = true))
+    }
+
+    @Test
+    fun backgroundFrameWaitsForPlaybackAndYieldsToScrubbingAndTransitions() {
+        assertFalse(canWarmFirstFrame(6_000L, 0L, false))
+        assertFalse(canWarmFirstFrame(5_999L, 60_000L, false))
+        assertTrue(canWarmFirstFrame(6_000L, 60_000L, false))
+        assertFalse(canWarmFirstFrame(6_000L, 60_000L, true))
+        assertTrue(canWarmFirstFrame(54_999L, 60_000L, false))
+        assertFalse(canWarmFirstFrame(55_000L, 60_000L, false))
     }
 
     @Test

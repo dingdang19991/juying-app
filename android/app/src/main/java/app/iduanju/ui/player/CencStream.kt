@@ -150,6 +150,7 @@ internal class CencFile(
     }
 
     val idle: Boolean get() = lock.withLock { readers == 0 }
+    val canClear: Boolean get() = lock.withLock { readers == 0 && worker?.isCompleted != false }
 
     fun shutdown() {
         lock.withLock { closed = true; changed.signalAll() }
@@ -170,6 +171,18 @@ internal class CencFile(
         total
     }
 
+    /** A preview must never move the player's download cursor or wait for a gap. */
+    val cachedLength: Long get() = lock.withLock { if (ready && !closed) total else -1L }
+
+    fun readCached(pos: Long, buf: ByteArray, off: Int, len: Int): Int {
+        if (len == 0) return 0
+        val n = lock.withLock {
+            if (closed || !ready) return C.RESULT_END_OF_INPUT
+            minOf(len.toLong(), have.available(pos)).toInt()
+        }
+        return readAvailable(pos, buf, off, n)
+    }
+
     fun read(pos: Long, buf: ByteArray, off: Int, len: Int): Int {
         val n = lock.withLock {
             if (wanted != pos) { wanted = pos; changed.signalAll() }
@@ -177,6 +190,10 @@ internal class CencFile(
             await { have.available(pos) > 0 || (complete && pos >= total) }
             minOf(len.toLong(), have.available(pos)).toInt()
         }
+        return readAvailable(pos, buf, off, n)
+    }
+
+    private fun readAvailable(pos: Long, buf: ByteArray, off: Int, n: Int): Int {
         if (n <= 0) return C.RESULT_END_OF_INPUT
         synchronized(io) {
             val f = raf ?: throw IOException("缓存已关闭")
@@ -412,6 +429,14 @@ internal object CencStore {
 
     @Synchronized fun remove(id: String) {
         files.remove(id)?.shutdown()
+    }
+
+    /** An idle reader can still have a worker writing or renaming its partial file. */
+    @Synchronized fun clearIfIdle(): Boolean {
+        if (files.values.any { !it.canClear }) return false
+        files.values.forEach { it.shutdown() }
+        files.clear()
+        return true
     }
 
     @Synchronized fun open(id: String, urls: List<String>, create: () -> CencFile): CencFile {

@@ -259,6 +259,93 @@ class PlayerSessionPlaylistTest {
     }
 
     @Test
+    fun timerExpiringDuringAutoAdvanceStaysPausedUntilManualResume() {
+        verifyPauseDuringAutoAdvance { session ->
+            // Put the one-minute deadline at the current instant without changing the device clock.
+            session.setSleepAt(1, System.currentTimeMillis() - 60_000L)
+        }
+    }
+
+    @Test
+    fun backgroundPauseDuringAutoAdvanceStaysPausedUntilManualResume() {
+        verifyPauseDuringAutoAdvance { session ->
+            // PlayerScreen's ON_STOP path with background playback and PiP disabled.
+            session.inForeground = { false }
+            session.player.playWhenReady = false
+            session.player.pause()
+        }
+    }
+
+    @Test
+    fun manualPauseDuringAutoAdvanceStaysPausedUntilManualResume() {
+        verifyPauseDuringAutoAdvance { session -> session.togglePlay() }
+    }
+
+    private fun verifyPauseDuringAutoAdvance(pause: (PlayerSession) -> Unit) {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val settings = IdjApp.instance.settings
+        TvFixture.install()
+        val oldAutoNext = PlayerPrefs.getAutoNext(context)
+        val oldPrefetch = settings.prefetchEnabled
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        lateinit var session: PlayerSession
+        try {
+            PlayerPrefs.setAutoNext(context, true)
+            settings.prefetchEnabled = true
+            instrumentation.runOnMainSync {
+                session = PlayerSession(context, PlayerFixture.COLOR_BARS, 0, null, scope)
+                session.start()
+            }
+            assertTrue("fixture did not prepare both players", waitUntil(instrumentation, 15_000L) {
+                session.player.isPlaying && session.player.duration > 0 && session.hasPreparedNextEpisode
+            })
+            val current = session.player
+            lateinit var successor: androidx.media3.exoplayer.ExoPlayer
+            instrumentation.runOnMainSync {
+                // Keep the successor's media item, but withhold READY until the pause takes effect.
+                successor = session.videoSurfacePlayers.single { it !== current }
+                successor.stop()
+                current.seekTo(current.duration)
+            }
+            assertTrue("session did not wait at the episode boundary", waitUntil(instrumentation, 5_000L) {
+                current.playbackState == Player.STATE_ENDED && current.playWhenReady &&
+                    session.epIndex == 0 && session.centerSuppressed
+            })
+            instrumentation.runOnMainSync { pause(session) }
+            assertTrue("pause was not applied while waiting", waitUntil(instrumentation, 3_000L) {
+                !current.playWhenReady && session.sleepMode == 0 && session.sleepEndMs == 0L
+            })
+            instrumentation.runOnMainSync { successor.prepare() }
+            assertTrue("successor never became ready", waitUntil(instrumentation, 10_000L) {
+                successor.playbackState == Player.STATE_READY
+            })
+            // Allow a pending transition poll to observe the READY state before resuming.
+            assertFalse("late preparation overrode the pause", waitUntil(instrumentation, 250L) {
+                session.epIndex != 0 || current.playWhenReady || successor.playWhenReady
+            })
+            instrumentation.runOnMainSync {
+                session.inForeground = { true }
+                session.syncPlayingState()
+                session.togglePlay()
+                session.onPlaybackSurfaceAttached(session.player)
+                session.onPlaybackSurfaceFramePresented(session.player)
+            }
+            assertTrue("manual play did not resume on the prepared episode", waitUntil(instrumentation, 5_000L) {
+                session.epIndex == 1 && session.player === successor && successor.isPlaying
+            })
+        } finally {
+            instrumentation.runOnMainSync {
+                session.onPlaybackSurfaceReleased(session.player)
+                session.release()
+            }
+            scope.cancel()
+            PlayerPrefs.setAutoNext(context, oldAutoNext)
+            settings.prefetchEnabled = oldPrefetch
+        }
+    }
+
+    @Test
     fun changingLinesDiscardsThePreviousLinesWarmPlayer() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext

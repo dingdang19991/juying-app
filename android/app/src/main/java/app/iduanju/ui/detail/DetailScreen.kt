@@ -58,6 +58,7 @@ import androidx.compose.material3.*
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -158,7 +159,7 @@ fun DetailScreen(seriesId: String, onBack: () -> Unit, onPlay: (String, Int) -> 
     val c = IdjThemeColors
     val ia = IdjApp.instance
     val lib = ia.library
-    var activeSid by remember(seriesId) { mutableStateOf(seriesId) }
+    var activeSid by rememberSaveable(seriesId) { mutableStateOf(seriesId) }
     var d by remember(seriesId) { mutableStateOf<HGSeriesDetail?>(null) }
     var err by remember(seriesId) { mutableStateOf<String?>(null) }
     var reload by remember { mutableIntStateOf(0) }

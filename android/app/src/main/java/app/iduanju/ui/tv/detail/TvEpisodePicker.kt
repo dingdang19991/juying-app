@@ -23,6 +23,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -174,7 +176,8 @@ private fun EpisodeCells(
 private fun EpisodeCell(key: String, number: Int, isCurrent: Boolean, zone: String, modifier: Modifier, onClick: () -> Unit) {
     val focus = tvFocus(key = key, onClick = onClick, modifier = modifier, shape = CellShape, zone = zone, scaleOnFocus = false)
     val colors = cellColors(focus.focused, isCurrent)
-    val cellModifier = focus.modifier.height(CELL_HEIGHT_DP.dp).background(colors.first, CellShape)
+    val cellModifier = focus.modifier.semantics { selected = isCurrent }
+        .height(CELL_HEIGHT_DP.dp).background(colors.first, CellShape)
         .then(colors.third?.let { Modifier.border(TvDimens.focusRing, it, CellShape) } ?: Modifier)
     Box(cellModifier, contentAlignment = Alignment.Center) {
         Text(number.toString(), color = colors.second, fontSize = TvDimens.textBody, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)

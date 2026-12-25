@@ -58,7 +58,7 @@ fun LibraryListScreen(
     val fav = kind == "favorites"
     val haptics = rememberHaptics()
     val reduceMotion = LocalReduceMotion.current
-    var confirmClear by remember { mutableStateOf(false) }
+    var confirmClear by remember(kind) { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
     val selected = remember { mutableStateListOf<String>() }
     val grid = rememberLazyGridState()
@@ -77,24 +77,38 @@ fun LibraryListScreen(
         }
     }
 
-    if (confirmClear) GlassConfirm(
-        onDismissRequest = { confirmClear = false },
-        title = if (fav) "清空全部收藏？" else "清空全部观看记录？",
-        message = if (fav) "将移出全部 ${lib.favorites.size} 部已收藏作品，观看历史不受影响。" else "只删除本机的观看进度，收藏不受影响。",
-        confirmText = if (fav) "清空 ${lib.favorites.size} 部收藏" else "清空 ${lib.history.size} 条记录",
-        destructive = true,
-        onConfirm = {
-            if (fav) {
+    if (confirmClear && fav) {
+        GlassConfirm(
+            onDismissRequest = { confirmClear = false },
+            title = "清空全部收藏？",
+            message = "将移出全部收藏，并向已登录且支持同步的插件账号发送取消收藏请求。",
+            confirmText = "清空 ${lib.favorites.size} 部收藏",
+            destructive = true,
+            onConfirm = {
                 lib.clearFavorites()
                 editing = false
                 selected.clear()
                 GlassToast.show("已清空收藏")
-            } else {
-                lib.clearHistory()
-            }
-            confirmClear = false
-        },
-    )
+                confirmClear = false
+            },
+        )
+    } else if (confirmClear) {
+        var syncClear by remember { mutableStateOf(false) }
+        GlassConfirm(
+            onDismissRequest = { confirmClear = false },
+            title = "清空 ${lib.history.size} 条观看记录？",
+            confirmText = if (syncClear) "同步清空" else "仅清空本机",
+            destructive = true,
+            onConfirm = {
+                if (syncClear) lib.clearHistory() else lib.clearLocalHistory()
+                GlassToast.show(if (syncClear) "已清空，将在下次同步时生效" else "已清空本机观看记录")
+                confirmClear = false
+            },
+        ) {
+            SelectRow("仅清空本机", selected = !syncClear, radio = true, note = "下次同步时，观看记录可能重新出现。") { syncClear = false }
+            SelectRow("同步清空", selected = syncClear, radio = true, note = "其他设备通过 WebDAV 同步后，也会删除此前的观看记录。") { syncClear = true }
+        }
+    }
 
     SubPage(
         title = if (fav) "收藏" else "观看历史",

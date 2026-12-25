@@ -648,14 +648,14 @@ fun DanmakuOverlay(
     var carryOver by remember(seriesId) { mutableStateOf<List<CarryOverComment>>(emptyList()) }
     var carryLaneTails by remember(seriesId) { mutableStateOf<Array<DanmakuStageContinuity.LaneTail?>?>(null) }
     var appliedTransitionSeq by remember(seriesId) { mutableIntStateOf(transitionSeq) }
-    val latestStageOffset by rememberUpdatedState(stageOffset)
     val latestSeamless by rememberUpdatedState(lastTransitionSeamless)
 
-    val clockState = remember(player, seriesId) { mutableDoubleStateOf(player.currentPosition / 1000.0) }
+    // A prewarmed player starts near zero. Keep the outgoing playhead until carry-over is captured.
+    val clockState = remember(seriesId) { mutableDoubleStateOf(player.currentPosition / 1000.0) }
     var exoPlaying by remember(player) { mutableStateOf(player.isPlaying) }
     var resumeEpoch by remember { mutableIntStateOf(0) }
     var discontinuitySeq by remember(player) { mutableIntStateOf(0) }
-    DisposableEffect(player) {
+    DisposableEffect(player, seriesId) {
         val l = object : androidx.media3.common.Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) { exoPlaying = isPlaying }
             override fun onPositionDiscontinuity(
@@ -666,7 +666,7 @@ fun DanmakuOverlay(
                 if (reason == Player.DISCONTINUITY_REASON_SEEK || reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT) {
                     carryOver = emptyList()
                     carryLaneTails = null
-                    clockState.doubleValue = latestStageOffset + (player.currentPosition / 1000.0).coerceAtLeast(0.0)
+                    clockState.doubleValue = stageOffset + (player.currentPosition / 1000.0).coerceAtLeast(0.0)
                     discontinuitySeq++
                 }
             }
@@ -711,16 +711,17 @@ fun DanmakuOverlay(
         val targetH = (availableH * areaFraction).coerceAtMost(usableH).coerceAtLeast(laneH)
         val rows = (targetH / laneH).toInt().coerceIn(1, maxRows)
 
-        val layoutData by produceState(
-            // Layout can filter, merge and place hundreds of comments. Never run it while
-            // Compose is applying a surface promotion. The previous small-list fast path
-            // executed synchronously on the main thread and could delay the next texture
-            // view by more than one frame.
-            initialValue = DanmakuPreparedLayout(),
-            raw, blockWords, mergeDuplicates, maxWidth, rows, fontSp, duration, likesPriority, layoutStageOffset, carryLaneTails,
-        ) {
-            value = withContext(Dispatchers.Default) {
-                buildDanmakuLayout(raw, blockWords, mergeDuplicates, rows, maxWidth.value, fontSp, duration, likesPriority, layoutStageOffset, carryLaneTails)
+        // Keep the outgoing layout available for capture. Once applied, start a fresh producer
+        // so only updates within the same episode retain their previous layout while computing.
+        val layoutSeq = appliedTransitionSeq
+        val layoutData by key(seriesId, layoutSeq) {
+            produceState(
+                initialValue = DanmakuPreparedLayout(),
+                raw, blockWords, mergeDuplicates, maxWidth, rows, fontSp, duration, likesPriority, layoutStageOffset, carryLaneTails,
+            ) {
+                value = withContext(Dispatchers.Default) {
+                    buildDanmakuLayout(raw, blockWords, mergeDuplicates, rows, maxWidth.value, fontSp, duration, likesPriority, layoutStageOffset, carryLaneTails)
+                }
             }
         }
         val placed = layoutData.placed
@@ -805,10 +806,10 @@ fun DanmakuOverlay(
         // Completely idle (0 Hz) when paused or when both current & carry-over comments are empty.
         val hasComments = raw.isNotEmpty() || carryOver.isNotEmpty()
         val moving = (playing || exoPlaying) && hasComments
-        LaunchedEffect(player, moving, resumeEpoch) {
-            var est = maxOf(clockState.doubleValue, latestStageOffset + (player.currentPosition / 1000.0).coerceAtLeast(0.0))
+        LaunchedEffect(player, seriesId, moving, resumeEpoch) {
+            var est = maxOf(clockState.doubleValue, stageOffset + (player.currentPosition / 1000.0).coerceAtLeast(0.0))
             if (!latestSeamless && carryOver.isEmpty()) {
-                est = latestStageOffset + (player.currentPosition / 1000.0).coerceAtLeast(0.0)
+                est = stageOffset + (player.currentPosition / 1000.0).coerceAtLeast(0.0)
             }
             var lastRawStage = est
             var lastRawPos = (player.currentPosition / 1000.0).coerceAtLeast(0.0)
@@ -819,8 +820,7 @@ fun DanmakuOverlay(
             while (isActive) {
                 withFrameNanos { frameNs ->
                     val rawPos = (player.currentPosition / 1000.0).coerceAtLeast(0.0)
-                    val offsetNow = latestStageOffset
-                    val rawStage = offsetNow + rawPos
+                    val rawStage = stageOffset + rawPos
                     val isPlayingNow = player.isPlaying && player.playbackState == Player.STATE_READY
                     if (lastSeenDiscontinuity != discontinuitySeq) {
                         lastSeenDiscontinuity = discontinuitySeq
@@ -906,7 +906,9 @@ fun DanmakuOverlay(
         // Keep Canvas mounted continuously across episode switches so spriteCache and in-flight comments never tear down.
         Canvas(Modifier.fillMaxSize()) {
             val activeCarry = carryOver
-            if (placed.isEmpty() && activeCarry.isEmpty() && !previewActive) return@Canvas
+            // The transition effect can publish carry-over before this Canvas recomposes.
+            val currentPlaced = if (layoutSeq == appliedTransitionSeq) placed else emptyList()
+            if (currentPlaced.isEmpty() && activeCarry.isEmpty() && !previewActive) return@Canvas
             val t = clockState.doubleValue
             val laneTopPx = laneTop.toPx()
             val laneHPx = laneH.dp.toPx()
@@ -954,10 +956,10 @@ fun DanmakuOverlay(
             }
 
             // 2. Draw current episode comments on the continuous virtual stage clock.
-            var i = placed.firstIndexAtOrAfter(t - duration)
-            while (i < placed.size) {
+            var i = currentPlaced.firstIndexAtOrAfter(t - duration)
+            while (i < currentPlaced.size) {
                 val idx = i
-                val p = placed[idx]
+                val p = currentPlaced[idx]
                 if (p.stageTime > t) break
                 i++
                 val argb = if (blockColor) android.graphics.Color.WHITE else colorArgb[idx]

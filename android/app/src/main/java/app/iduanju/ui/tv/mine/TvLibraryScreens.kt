@@ -64,6 +64,7 @@ import app.iduanju.ui.tv.focus.LocalTvRegistry
 import app.iduanju.ui.tv.focus.LocalTvToast
 import app.iduanju.ui.tv.focus.TvPage
 import app.iduanju.ui.tv.focus.TvPageShell
+import app.iduanju.ui.tv.focus.TvToast
 import app.iduanju.ui.tv.focus.tvFocus
 import app.iduanju.ui.tv.formatAgo
 import app.iduanju.ui.tv.formatSeconds
@@ -130,10 +131,29 @@ fun TvHistoryScreen() {
 }
 
 @Composable
-private fun ClearHistoryButton(count: Int, host: app.iduanju.ui.tv.components.TvOverlayHost, toast: app.iduanju.ui.tv.focus.TvToast, onCleared: () -> Unit) {
-    val onConfirm: () -> Unit = { app.iduanju.IdjApp.instance.library.clearHistory(); toast.show("已清空观看记录"); onCleared() }
-    TvButton("history:clear", "清空", { host.confirm("清空全部观看记录？", "只删除本机的观看进度，收藏不受影响。", "清空 $count 条记录", onConfirm) },
-        icon = { app.iduanju.ui.tv.components.TvIconView(TvIcon.Delete, tint = IdjThemeColors.secondary) })
+private fun ClearHistoryButton(count: Int, host: TvOverlayHost, toast: TvToast, onCleared: () -> Unit) {
+    val lib = IdjApp.instance.library
+    TvButton(
+        "history:clear", "清空",
+        onClick = {
+            host.menu("清空 $count 条观看记录？", null, listOf(
+                TvMenuOption("cancel", "取消") {},
+                TvMenuOption("local", "仅清空本机", "下次同步时，观看记录可能重新出现。") {
+                    lib.clearLocalHistory()
+                    toast.show("已清空本机观看记录")
+                    onCleared()
+                },
+                TvMenuOption("sync", "同步清空", "同时清空通过 WebDAV 同步的其他设备的旧记录。") {
+                    host.confirm("同步清空观看记录？", "其他设备通过 WebDAV 同步后，也会删除此前的观看记录。", "同步清空") {
+                        lib.clearHistory()
+                        toast.show("已清空，将在下次同步时生效")
+                        onCleared()
+                    }
+                },
+            ))
+        },
+        icon = { app.iduanju.ui.tv.components.TvIconView(TvIcon.Delete, tint = IdjThemeColors.secondary) },
+    )
 }
 
 /** 历史列表：每行右侧单独的 ✕；删除后焦点落到相邻的那一行（原型 neighborOf）。 */

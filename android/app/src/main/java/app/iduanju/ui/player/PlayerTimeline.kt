@@ -41,7 +41,13 @@ internal fun PlayerTimeBar(clock: PlaybackClock, thick: Boolean, preview: SeekPr
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         ClockText(style) { clock.pos / 1000 }
         Spacer(Modifier.width(10.dp))
-        ScrubTrack(clock, thick, preview, Modifier.weight(1f), onSeek)
+        val generation = clock.generation
+        key(clock, generation) {
+            ScrubTrack(clock, thick, preview, Modifier.weight(1f)) { target ->
+                // A finger can lift after reset but before Compose disposes the old track.
+                if (clock.generation == generation) onSeek(target)
+            }
+        }
         Spacer(Modifier.width(10.dp))
         RemainingText(style, clock)
     }
@@ -85,7 +91,7 @@ private fun ScrubTrack(clock: PlaybackClock, thick: Boolean, preview: SeekPrevie
                     onDragStart = { o ->
                         val f = (o.x / size.width).coerceIn(0f, 1f)
                         drag = f
-                        if (clock.dur > 0) preview.begin(f, clock.pos)
+                        if (clock.dur > 0) preview.begin(f, clock)
                     },
                     onDragEnd = { drag?.let { if (clock.dur > 0) seek((it * clock.dur).toLong()) }; drag = null; preview.end() },
                     onDragCancel = { drag = null; preview.end() },

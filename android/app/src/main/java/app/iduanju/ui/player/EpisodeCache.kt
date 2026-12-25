@@ -14,11 +14,15 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Request
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
@@ -53,6 +57,7 @@ object EpisodeCache {
     private const val FIRST_FRAME_CACHE_KB = 12 * 1024
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val firstFrameLock = Mutex()
     private class Stamped<T>(val value: T, val at: Long = System.currentTimeMillis()) {
         fun fresh(ttl: Long) = System.currentTimeMillis() - at < ttl
     }
@@ -64,6 +69,7 @@ object EpisodeCache {
     /** Decrypted episodes on disk by vid, so a re-watch needs no network at all. */
     private val disk = ConcurrentHashMap<String, File>()
     @Volatile private var indexed = false
+    @Volatile private var clearing = false
     private val firstFrames = object : android.util.LruCache<String, android.graphics.Bitmap>(FIRST_FRAME_CACHE_KB) {
         override fun sizeOf(key: String, value: android.graphics.Bitmap): Int =
             maxOf(1, value.allocationByteCount / 1024)
@@ -75,7 +81,8 @@ object EpisodeCache {
 
     /** Where the app's own playlists and decrypted episodes live. */
     val folder: String by lazy { dir().canonicalPath + File.separator }
-    private fun dir(): File = File(IdjApp.instance.cacheDir, "hg-play").apply { mkdirs() }
+    private val directory get() = File(IdjApp.instance.cacheDir, "hg-play")
+    private fun dir(): File = directory.apply { mkdirs() }
     /** Long ids keep a readable head and a hash, so cache filenames stay short and distinct. */
     private fun safeName(vid: String) = vid.replace(Regex("[^A-Za-z0-9_-]"), "_").let { if (it.length <= 80) it else it.take(47) + "-" + md5(vid) }
     private fun safePart(s: String?) = s.orEmpty().replace(Regex("[^A-Za-z0-9_-]"), "").take(24).ifEmpty { "q" }
@@ -87,8 +94,34 @@ object EpisodeCache {
 
     // ── lookup ──────────────────────────────────────────────────────────────────────────────────────────
 
+    internal enum class ClearResult { Cleared, InUse, Incomplete }
+
+    /** Run on IO. New lookups skip old paths while the directory is being cleared. */
+    @Synchronized internal fun clearPlaybackCache(): ClearResult = synchronized(MediaHeadCache) {
+        clearing = true
+        try {
+            // Keep new head writers out until both caches have been checked and cleared.
+            if (PlayerSession.hasActiveSession || inflight.isNotEmpty() || resolving.isNotEmpty() ||
+                MediaHeadCache.hasWriters || !CencStore.clearIfIdle()
+            ) return@synchronized ClearResult.InUse
+            PlayerNextDrama.clearPreparedStreams()
+            ready.clear()
+            resolved.clear()
+            disk.clear()
+            indexed = false
+            val episodesCleared = runCatching { directory.deleteRecursively() }
+                .onFailure { android.util.Log.w("IDJ", "episode cache cleanup failed", it) }.getOrDefault(false)
+            synchronized(firstFrames) { firstFrames.evictAll() }
+            val headsCleared = runCatching { MediaHeadCache.clear() }
+                .onFailure { android.util.Log.w("IDJ", "media head cleanup failed", it) }.getOrDefault(false)
+            if (episodesCleared && headsCleared) ClearResult.Cleared else ClearResult.Incomplete
+        } finally {
+            clearing = false
+        }
+    }
+
     /** Off the main thread, once: what earlier sessions left on disk. */
-    fun index() {
+    @Synchronized fun index() {
         if (indexed) return
         indexed = true
         val now = System.currentTimeMillis()
@@ -103,12 +136,13 @@ object EpisodeCache {
 
     /** Zero-latency lookup: a complete local file, or something opened a moment ago. */
     fun peek(vid: String, cacheScope: String = ""): Playable? {
+        if (clearing) return null
         val id = cacheId(vid, cacheScope)
         ready[id]?.let { hit ->
             val p = hit.value
-            if (p.uri.startsWith("/") && !p.hls) {
-                if (File(p.uri).length() > 0) return p
-                ready.remove(id)
+            if (p.uri.startsWith("/")) {
+                if ((!p.hls || hit.fresh(RESOLVE_TTL_MS)) && File(p.uri).length() > 0) return p
+                ready.remove(id, hit)
             } else if (p.uri.startsWith("$CENC_SCHEME://")) {
                 val cencId = p.uri.removePrefix("$CENC_SCHEME://")
                 val cf = CencStore.get(cencId)
@@ -142,6 +176,20 @@ object EpisodeCache {
     fun peekFirstFrame(vid: String, cacheScope: String = ""): android.graphics.Bitmap? =
         synchronized(firstFrames) { firstFrames.get(cacheId(vid, cacheScope)) }
 
+    private fun warmFirstFrame(id: String, file: File) {
+        scope.launch {
+            // Do not accumulate speculative work behind a paused player or a series of quick skips.
+            withTimeoutOrNull(12_000L) {
+                firstFrameLock.withLock {
+                    withContext(Dispatchers.Main.immediate) {
+                        while (!PlayerSession.canWarmEpisodeFrame()) delay(250L)
+                    }
+                    if (file.isFile) cacheFirstFrame(id, file.absolutePath)
+                }
+            }
+        }
+    }
+
     /** Extract and cache frame 0 from a local video file off the main thread. */
     fun cacheFirstFrame(vid: String, localPath: String, cacheScope: String = "") {
         val id = cacheId(vid, cacheScope)
@@ -165,7 +213,9 @@ object EpisodeCache {
                     }
                 }
             }
-            if (bmp != null) synchronized(firstFrames) { firstFrames.put(id, bmp) }
+            if (bmp != null) synchronized(firstFrames) {
+                if (!clearing && File(localPath).isFile) firstFrames.put(id, bmp)
+            }
         } catch (_: Throwable) {
         } finally {
             runCatching { r.release() }
@@ -248,9 +298,9 @@ object EpisodeCache {
         if (renditions || !text.trimStart('\uFEFF').startsWith("#EXTM3U")) return null
         if (!hasInline && "#EXT-X-ENDLIST" !in text && "#EXT-X-PLAYLIST-TYPE:VOD" !in text) return null
         val keyBytes = if (hasHlsKey) hexToBytes(s.key)?.takeIf { it.size == 16 } else null
+        val name = safeName(cacheId) + "-" + md5(s.url).take(8)
+        val kf = File(directory, "$name.key")
         if (keyBytes != null) {
-            val kf = File(dir(), safeName(cacheId) + "-" + md5(s.url).take(8) + ".key")
-            kf.writeBytes(keyBytes)
             val keyUri = android.net.Uri.fromFile(kf).toString()
             text = text.lines().joinToString("\n") { line ->
                 if (line.trim().uppercase().startsWith("#EXT-X-KEY:")) {
@@ -258,13 +308,17 @@ object EpisodeCache {
                 } else line
             }
         }
-        val f = File(dir(), safeName(cacheId) + "-" + md5(s.url).take(8) + ".m3u8")
-        f.writeText(text)
+        val f = synchronized(this) {
+            val playlist = File(dir(), "$name.m3u8")
+            if (keyBytes != null) kf.writeBytes(keyBytes)
+            playlist.writeText(text)
+            playlist
+        }
         val note = if (prep.removed > 0) "已去广告 ${prep.removed} 段 · ${prep.removedSeconds.toInt()}s" else null
         return Playable(f.absolutePath, s.quality, s.codec, false, hls = true, headers = s.headers, note = note, kind = MediaKind.Hls, subtitles = s.subtitles, lan = s.lan)
     }
 
-    private fun openCenc(cacheId: String, s: HGStream): Playable {
+    @Synchronized private fun openCenc(cacheId: String, s: HGStream): Playable {
         val f = File(dir(), "${safeName(cacheId)}.${safePart(s.quality)}.${safePart(s.codec)}.mp4")
         if (f.length() > 0) return Playable(f.absolutePath, s.quality, s.codec, true, subtitles = s.subtitles)
         val id = md5(f.name)
@@ -274,8 +328,8 @@ object EpisodeCache {
                 disk[safeName(cacheId)] = file
                 ready[cacheId] = Stamped(Playable(file.absolutePath, s.quality, s.codec, true, subtitles = s.subtitles))
                 trim(file)
-                scope.launch { cacheFirstFrame(cacheId, file.absolutePath) }
                 done.tryEmit(cacheId)
+                warmFirstFrame(cacheId, file)
             }
         }
         return Playable("$CENC_SCHEME://$id", s.quality, s.codec, true, kind = MediaKind.Progressive, subtitles = s.subtitles)
@@ -310,7 +364,10 @@ object EpisodeCache {
     // ── warm-up ─────────────────────────────────────────────────────────────────────────────────────────
 
     /** Resolve + best stream + open, shared by everyone asking for the same episode. */
-    fun get(ep: HGEpisode, prefer: String? = null, cacheScope: String = ""): Deferred<Playable> = synchronized(inflight) {
+    fun get(ep: HGEpisode, prefer: String? = null, cacheScope: String = ""): Deferred<Playable> =
+        get(ep, prefer, cacheScope, deferCencHead = false)
+
+    private fun get(ep: HGEpisode, prefer: String?, cacheScope: String, deferCencHead: Boolean): Deferred<Playable> = synchronized(inflight) {
         val id = cacheId(ep.vid, cacheScope)
         val requestId = "$id|${prefer.orEmpty()}"
         peek(ep.vid, cacheScope)?.takeIf { prefer == null || it.quality == prefer }?.let { return@synchronized CompletableDeferred(it) }
@@ -319,8 +376,9 @@ object EpisodeCache {
             val s = DecoderCaps.pick(r.streams, prefer) ?: throw Exception(r.err ?: "无可用流")
             open(ep.vid, s, cacheScope = cacheScope).also { p ->
                 remember(ep.vid, p, cacheScope)
-                if (p.uri.startsWith("$CENC_SCHEME://")) CencStore.get(p.uri.removePrefix("$CENC_SCHEME://"))?.prefetch(CENC_WARM_BYTES)
-                else if (p.uri.startsWith("/") && !p.hls) scope.launch { cacheFirstFrame(ep.vid, p.uri, cacheScope) }
+                if (p.uri.startsWith("$CENC_SCHEME://")) {
+                    if (!deferCencHead) warmCencHead(p)
+                } else if (p.uri.startsWith("/") && !p.hls) warmFirstFrame(id, File(p.uri))
             }
         }.also { task ->
             inflight[requestId] = task
@@ -329,9 +387,13 @@ object EpisodeCache {
         }
     }
 
-    /** Next-episode warm-up: resolved, opened, and its first bytes local. Cancelling stops the byte prefetch. */
-    suspend fun warm(ep: HGEpisode, prefer: String? = null, cacheScope: String = "") {
-        val p = try { get(ep, prefer, cacheScope).await() } catch (e: CancellationException) { throw e } catch (e: Exception) { return }
+    internal fun warmCencHead(p: Playable) {
+        CencStore.get(p.uri.removePrefix("$CENC_SCHEME://"))?.prefetch(CENC_WARM_BYTES)
+    }
+
+    /** A queued stream can resolve immediately and start its speculative download separately. */
+    suspend fun warm(ep: HGEpisode, prefer: String? = null, cacheScope: String = "", deferCencHead: Boolean = false) {
+        val p = try { get(ep, prefer, cacheScope, deferCencHead).await() } catch (e: CancellationException) { throw e } catch (e: Exception) { return }
         val ctx = IdjApp.instance
         when {
             p.live || p.uri.startsWith("$CENC_SCHEME://") -> Unit

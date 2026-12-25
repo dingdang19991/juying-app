@@ -87,31 +87,25 @@ private fun HomeBody(context: TvHomeContext, state: TvHomeState, picks: List<HGS
     val tab = context.tab
     val boardTitle = context.boards.firstOrNull()?.title ?: "精选推荐"
     val showHeroStage = tab?.isActorRank != true && !page.isUnsupported
-    if (showHeroStage && picks.isNotEmpty()) {
-        TvHomeHeroStage(
-            picks = picks,
-            index = state.heroIndex,
-            motion = state.heroMotion,
-            contentKey = page.key to (context.boards.firstOrNull()?.id ?: "hero"),
-            boardTitle = boardTitle,
-            sourceLabel = page.label,
-            navUpKey = sourceKey,
-            topBar = { HomeTopBar(context, state, hasHero = true, onChannels = openChannels) },
-            onOpen = { navigate(Routes.detail(it)) },
-            onPlay = { sid, ep -> navigate(Routes.player(sid, ep)) },
-        )
-    } else {
-        Column(Modifier.fillMaxWidth().padding(start = 48.dp, end = 40.dp, top = 76.dp)) {
-            HomeTopBar(context, state, hasHero = false, onChannels = openChannels)
-        }
-        if (showHeroStage && isContentLoading) {
-            HomeHeroSkeleton()
-        }
-    }
+    // Keep the source tabs in the same composition while the first board loads.
+    val hasHero = showHeroStage && picks.isNotEmpty()
+    TvHomeHeroStage(
+        picks = if (showHeroStage) picks else emptyList(),
+        index = state.heroIndex,
+        motion = state.heroMotion,
+        contentKey = page.key to (context.boards.firstOrNull()?.id ?: "hero"),
+        boardTitle = boardTitle,
+        sourceLabel = page.label,
+        navUpKey = sourceKey,
+        topBar = { HomeTopBar(context, state, hasHero, onChannels = openChannels) },
+        onOpen = { navigate(Routes.detail(it)) },
+        onPlay = { sid, ep -> navigate(Routes.player(sid, ep)) },
+    )
+    if (showHeroStage && !hasHero && isContentLoading) HomeHeroSkeleton()
 
     Column(Modifier.fillMaxWidth().padding(start = 48.dp, end = 40.dp)) {
         if (page.isUnsupported) HomeUnsupportedPage(page.label)
-        HomeBoardRow(context, state, sourceKey, hasHero = picks.isNotEmpty())
+        HomeBoardRow(context, state, sourceKey, hasHero = hasHero)
         if (tab?.isActorRank == true) {
             HomeActorRank(tab.actorPluginId)
             return

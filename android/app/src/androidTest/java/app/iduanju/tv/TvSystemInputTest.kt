@@ -80,8 +80,8 @@ class TvSystemInputTest {
     }
 
     private fun enterSearch() {
-        ui.pressUntil(Key.DirectionLeft, "进入侧栏") { it.startsWith("rail:") }
-        ui.pressUntil(Key.DirectionUp, "侧栏搜索") { it == "rail:search" }
+        ui.pressUntil(Key.DirectionUp, "进入顶部导航") { it.startsWith("rail:") }
+        ui.pressUntil(Key.DirectionLeft, "顶部导航「搜索」") { it == "rail:search" }
         ui.press(Key.DirectionCenter)
         ui.waitUntil(INPUT_TIMEOUT_MS) { ui.focusedTag() == "search:key:A" }
     }

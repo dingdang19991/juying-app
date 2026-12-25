@@ -246,29 +246,54 @@ internal object MediaKinds {
 /** First bytes of the next episode, so its start needs no round trip. Playback only reads it, it never fills it. */
 internal object MediaHeadCache {
     private const val MAX_BYTES = 96L shl 20
+    private val directory get() = File(IdjApp.instance.cacheDir, "media-head")
     private var opened = false
     private var cache: SimpleCache? = null
+    private var writers = 0
+    @get:Synchronized val hasWriters: Boolean get() = writers > 0
 
     @Synchronized fun get(): SimpleCache? {
         if (!opened) {
             opened = true
             val app = IdjApp.instance
-            cache = runCatching { SimpleCache(File(app.cacheDir, "media-head"), LeastRecentlyUsedCacheEvictor(MAX_BYTES), StandaloneDatabaseProvider(app)) }
+            cache = runCatching { SimpleCache(directory, LeastRecentlyUsedCacheEvictor(MAX_BYTES), StandaloneDatabaseProvider(app)) }
                 .onFailure { android.util.Log.w("IDJ", "media head cache unavailable", it) }.getOrNull()
         }
         return cache
     }
 
+    /** Keep the shared SimpleCache open for existing data sources. */
+    @Synchronized fun clear(): Boolean {
+        if (hasWriters || PlayerSession.hasActiveSession) return false
+        if (cache == null && !directory.exists()) return true
+        if (cache == null) opened = false // Retry a failed first open on an explicit clear.
+        val c = get() ?: return false
+        c.checkInitialization()
+        c.keys.forEach(c::removeResource)
+        // Media3 can drop a span from its index even if deleting the file failed.
+        if (c.cacheSpace != 0L) return false
+        var cleared = true
+        directory.walkTopDown().onFail { _, e -> throw e }.forEach { file ->
+            if (file.extension == "exo" && !file.delete() && file.exists()) cleared = false
+        }
+        return cleared
+    }
+
     /** Fetches [bytes] of [url] (all of it when 0); failures only mean no warm start. */
     suspend fun warm(context: Context, url: String, headers: Map<String, String>, bytes: Long) {
         if (!url.startsWith("http", true)) return
-        val c = get() ?: return
-        val spec = DataSpec.Builder().setUri(url).apply { if (bytes > 0) setPosition(0).setLength(bytes) }.build()
-        val source = CacheDataSource.Factory().setCache(c).setUpstreamDataSourceFactory(PlayerSources.http(headers)).createDataSource()
+        val c = synchronized(this) { get()?.also { writers++ } } ?: return
         try {
+            val spec = DataSpec.Builder().setUri(url).apply { if (bytes > 0) setPosition(0).setLength(bytes) }.build()
+            val source = CacheDataSource.Factory().setCache(c).setUpstreamDataSourceFactory(PlayerSources.http(headers)).createDataSource()
             runInterruptible(Dispatchers.IO) { CacheWriter(source, spec, null, null).cache() }
-        } catch (e: kotlinx.coroutines.CancellationException) { throw e
-        } catch (e: Exception) { android.util.Log.i("IDJ", "warm-up skipped: ${e.javaClass.simpleName}") }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            android.util.Log.i("IDJ", "warm-up skipped: ${e.javaClass.simpleName}")
+        } finally {
+            synchronized(this) { writers-- }
+        }
     }
 }
 

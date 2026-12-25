@@ -132,12 +132,12 @@ private suspend fun runKind(sync: WebDAVSync, kind: String): String = when (kind
 private fun ActionButtons(sync: WebDAVSync, run: (String) -> Unit) {
     val busy = sync.busy
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TvDimens.spaceMd)) {
-        TvButton("sync:now", busy ?: "立即双向同步（推荐）", { run("sync") }, tone = app.iduanju.ui.tv.components.TvButtonTone.Primary, enabled = busy == null, icon = { TvIconView(TvIcon.Sync, tint = IdjThemeColors.onAccent) })
+        TvButton("sync:now", busy ?: "立即双向同步（推荐）", { run("sync") }, tone = app.iduanju.ui.tv.components.TvButtonTone.Primary, enabled = busy == null, retainFocusWhenDisabled = true, icon = { TvIconView(TvIcon.Sync, tint = IdjThemeColors.onAccent) })
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TvDimens.spaceMd)) {
-        TvButton("sync:test", "测试并保存", { run("test") }, enabled = busy == null)
-        TvButton("sync:push", "仅上传", { run("push") }, enabled = busy == null)
-        TvButton("sync:pull", "仅拉取", { run("pull") }, enabled = busy == null)
+        TvButton("sync:test", "测试并保存", { run("test") }, enabled = busy == null, retainFocusWhenDisabled = true)
+        TvButton("sync:push", "仅上传", { run("push") }, enabled = busy == null, retainFocusWhenDisabled = true)
+        TvButton("sync:pull", "仅拉取", { run("pull") }, enabled = busy == null, retainFocusWhenDisabled = true)
     }
 }
 

@@ -9,8 +9,9 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -35,23 +36,37 @@ internal const val CHANNEL_MENU_FOCUS_KEY = "player:menu-channel"
 internal fun TvPlayerMenu(focusKey: String, options: List<TvMenuOption>) {
     val host = LocalTvOverlayHost.current
     val layer = host.top ?: return
-    var activeIndex by remember(layer) { mutableIntStateOf(options.indexOfFirst { it.isSelected }.coerceAtLeast(0)) }
+    val currentOptions by rememberUpdatedState(options)
+    var highlightedKey by remember(layer) { mutableStateOf<String?>(null) }
+    // 画质可在开菜单后才加载。用户移动过就跟随同一项，否则跟随当前选中项。
+    fun activeIndex(): Int {
+        val index = currentOptions.indexOfFirst { it.key == highlightedKey }
+        if (index >= 0) return index
+        return currentOptions.indexOfFirst { it.isSelected }.coerceAtLeast(0)
+    }
     val select: (TvMenuOption) -> Unit = { option -> host.close(layer); option.onSelect() }
-    val focus = tvFocus(focusKey, { select(options[activeIndex]) }, showFocusRing = false, scaleOnFocus = false)
+    val selectActive: () -> Unit = { currentOptions.getOrNull(activeIndex())?.let(select) }
+    val focus = tvFocus(focusKey, selectActive, showFocusRing = false, scaleOnFocus = false)
     DisposableEffect(layer) {
         layer.onKey = { event ->
             when (val key = TvKeys.from(event)) {
-                is TvKey.Move -> { activeIndex = nextMenuRow(activeIndex, options.lastIndex, key.direction); true }
-                TvKey.Ok -> { select(options[activeIndex]); true }
+                is TvKey.Move -> {
+                    val index = activeIndex()
+                    val next = nextMenuRow(index, currentOptions.lastIndex, key.direction)
+                    if (next != index) highlightedKey = currentOptions.getOrNull(next)?.key
+                    true
+                }
+                TvKey.Ok -> { selectActive(); true }
                 TvKey.Back -> { host.close(layer); true }
                 else -> false
             }
         }
         onDispose { layer.onKey = null }
     }
+    val highlightedIndex = activeIndex()
     Column(focus.modifier, verticalArrangement = Arrangement.spacedBy(TvDimens.spaceXs)) {
         options.forEachIndexed { index, option ->
-            key(option.key) { TvPlayerMenuRow(option, index == activeIndex, focus.focused, select) }
+            key(option.key) { TvPlayerMenuRow(option, index.takeIf { it == highlightedIndex }, focus.focused, select) }
         }
     }
 }
@@ -63,10 +78,11 @@ private fun nextMenuRow(index: Int, lastIndex: Int, direction: TvKey.Direction):
 }
 
 @Composable
-private fun TvPlayerMenuRow(option: TvMenuOption, highlighted: Boolean, menuFocused: Boolean, select: (TvMenuOption) -> Unit) {
+private fun TvPlayerMenuRow(option: TvMenuOption, highlightedIndex: Int?, menuFocused: Boolean, select: (TvMenuOption) -> Unit) {
     val requester = remember { BringIntoViewRequester() }
     val rowKey = "menu:${option.key}"
-    LaunchedEffect(highlighted, menuFocused) {
+    val highlighted = highlightedIndex != null
+    LaunchedEffect(highlightedIndex, menuFocused) {
         if (highlighted && menuFocused) {
             if (BuildConfig.DEBUG) UiEvidence.onTvFocus?.invoke(rowKey)
             requester.bringIntoView()

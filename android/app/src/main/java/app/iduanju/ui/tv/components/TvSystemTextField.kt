@@ -38,6 +38,7 @@ import app.iduanju.ui.theme.IdjThemeColors
 import app.iduanju.ui.tv.TvKey
 import app.iduanju.ui.tv.TvKeys
 import app.iduanju.ui.tv.focus.LocalTvHooks
+import app.iduanju.ui.tv.focus.LocalTvRegistry
 import app.iduanju.ui.tv.theme.TvDimens
 
 private val TextFieldHeight = 36.dp
@@ -68,6 +69,7 @@ private fun fieldValueAtEnd(text: String) = TextFieldValue(text, TextRange(text.
 @Composable
 private fun systemFieldModifier(session: TvTextEntrySession, host: TvOverlayHost): Modifier {
     val hooks = LocalTvHooks.current
+    val registry = LocalTvRegistry.current
     val keyboard = LocalSoftwareKeyboardController.current
     val requester = remember { FocusRequester() }
     var hadFocus by remember { mutableStateOf(false) }
@@ -75,12 +77,15 @@ private fun systemFieldModifier(session: TvTextEntrySession, host: TvOverlayHost
     DisposableEffect(layer) {
         hooks.isTextInputActive = true
         layer?.onKey = { event ->
-            val isBack = TvKeys.from(event) == TvKey.Back
-            if (isBack) {
-                session.shouldRestoreFieldFocus = true
-                session.isEditing = false
+            when (TvKeys.from(event)) {
+                TvKey.Back -> {
+                    session.shouldRestoreFieldFocus = true
+                    session.isEditing = false
+                    true
+                }
+                TvKey.Move(TvKey.Direction.Down) -> registry.requestFocus(session.belowFieldKey)
+                else -> false
             }
-            isBack
         }
         onDispose { layer?.onKey = null; hooks.isTextInputActive = false; keyboard?.hide() }
     }

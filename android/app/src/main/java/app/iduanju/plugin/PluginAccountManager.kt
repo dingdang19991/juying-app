@@ -22,7 +22,11 @@ data class PluginAccountProfile(
     val nickname: String,
     val avatarUrl: String = "",
     val subtitle: String = "",
-)
+) {
+    // 账号资料会在同步期间刷新。无稳定 ID 的插件沿用完整资料比对。
+    internal fun matchesAccount(current: PluginAccountProfile?): Boolean =
+        if (id.isBlank()) this == current else id == current?.id
+}
 
 data class PluginQrSession(
     val pluginId: String,
@@ -49,6 +53,8 @@ class PluginAccountManager(ctx: Context) {
     private val sp = ctx.getSharedPreferences("idj", Context.MODE_PRIVATE)
     /** `<pluginId>|<bookId>|<index>` → chapter id, learned when the reader pulls a plugin chapter. */
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    // PluginVideo.callRaw is blocking. Serialize batches and later toggles in submission order.
+    private val favoriteWrites = Dispatchers.IO.limitedParallelism(1)
 
     val profiles = mutableStateMapOf<String, PluginAccountProfile>()
     val lastSyncNote = mutableStateMapOf<String, String>()
@@ -383,19 +389,36 @@ class PluginAccountManager(ctx: Context) {
         }
     }
 
-    fun syncFavoriteAsync(pluginId: String, seriesId: String, favorite: Boolean) {
-        if (!isLoggedIn(pluginId) || seriesId.isEmpty()) return
+    fun syncFavoriteAsync(pluginId: String, seriesId: String, favorite: Boolean) =
+        syncFavoritesAsync(pluginId, listOf(seriesId), favorite)
+
+    fun syncFavoritesAsync(pluginId: String, seriesIds: List<String>, favorite: Boolean) {
+        val account = profile(pluginId) ?: return
         val plugins = IdjApp.instance.plugins
-        if (!plugins.hasCapability(pluginId, "accountSetFavorite") && !plugins.hasCapability(pluginId, "account")) return
-        scope.launch {
-            try {
-                plugins.video(pluginId).callRaw(
-                    "accountSetFavorite",
-                    JSONObject().put("seriesId", seriesId).put("favorite", favorite),
-                    15.0,
-                )
+        val pending = seriesIds.filter { it.isNotEmpty() }.distinct()
+        if (pending.isEmpty()) return
+        scope.launch(favoriteWrites) {
+            if (!account.matchesAccount(profile(pluginId))) return@launch
+            if (!plugins.hasCapability(pluginId, "accountSetFavorite") && !plugins.hasCapability(pluginId, "account")) return@launch
+            val video = try {
+                val provider = plugins.video(pluginId)
+                if (!provider.m.login || !provider.hasExport("accountSetFavorite")) return@launch
+                provider
             } catch (e: Exception) {
-                plugins.log(pluginId, "同步收藏失败：${e.message}")
+                plugins.log(pluginId, "检查收藏同步能力失败：${e.message}")
+                return@launch
+            }
+            for (seriesId in pending) {
+                if (!account.matchesAccount(profile(pluginId))) break
+                try {
+                    video.callRaw(
+                        "accountSetFavorite",
+                        JSONObject().put("seriesId", seriesId).put("favorite", favorite),
+                        15.0,
+                    )
+                } catch (e: Exception) {
+                    plugins.log(pluginId, "同步收藏失败：${e.message}")
+                }
             }
         }
     }

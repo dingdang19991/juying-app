@@ -33,18 +33,12 @@ internal suspend fun AppBackup.restoreImpl(ctx: Context, parsed: JSONObject): Re
     homeRefreshGate.begin(homeFingerprint(app))
     withContext(Dispatchers.Main.immediate) { app.library.flush() }
 
-    val pulled = ArrayList<WatchProgress>()
-    val root = withContext(Dispatchers.IO) {
+    val prefsSaved = withContext(Dispatchers.IO) {
         val obj = parsed
 
-        // 1. Restore Android native SharedPreferences (smart-merged!)
-        val androidPrefsB64 = obj.optString("androidPrefsBase64", "")
-        if (androidPrefsB64.isNotEmpty()) {
-            runCatching {
-                val prefsJson = JSONObject(String(unb64(androidPrefsB64), Charsets.UTF_8))
-                mergeAndroidPrefs(ctx, prefsJson)
-            }
-        }
+        // 旧归档或跨平台归档可以只有便携段。原生段写入失败时停止后续导入。
+        val prefs = ArchiveCodec.decodeNative(obj)
+        if (prefs != null && !mergeAndroidPrefs(ctx, prefs)) return@withContext false
 
         // 2. Restore plugin directories (native Android bundle.idjplugin OR reconstructed from iOS manifest.json + entry.js)
         val pluginsRoot = File(ctx.filesDir, "plugins")
@@ -128,27 +122,32 @@ internal suspend fun AppBackup.restoreImpl(ctx: Context, parsed: JSONObject): Re
             }
         }
 
-        obj
+        true
     }
 
-    // 7. Reload all live stores on Main thread and merge portable payload (handles iOS -> Android & Android -> Android sync!).
-    withContext(Dispatchers.Main.immediate) {
+    // commit 失败时部分偏好可能已经生效，仍需重载内存状态并刷新首页。
+    val pulled = withContext(Dispatchers.Main.immediate) {
+        // 两段可能包含同一条进度，重载原生段前记下本机时间，合并完再统计新增或更新的记录。
+        val localBefore = app.library.history.associate { it.seriesId to it.updatedAt }
         app.plugins.reloadFromDisk()
         app.pluginAccounts.reloadFromPrefs()
         app.library.reloadFromPrefs()
         app.settings.reloadFromPrefs()
         app.contentFilter.reloadFromPrefs()
-        root.optJSONObject("portable")?.let { pulled.addAll(mergePortable(ctx, app, it)) }
+        if (prefsSaved) parsed.optJSONObject("portable")?.let { mergePortable(app, it) }
+        HLSAdFilter.enabled = app.settings.adStripEnabled
+        app.library.history.filter { it.updatedAt > (localBefore[it.seriesId] ?: Long.MIN_VALUE) }
     }
     // 首页结构没变就什么都不清：否则榜单被清空、而首页的加载副作用不会重跑，会一直卡在加载态。
     applyHomeRestore(app)
+    if (!prefsSaved) throw AppBackup.BackupException("部分设置保存失败，请检查设备存储空间后重试")
 
     return withContext(Dispatchers.Main.immediate) {
         RestoreSummary(
             plugins = app.plugins.plugins.size,
             favorites = app.library.favorites.size,
             history = app.library.history.size,
-            pulled = pulled.toList(),
+            pulled = pulled,
         )
     }
 }
@@ -229,8 +228,7 @@ private fun AppBackup.upsertPluginIndex(
     sp.edit().putString(PluginStore.KEY, JSONArray(list.map { it.toJSON() }).toString()).commit()
 }
 
-/** 合并便携数据；返回这次从云端真正拉下来的进度（合并后仍在资料库里的远端更新记录）。 */
-private fun AppBackup.mergePortable(ctx: Context, app: IdjApp, portable: JSONObject): List<WatchProgress> {
+private fun AppBackup.mergePortable(app: IdjApp, portable: JSONObject) {
     // Watch progress + LWW deletion tombstones
     val progList = ArrayList<WatchProgress>()
     portable.optJSONArray("progress")?.let { arr ->
@@ -272,15 +270,12 @@ private fun AppBackup.mergePortable(ctx: Context, app: IdjApp, portable: JSONObj
         for (i in 0 until arr.length()) arr.optString(i).takeIf { it.isNotBlank() }?.let { searchList += it }
     }
     val searchMeta = SearchHistoryMeta.fromJSON(portable.optJSONObject("searchHistoryMeta"))
-    val localBefore = app.library.history.associate { it.seriesId to it.updatedAt }
-    val pulledIds = progList.filter { r -> r.updatedAt > (localBefore[r.seriesId] ?: Long.MIN_VALUE) }.map { it.seriesId }.toHashSet()
     if (progList.isNotEmpty() || progMeta.clearedAt > 0L || progMeta.deleted.isNotEmpty() ||
         favList.isNotEmpty() || favMeta.clearedAt > 0L || favMeta.deleted.isNotEmpty() ||
         searchList.isNotEmpty() || searchMeta.clearedAt > 0L || searchMeta.deleted.isNotEmpty()
     ) {
         app.library.mergePortable(progList, favList, searchList, searchMeta, progMeta, favMeta)
     }
-    val pulled = app.library.history.filter { it.seriesId in pulledIds }
 
     // Legacy portable.cmsSites is silently ignored.
 
@@ -409,14 +404,11 @@ private fun AppBackup.mergePortable(ctx: Context, app: IdjApp, portable: JSONObj
     }
 
     if (portable.has("adStripEnabled")) {
-        val ad = portable.optBoolean("adStripEnabled", false)
-        app.settings.adStripEnabled = ad
-        HLSAdFilter.enabled = ad
+        app.settings.adStripEnabled = portable.optBoolean("adStripEnabled", false)
     }
-    return pulled
 }
 
-private fun AppBackup.mergeAndroidPrefs(ctx: Context, allPrefs: JSONObject) {
+private fun AppBackup.mergeAndroidPrefs(ctx: Context, allPrefs: JSONObject): Boolean {
     for (name in BACKUP_PREFS) {
         val incoming = allPrefs.optJSONObject(name) ?: continue
         val sp = ctx.getSharedPreferences(name, Context.MODE_PRIVATE)
@@ -426,6 +418,7 @@ private fun AppBackup.mergeAndroidPrefs(ctx: Context, allPrefs: JSONObject) {
             val k = keys.next()
             if (!shouldBackupPrefKey(name, k)) continue
             val entry = incoming.optJSONObject(k) ?: continue
+            if (entry.isNull("v")) continue
             val type = entry.optString("t")
             when {
                 name == "library" && (k == "history" || k == "historyMeta" || k == "fav" || k == "favMeta" || k == "search" || k == "searchMeta") -> {
@@ -513,8 +506,9 @@ private fun AppBackup.mergeAndroidPrefs(ctx: Context, allPrefs: JSONObject) {
                 }
             }
         }
-
+        if (!ed.commit()) return false
     }
+    return true
 }
 
 private fun AppBackup.parseHistoryJson(raw: String): List<WatchProgress> {

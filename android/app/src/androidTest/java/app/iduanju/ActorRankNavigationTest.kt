@@ -17,7 +17,9 @@ class ActorRankNavigationTest {
         val previous = ui.runOnIdle { HomeSubSel.map.remove("红果") }
         try {
             ui.setContent { IdjTheme { RootScreen() } }
-            ui.onNodeWithContentDescription("seg.剧星榜").performClick()
+            val ranking = hasText("剧星榜") and hasClickAction()
+            ui.waitUntil(60_000) { ui.onAllNodes(ranking).fetchSemanticsNodes().isNotEmpty() }
+            ui.onNode(ranking).performClick()
             val winner = SemanticsMatcher("first-place actor") { node ->
                 node.config.getOrNull(SemanticsActions.OnClick)?.label?.startsWith("第1名，") == true
             }

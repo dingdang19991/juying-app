@@ -35,6 +35,9 @@ class TvOverlay(
     val scope: TvFocusScope,
     internal val returnKey: String?,
 ) {
+    internal var focusKey = spec.autofocusKey
+    internal val zones = LinkedHashMap<String, String>()
+
     /** 弹层优先处理的按键（文字输入接收物理键盘）。 */
     var onKey: ((androidx.compose.ui.input.key.KeyEvent) -> Boolean)? = null
 }
@@ -78,24 +81,28 @@ class TvOverlayHost(private val registry: TvFocusRegistry) {
 
     fun open(spec: TvOverlaySpec): TvOverlay {
         val layer = TvOverlay(spec, TvFocusScope(), spec.returnFocusKey ?: registry.currentKey)
-        pageMemoryZones = registry.zoneMemory
+        if (stack.isEmpty()) pageMemoryZones = registry.zoneMemory
         lastClosed = null
         pendingFocusRestore = null
         stack.add(layer)
         registry.activeScope = layer.scope
-        registry.zoneMemory = LinkedHashMap()
+        registry.zoneMemory = layer.zones
         return layer
     }
 
     fun close(layer: TvOverlay) {
         if (!stack.remove(layer)) return
-        if (stack.isEmpty()) {
-            lastClosed = layer.takeIf { it.spec.animateTransitions }
-            registry.activeScope = registry.pageScope
-            registry.zoneMemory = pageMemoryZones
-        } else {
-            registry.activeScope = stack.last().scope
+        val parent = top
+        if (parent != null) {
+            // 父弹层的节点会重新挂载，交给 TvOverlayLayer 在挂载后恢复原菜单行。
+            parent.focusKey = layer.returnKey ?: parent.spec.autofocusKey
+            registry.activeScope = parent.scope
+            registry.zoneMemory = parent.zones
+            return
         }
+        lastClosed = layer.takeIf { it.spec.animateTransitions }
+        registry.activeScope = registry.pageScope
+        registry.zoneMemory = pageMemoryZones
         if (layer.spec.returnFocusKey != null) pendingFocusRestore = layer else restoreFocus(layer)
     }
 

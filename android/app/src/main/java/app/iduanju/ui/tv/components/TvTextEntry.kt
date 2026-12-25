@@ -64,6 +64,7 @@ data class TvTextEntrySpec(
 
 /** 一次输入会话：值、大写状态与密码的末字符短暂明文。 */
 class TvTextEntrySession(val spec: TvTextEntrySpec, initial: String) {
+    internal val belowFieldKey = if (spec.snippets.isEmpty()) KEY_PREFIX + CHARACTER_ROWS.first().first() else "text:snippet:0"
     var value by mutableStateOf(initial)
     var isEditing by mutableStateOf(false)
     internal var shouldRestoreFieldFocus by mutableStateOf(false)

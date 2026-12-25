@@ -73,9 +73,11 @@ object TvFocusEngine {
     ): Boolean {
         if (isClippedElsewhere(registry, target, current)) return false
         val currentCatchAll = current.catchAll
-        if (currentCatchAll != null && !isHorizontal(direction)) return target.catchAll === currentCatchAll
         val catchAll = target.catchAll
-        if (catchAll != null && catchAll !== currentCatchAll) return direction == TvKey.Direction.Up
+        // The top rail is entered from below. Side-by-side panes are entered horizontally.
+        if (currentCatchAll === RAIL_CATCH_ALL) return catchAll === RAIL_CATCH_ALL && isHorizontal(direction)
+        if (catchAll === RAIL_CATCH_ALL) return direction == TvKey.Direction.Up
+        if (currentCatchAll !== catchAll) return isHorizontal(direction)
         if (!isHorizontal(direction) || catchAll != null) return true
         return crossGap(direction, from, target.bounds) == 0f
     }

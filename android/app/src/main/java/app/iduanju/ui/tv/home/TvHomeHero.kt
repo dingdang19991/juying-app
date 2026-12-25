@@ -144,13 +144,14 @@ internal fun TvHomeHeroStage(
     val show = picks.getOrNull(activeIndex)
     val c = IdjThemeColors
 
-    Box(Modifier.fillMaxWidth().height(if (show != null) 376.dp else 120.dp)) {
+    val stage = if (show != null) Modifier.height(376.dp) else Modifier
+    Box(Modifier.fillMaxWidth().then(stage)) {
         // 1) 全幅电影感环境光背景（封面柔和铺底 + 四向渐隐融入 #0A0A0C）
         if (show != null) {
             HeroAmbientBackdrop(show)
         }
 
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxWidth()) {
             // 2) 顶部一体通栏（品牌 + 胶囊片源栏 + 频道按钮）
             Box(Modifier.fillMaxWidth().padding(start = 48.dp, end = 40.dp, top = 76.dp)) {
                 topBar()

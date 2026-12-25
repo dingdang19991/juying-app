@@ -113,8 +113,10 @@ class TvSyncFlowTest {
     }
 
     private fun enterSyncPage() {
-        ui.pressUntil(Key.DirectionLeft, "进入侧栏") { it.startsWith("rail:") }
-        ui.pressUntil(Key.DirectionDown, "侧栏「我的」") { it == "rail:mine" }
+        ui.pressUntil(Key.DirectionUp, "进入顶部导航") { it.startsWith("rail:") }
+        ui.pressUntil(Key.DirectionRight, "顶部导航「设置」") { it == "rail:mine" }
+        ui.press(Key.DirectionCenter)
+        ui.pressUntil(Key.DirectionRight, "设置与同步") { it == "mine:subtab:2" }
         ui.press(Key.DirectionCenter)
         ui.navigateTo("mine:row:webdav")
         assertTrue("入口行应显示未配置，实际 ${ui.textOf("mine:row:webdav")}", ui.textOf("mine:row:webdav")?.contains("未配置") == true)

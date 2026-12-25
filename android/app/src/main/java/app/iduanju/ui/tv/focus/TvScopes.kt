@@ -83,7 +83,6 @@ class TvKeyDispatcher(
         if (native.repeatCount == 0) consumedPresses.remove(press)
         // 长按不能在打开弹层后又激活弹层内的选项。
         if (native.repeatCount > 0 && (key == TvKey.Ok || key == TvKey.Back)) return press in consumedPresses
-        if (hooks.isTextInputActive && (key is TvKey.Move || key == TvKey.Ok)) return false
         val handled = dispatchDown(event, key, onBack)
         if (handled) consumedPresses.add(press)
         return handled
@@ -91,6 +90,7 @@ class TvKeyDispatcher(
 
     private fun dispatchDown(event: KeyEvent, key: TvKey, onBack: () -> Unit): Boolean {
         if (overlayKeys()?.invoke(event) == true) return true
+        if (hooks.isTextInputActive && (key is TvKey.Move || key == TvKey.Ok)) return false
         if (hooks.pageKeys?.invoke(event) == true) return true
         return when (key) {
             is TvKey.Move -> move(key)
@@ -102,7 +102,6 @@ class TvKeyDispatcher(
 
     /** 焦点在可聚焦节点上时，方向键一律由引擎处理：行尾没有可达目标就停在原地（§4 第 3 条），不交给 Compose 默认搜索。 */
     private fun move(key: TvKey.Move): Boolean {
-        if (hooks.isTextInputActive) return false
         val fromTopNavigation = key.direction == TvKey.Direction.Down && registry.current?.catchAll === RAIL_CATCH_ALL
         if (fromTopNavigation) return focusContent()
         val moved = TvFocusEngine.move(registry, key.direction)

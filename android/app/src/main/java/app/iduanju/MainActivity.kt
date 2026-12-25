@@ -1,6 +1,7 @@
 package app.iduanju
 
 import android.content.res.Configuration
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -32,6 +33,8 @@ class MainActivity : ComponentActivity() {
             app.iduanju.ui.tv.TvModePrefs.openTvActivity(this)
             return
         }
+        // A closed PiP window may never report its exit. Start with this window's mode.
+        PipHost.isInPip.value = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode
         enableEdgeToEdge()
         val defaultOrientation = app.iduanju.ui.player.defaultAppOrientation(this)
         if (requestedOrientation != defaultOrientation) runCatching { requestedOrientation = defaultOrientation }
