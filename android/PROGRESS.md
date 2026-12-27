@@ -1,11 +1,11 @@
-# 聚影 Android / Android TV 1.0.1
+# 聚影 Android / Android TV 1.0.7
 
 当前 Android 正式版提供手机、平板与 Android TV 两种界面。同一个 APK 通过触屏或电视遥控器交互。
 
 ## 版本信息
 
-- versionName：`1.0.1`
-- versionCode：`101`
+- versionName：`1.0.7`
+- versionCode：`107`
 - applicationId：`app.juying.android`
 - 内置红果插件：`2.0.24`
 
@@ -22,4 +22,4 @@
 
 JDK 21 下使用 Android Gradle Wrapper 执行核心与应用单测、Debug 构建和 Release 构建。正式 APK 由 Android Release workflow 使用分发签名构建，并校验 APK 元数据、签名和 SHA-256。
 
-最新正式包和校验文件位于 GitHub Releases 的 `v1.0.1-android`。
+最新正式包和校验文件发布后位于 GitHub Releases 的 `v1.0.7-android`。

@@ -74,7 +74,7 @@ fun SourcesScreen(onBack: () -> Unit) {
     LaunchedEffect(Unit) {
         prefetchCacheBytes = withContext(Dispatchers.IO) { LongVideoCache.totalBytes() }
     }
-    val speedOptions = remember { listOf(0.75f, 1.0f, 1.25f, 1.5f, 2.0f) }
+    val speedOptions = DefaultPlaybackSpeeds.values
     var defaultSpeed by remember {
         mutableFloatStateOf(PlayerPrefs.getSpeed(ctx))
     }
@@ -249,7 +249,7 @@ fun SourcesScreen(onBack: () -> Unit) {
                 }
                 Spacer(Modifier.height(8.dp))
                 PreferencePillRow(
-                    labels = listOf("0.75×", "1.0×", "1.25×", "1.5×", "2.0×", "3.0×"),
+                    labels = DefaultPlaybackSpeeds.labels,
                     selectedIndex = speedOptions.indexOfFirst { abs(it - defaultSpeed) < 0.01f },
                     onSelect = { idx ->
                         val v = speedOptions[idx]

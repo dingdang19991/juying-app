@@ -42,7 +42,7 @@ import java.util.Locale
 
 
 /**
- * Settings page with accounts, actor rankings, backup, appearance, and maintenance.
+ * Settings page with accounts, backup, appearance, and maintenance.
  */
 @Composable
 fun ProfileScreen() {
@@ -106,12 +106,6 @@ fun ProfileScreen() {
 
     val ver = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "" }
     val metrics = LocalLayoutMetrics.current
-
-    val libraryGroupBlock: @Composable () -> Unit = {
-        GroupItem {
-            LinkRow("剧星榜", ProfileIcons.star) { go("actorRank") }
-        }
-    }
 
     val backupGroupBlock: @Composable () -> Unit = {
         GroupItem("数据备份与迁移") {
@@ -244,31 +238,32 @@ fun ProfileScreen() {
                     modifier = Modifier.padding(horizontal = metrics.pagePadding).padding(bottom = 14.dp).semantics { heading() },
                 )
                 Row(
-                    Modifier.fillMaxSize().padding(horizontal = 12.dp),
+                    Modifier.fillMaxSize().padding(horizontal = 12.dp).testTag("profile.columns"),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    LazyColumn(
-                        Modifier.weight(0.42f).fillMaxHeight(),
-                        contentPadding = PaddingValues(bottom = rootBottomInset() + 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(20.dp),
-                    ) {
-                        if (loginPlugins.isNotEmpty()) item("account", "account") {
-                            PluginAccountsBlock(
-                                plugins = loginPlugins,
-                                onLogin = { loginPluginId = it },
-                                onSync = { pid ->
-                                    scope.launch {
-                                        ia.pluginAccounts.syncAccount(pid, force = true)
-                                        notify(ia.pluginAccounts.lastSyncNote[pid] ?: "同步完成")
-                                    }
-                                },
-                                onLogout = { pid, name -> confirmLogoutPlugin = pid to name },
-                            )
+                    if (loginPlugins.isNotEmpty()) {
+                        LazyColumn(
+                            Modifier.weight(0.42f).fillMaxHeight().testTag("profile.accounts"),
+                            contentPadding = PaddingValues(bottom = rootBottomInset() + 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(20.dp),
+                        ) {
+                            item("account", "account") {
+                                PluginAccountsBlock(
+                                    plugins = loginPlugins,
+                                    onLogin = { loginPluginId = it },
+                                    onSync = { pid ->
+                                        scope.launch {
+                                            ia.pluginAccounts.syncAccount(pid, force = true)
+                                            notify(ia.pluginAccounts.lastSyncNote[pid] ?: "同步完成")
+                                        }
+                                    },
+                                    onLogout = { pid, name -> confirmLogoutPlugin = pid to name },
+                                )
+                            }
                         }
-                        item("library", "group") { libraryGroupBlock() }
                     }
                     LazyColumn(
-                        Modifier.weight(0.58f).fillMaxHeight(),
+                        Modifier.weight(0.58f).fillMaxHeight().testTag("profile.settings"),
                         contentPadding = PaddingValues(bottom = rootBottomInset() + 16.dp),
                         verticalArrangement = Arrangement.spacedBy(20.dp),
                     ) {
@@ -284,7 +279,7 @@ fun ProfileScreen() {
     } else {
         Box(Modifier.fillMaxSize().background(c.bg).statusBarsPadding(), contentAlignment = Alignment.TopCenter) {
             LazyColumn(
-                Modifier.widthIn(max = if (metrics.tier == SizeTier.Medium) 740.dp else androidx.compose.ui.unit.Dp.Unspecified).fillMaxSize(),
+                Modifier.widthIn(max = if (metrics.tier == SizeTier.Medium) 740.dp else androidx.compose.ui.unit.Dp.Unspecified).fillMaxSize().testTag("profile.settings"),
                 contentPadding = PaddingValues(top = 12.dp, bottom = rootBottomInset() + 12.dp),
                 verticalArrangement = Arrangement.spacedBy(22.dp),
             ) {
@@ -304,7 +299,6 @@ fun ProfileScreen() {
                         onLogout = { pid, name -> confirmLogoutPlugin = pid to name },
                     )
                 }
-                item("library", "group") { libraryGroupBlock() }
                 item("backup", "group") { backupGroupBlock() }
                 item("look", "group") { GroupItem("外观") { AppearanceRows() } }
                 item("manage", "group") { manageGroupBlock() }
