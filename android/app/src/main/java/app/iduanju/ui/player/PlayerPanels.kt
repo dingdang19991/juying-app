@@ -506,7 +506,6 @@ private fun MorePanel(session: PlayerSession, ui: PlayerUi, enhance: EnhanceStat
         ui.applyFill(it)
         session.hint = if (it) "画面：铺满裁剪" else "画面：完整适应"
     }
-    OptionRow("AI 超分辨率 (EWA-Lanczos4)", listOf("关闭" to 0, "标准" to 1, "强效" to 2), enhance.level) { enhance.applyLevel(it) }
     if (session.nativeHdr) OptionRow("SDR 转 HDR (逆色调映射) · 当前片源已是原生 ${session.tags.range}", listOf("原生 ${session.tags.range}" to true), true, enabled = false) { }
     else OptionRow("SDR 转 HDR (逆色调映射)", listOf("关闭" to false, "开启" to true), enhance.sdrToHdr) { enhance.applyHdr(it) }
     OptionRow("定时关闭", listOf("关" to 0, "本集完" to -1, "15分" to 15, "30分" to 30, "60分" to 60).filter { !(session.channelList && it.second == -1) }, session.sleepMode) { session.setSleep(it) }

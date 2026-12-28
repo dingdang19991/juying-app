@@ -373,6 +373,9 @@ class PlayerSession internal constructor(
         private set
     var videoAspect by mutableFloatStateOf(0f)
         private set
+    private var videoAspectMediaId by mutableStateOf<String?>(null)
+    val currentVideoAspect: Float
+        get() = videoAspectForCurrentMedia(videoAspect, videoAspectMediaId, player.currentMediaItem?.mediaId)
     val nativeHdr: Boolean by derivedStateOf { tags.range != null && tags.range != "SDR" }
     /** First-frame picture carried over a swipe / auto-next until the new episode renders. */
     var handoff by mutableStateOf<android.graphics.Bitmap?>(null)
@@ -737,10 +740,23 @@ class PlayerSession internal constructor(
         }
         override fun onVideoSizeChanged(size: VideoSize) {
             tags = TechTags.from(player, quality)
-            if (size.width > 0 && size.height > 0) {
-                videoAspect = size.width * size.pixelWidthHeightRatio / size.height.toFloat()
-            }
+            updateVideoAspect(size)
         }
+    }
+
+    private fun updateVideoAspect(size: VideoSize, mediaId: String? = player.currentMediaItem?.mediaId) {
+        if (size.width > 0 && size.height > 0 && mediaId != null) {
+            videoAspectMediaId = mediaId
+            videoAspect = size.width * size.pixelWidthHeightRatio / size.height.toFloat()
+        }
+    }
+
+    private fun carryVideoAspectToMedia(mediaId: String?) {
+        if (mediaId == null) return
+        // A playlist transition can keep the same renderer size without another onVideoSizeChanged callback.
+        // Retain the last known aspect for the new item until a changed output size arrives.
+        if (videoAspect > 0f) videoAspectMediaId = mediaId
+        updateVideoAspect(player.videoSize, mediaId)
     }
 
     internal fun start() {
@@ -960,6 +976,8 @@ class PlayerSession internal constructor(
         sidecar.addListener(listener)
         nextPlayer = null
         activePlayer = sidecar
+        // The prepared player has already rendered before its listener is attached; seed the size now.
+        updateVideoAspect(sidecar.videoSize, prepared.mediaId)
         handlePreparedNextTransition(prepared.mediaId, reason)
         audioTracks = choices(sidecar.currentTracks, C.TRACK_TYPE_AUDIO)
         textTracks = choices(sidecar.currentTracks, C.TRACK_TYPE_TEXT)
@@ -1008,7 +1026,10 @@ class PlayerSession internal constructor(
 
         val currentMediaIndex = player.currentMediaItemIndex
         val isPlaylistTransition = currentMediaIndex > 0
-        if (isPlaylistTransition) player.removeMediaItems(0, currentMediaIndex)
+        if (isPlaylistTransition) {
+            carryVideoAspectToMedia(prepared.mediaId)
+            player.removeMediaItems(0, currentMediaIndex)
+        }
         pendingAutoTransition = null
         preparedNextEpisode = null
         cancelCompleteEpisodePrefetch()

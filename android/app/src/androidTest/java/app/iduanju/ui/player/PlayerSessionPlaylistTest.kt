@@ -1,9 +1,15 @@
 package app.iduanju.ui.player
 
+import android.content.pm.ActivityInfo
 import android.os.SystemClock
 import android.graphics.Bitmap
 import androidx.media3.common.MediaItem
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.Player
+import androidx.media3.ui.PlayerView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.iduanju.IdjApp
@@ -15,6 +21,7 @@ import kotlinx.coroutines.cancel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.concurrent.CountDownLatch
@@ -25,6 +32,8 @@ import java.util.concurrent.atomic.AtomicReference
 
 @RunWith(AndroidJUnit4::class)
 class PlayerSessionPlaylistTest {
+    @get:Rule val compose = createComposeRule()
+
     @Test
     fun doubleTapSeekPreferenceDefaultsOffAndPersistsChanges() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -421,6 +430,177 @@ class PlayerSessionPlaylistTest {
             }
             assertTrue("automatic prefetch did not resume", waitUntil(instrumentation, 8_000L) {
                 session.epIndex == 1 && player.isPlaying && !player.pauseAtEndOfMediaItems && player.hasNextMediaItem()
+            })
+        } finally {
+            instrumentation.runOnMainSync { session.release() }
+            scope.cancel()
+            PlayerPrefs.setAutoNext(context, oldAutoNext)
+            app.settings.prefetchEnabled = oldPrefetch
+        }
+    }
+
+    @Test
+    fun seekingAfterAutomaticPlaylistTransitionKeepsKnownVideoAspect() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val app = IdjApp.instance
+        TvFixture.install()
+        val oldAutoNext = PlayerPrefs.getAutoNext(context)
+        val oldPrefetch = app.settings.prefetchEnabled
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        lateinit var session: PlayerSession
+        try {
+            PlayerPrefs.setAutoNext(context, true)
+            app.settings.prefetchEnabled = true
+            instrumentation.runOnMainSync {
+                session = PlayerSession(context, PlayerFixture.COLOR_BARS, 0, null, scope)
+                session.canUsePreparedNextPlayer = { false }
+                session.start()
+            }
+            compose.setContent {
+                AndroidView(
+                    factory = { viewContext -> PlayerView(viewContext).apply { useController = false; player = session.player } },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            val player = session.player
+            assertTrue("fixture did not render the first episode", waitUntil(instrumentation, 15_000L) {
+                session.firstFrame && player.isPlaying && session.currentVideoAspect > 1f && player.mediaItemCount == 2
+            })
+            instrumentation.runOnMainSync { player.setPlaybackSpeed(4f) }
+
+            assertTrue("automatic playlist transition did not reach episode two", waitUntil(instrumentation, 20_000L) {
+                session.epIndex == 1 && session.episode?.vid == "fixture-2" && player.isPlaying
+            })
+            instrumentation.runOnMainSync {
+                session.seekTo(15_000L)
+                assertTrue(
+                    "seek after episode transition discarded the unchanged landscape video size " +
+                        "(aspect=${session.currentVideoAspect}, rawAspect=${session.videoAspect}, playerSize=${player.videoSize})",
+                    session.currentVideoAspect > 1f,
+                )
+                val mediaLandscape = detectedVideoLandscape(session.currentVideoAspect, portraitFallback = true)
+                assertEquals(
+                    "short-drama fallback overrode the current landscape episode after seeking",
+                    ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE,
+                    resolvePlayerOrientation(
+                        locked = false,
+                        manual = null,
+                        lockPortraitAutoRotate = false,
+                        followVideoOrientation = true,
+                        mediaLandscape = mediaLandscape,
+                    ),
+                )
+            }
+        } finally {
+            instrumentation.runOnMainSync { session.release() }
+            scope.cancel()
+            PlayerPrefs.setAutoNext(context, oldAutoNext)
+            app.settings.prefetchEnabled = oldPrefetch
+        }
+    }
+
+    @Test
+    fun manualQueuedSelectionKeepsLandscapeAndClearsHandoff() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val settings = IdjApp.instance.settings
+        TvFixture.install()
+        val oldAutoNext = PlayerPrefs.getAutoNext(context)
+        val oldPrefetch = settings.prefetchEnabled
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        lateinit var session: PlayerSession
+        try {
+            PlayerPrefs.setAutoNext(context, false)
+            settings.prefetchEnabled = true
+            instrumentation.runOnMainSync {
+                session = PlayerSession(context, PlayerFixture.COLOR_BARS, 0, null, scope)
+                // Enhancement uses this same-player route rather than promoting a sidecar.
+                // No GPU effect is installed: this tests the handoff contract, not GPU support.
+                session.canUsePreparedNextPlayer = { false }
+                session.start()
+            }
+            compose.setContent {
+                AndroidView(
+                    factory = { viewContext -> PlayerView(viewContext).apply { useController = false; player = session.player } },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            val player = session.player
+            assertTrue("fixture did not render and queue its successor", waitUntil(instrumentation, 15_000L) {
+                session.firstFrame && player.isPlaying && session.currentVideoAspect > 1f && player.mediaItemCount == 2
+            })
+            val asset = java.io.File(context.cacheDir, PlayerFixture.videoAsset)
+            EpisodeCache.cacheFirstFrame("fixture-2", asset.absolutePath, TvFixture.PRIMARY_LINE_ID)
+            instrumentation.runOnMainSync {
+                assertTrue("missing cached handoff frame", session.cachedFirstFrame(1) != null)
+                session.select(1)
+                assertEquals("manual selection did not reach the queued episode", 1, session.epIndex)
+                assertTrue("selection unexpectedly replaced the active player", session.player === player)
+                assertTrue("the unchanged video size lost its media binding", session.currentVideoAspect > 1f)
+            }
+            assertTrue("manual playlist selection left the handoff covering playback", waitUntil(instrumentation, 8_000L) {
+                session.firstFrame && !session.episodeSwitching && session.handoff == null && player.isPlaying
+            })
+            var initialFrames = 0
+            instrumentation.runOnMainSync {
+                assertTrue("manual selection lost landscape after the first frame", session.currentVideoAspect > 1f)
+                initialFrames = player.videoDecoderCounters?.apply { ensureUpdated() }?.renderedOutputBufferCount ?: 0
+            }
+            assertTrue("the next episode stopped rendering frames", waitUntil(instrumentation, 5_000L) {
+                (player.videoDecoderCounters?.apply { ensureUpdated() }?.renderedOutputBufferCount ?: 0) > initialFrames + 3
+            })
+        } finally {
+            instrumentation.runOnMainSync { session.release() }
+            scope.cancel()
+            PlayerPrefs.setAutoNext(context, oldAutoNext)
+            settings.prefetchEnabled = oldPrefetch
+        }
+    }
+
+    @Test
+    fun manualEpisodeSelectionKeepsLandscapeUntilTheNewAspectIsKnown() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val app = IdjApp.instance
+        TvFixture.install()
+        val oldAutoNext = PlayerPrefs.getAutoNext(context)
+        val oldPrefetch = app.settings.prefetchEnabled
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        lateinit var session: PlayerSession
+        try {
+            PlayerPrefs.setAutoNext(context, true)
+            app.settings.prefetchEnabled = true
+            instrumentation.runOnMainSync {
+                session = PlayerSession(context, PlayerFixture.COLOR_BARS, 0, null, scope)
+                session.canUsePreparedNextPlayer = { false }
+                session.start()
+            }
+            compose.setContent {
+                AndroidView(
+                    factory = { viewContext -> PlayerView(viewContext).apply { useController = false; player = session.player } },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            val player = session.player
+            assertTrue("fixture did not render the first episode", waitUntil(instrumentation, 15_000L) {
+                session.firstFrame && player.isPlaying && session.currentVideoAspect > 1f
+            })
+
+            instrumentation.runOnMainSync {
+                session.select(9)
+                assertTrue("manual episode switch lost its loading state", session.episodeSwitching)
+                assertTrue(
+                    "automatic orientation was not deferred while the new video size was unknown",
+                    shouldDeferOrientationForMediaSwitch(
+                        followVideoOrientation = true,
+                        switchingEpisode = session.episodeSwitching,
+                        videoAspect = session.currentVideoAspect,
+                    ),
+                )
+            }
+            assertTrue("episode ten did not render after manual selection", waitUntil(instrumentation, 15_000L) {
+                session.epIndex == 9 && session.firstFrame && session.currentVideoAspect > 1f
             })
         } finally {
             instrumentation.runOnMainSync { session.release() }

@@ -67,7 +67,7 @@ private fun PlayerContent(seriesId: String, startEp: Int, onBack: () -> Unit, qu
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     DisposableEffect(session, lifecycleOwner, activity) {
         session.beforePrepare = { enhance.sync(activity); enhance.install() }
-        session.canUsePreparedNextPlayer = { !enhance.enhanceOn && !enhance.hdrOn }
+        session.canUsePreparedNextPlayer = { !enhance.hdrOn }
         session.captureCurrentFrame = { enhance.textureView?.let { runCatching { it.bitmap }.getOrNull() } }
         session.onEffectFailure = { enhance.onFailure() }
         session.onFinalEnded = { nextDrama.onFinalEnded() }
@@ -89,7 +89,7 @@ private fun PlayerContent(seriesId: String, startEp: Int, onBack: () -> Unit, qu
     LaunchedEffect(queue?.index, queue?.loading, queue?.failure, queue?.detail) { queue?.let(session::onQueue) }
     LaunchedEffect(session.fixture) {
         if (!session.fixture) return@LaunchedEffect
-        if (UiEvidence.landscape) setLandscape(activity, ui, true)
+        if (UiEvidence.landscape) setLandscape(activity, ui, true, mediaId = session.player.currentMediaItem?.mediaId)
         if (UiEvidence.switchEpisode) { delay(6_000); session.next() }
     }
 
@@ -154,6 +154,8 @@ private fun PlayerStage(
     session: PlayerSession, ui: PlayerUi, enhance: EnhanceState, nextDrama: NextDramaController, hud: GestureHud, seekPreview: SeekPreviewState, dims: PlayerDimens,
     inPip: Boolean, label: String, activity: Activity?, padCapable: Boolean, onBack: () -> Unit, onPip: () -> Unit, onSwitchSeries: (String) -> Unit, onCopyTitle: () -> Unit, modifier: Modifier,
 ) {
+    val currentMediaId = session.player.currentMediaItem?.mediaId
+    val manualLandscape = manualOrientationForMedia(ui.manualLandscape, ui.manualLandscapeMediaId, currentMediaId)
     BoxWithConstraints(modifier.background(Color.Black).clipToBounds()) {
         val aspect = if (constraints.maxHeight > 0) constraints.maxWidth.toFloat() / constraints.maxHeight else 0.5625f
         val height = constraints.maxHeight.toFloat()
@@ -193,8 +195,10 @@ private fun PlayerStage(
             if (!ui.locked && ui.panel != PlayerPanel.Danmaku) BottomConsole(
                 session, ui, dims, label, chromeOn, seekPreview, backdrop, alpha,
                 // A tablet held in landscape has nothing to exit; only offer the toggle where it can act.
-                canToggleOrientation = canTogglePlayerOrientation(dims.tablet, dims.landscape, ui.manualLandscape),
-                onOrientation = { setLandscape(activity, ui, !dims.landscape, !dims.tablet && isPortraitMedia(session)) },
+                canToggleOrientation = canTogglePlayerOrientation(dims.tablet, dims.landscape, manualLandscape),
+                onOrientation = {
+                    setLandscape(activity, ui, !dims.landscape, !dims.tablet && isPortraitMedia(session), currentMediaId)
+                },
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
         }

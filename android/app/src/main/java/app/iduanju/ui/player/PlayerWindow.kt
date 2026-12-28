@@ -56,28 +56,70 @@ internal fun isPlayerWindowActive(): Boolean = windowOwner != null
  *   the phone upright or lying down never flaps 90° <-> 270°;
  * - portrait media stays locked to portrait unless the user explicitly enters landscape.
  */
+internal fun videoAspectForCurrentMedia(videoAspect: Float, aspectMediaId: String?, currentMediaId: String?): Float =
+    if (currentMediaId != null && aspectMediaId == currentMediaId) videoAspect else 0f
+
+internal fun manualOrientationForMedia(manualLandscape: Boolean?, manualMediaId: String?, currentMediaId: String?): Boolean? =
+    manualLandscape.takeIf { currentMediaId != null && manualMediaId == currentMediaId }
+
+internal fun detectedVideoLandscape(videoAspect: Float, portraitFallback: Boolean): Boolean? = when {
+    videoAspect > 0f -> videoAspect > 1f
+    portraitFallback -> false
+    else -> null
+}
+
+internal fun shouldDeferOrientationForMediaSwitch(
+    followVideoOrientation: Boolean,
+    switchingEpisode: Boolean,
+    videoAspect: Float,
+): Boolean = followVideoOrientation && switchingEpisode && !(videoAspect > 0f)
+
+internal fun shouldApplyVideoOrientation(
+    enabled: Boolean,
+    smallestScreenWidthDp: Int,
+    isTablet: Boolean = false,
+): Boolean = enabled && !isTablet && smallestScreenWidthDp < 600
+
 internal fun resolvePlayerOrientation(
     locked: Boolean,
     manual: Boolean?,
     lockPortraitAutoRotate: Boolean,
+    followVideoOrientation: Boolean = false,
+    mediaLandscape: Boolean? = null,
 ): Int = when {
     locked -> ActivityInfo.SCREEN_ORIENTATION_LOCKED
     manual == true -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
     manual == false -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+    followVideoOrientation && mediaLandscape != null ->
+        if (mediaLandscape) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
     lockPortraitAutoRotate -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
     else -> ActivityInfo.SCREEN_ORIENTATION_USER
 }
 
-private fun requestOrientation(activity: Activity?, locked: Boolean, manual: Boolean?, lockPortraitAutoRotate: Boolean = false) {
+private fun requestOrientation(
+    activity: Activity?,
+    locked: Boolean,
+    manual: Boolean?,
+    lockPortraitAutoRotate: Boolean = false,
+    followVideoOrientation: Boolean = false,
+    mediaLandscape: Boolean? = null,
+) {
     val act = activity ?: return
-    val target = resolvePlayerOrientation(locked, manual, lockPortraitAutoRotate)
+    val target = resolvePlayerOrientation(locked, manual, lockPortraitAutoRotate, followVideoOrientation, mediaLandscape)
     if (act.requestedOrientation != target) {
         act.requestedOrientation = target
     }
 }
 
-internal fun setLandscape(activity: Activity?, ui: PlayerUi, on: Boolean, lockPortraitAutoRotate: Boolean = false) {
+internal fun setLandscape(
+    activity: Activity?,
+    ui: PlayerUi,
+    on: Boolean,
+    lockPortraitAutoRotate: Boolean = false,
+    mediaId: String? = null,
+) {
     ui.manualLandscape = if (!on && lockPortraitAutoRotate) null else on
+    ui.manualLandscapeMediaId = ui.manualLandscape?.let { mediaId }
     ui.manualLandscapeChangedAtMs = android.os.SystemClock.elapsedRealtime()
     requestOrientation(activity, ui.locked, ui.manualLandscape, lockPortraitAutoRotate)
 }
@@ -144,16 +186,39 @@ internal fun PlayerWindowEffects(
     landscape: Boolean,
     isTablet: Boolean = false,
 ) {
-    // Keep phones in portrait while video aspect is still unknown before first frame so portrait streams never
-    // rotate landscape -> portrait mid-load when system auto-rotate is enabled.
-    val lockPortraitAutoRotate = !isTablet && (isPortraitMedia(session) || (session.videoAspect <= 0f && !session.firstFrame))
-    LaunchedEffect(ui.locked, ui.manualLandscape, lockPortraitAutoRotate, activity) {
-        requestOrientation(activity, ui.locked, ui.manualLandscape, lockPortraitAutoRotate)
+    val smallestScreenWidthDp = activity?.resources?.configuration?.smallestScreenWidthDp ?: Int.MAX_VALUE
+    val followVideoOrientation = shouldApplyVideoOrientation(
+        PlayerPrefs.getFollowVideoOrientation(ctx),
+        smallestScreenWidthDp,
+        isTablet,
+    )
+    val currentMediaId = session.player.currentMediaItem?.mediaId
+    val manualLandscape = manualOrientationForMedia(ui.manualLandscape, ui.manualLandscapeMediaId, currentMediaId)
+    val activeVideoAspect = session.currentVideoAspect
+    val mediaLandscape = detectedVideoLandscape(activeVideoAspect, isPortraitMediaBySource(session))
+    val deferOrientation = shouldDeferOrientationForMediaSwitch(followVideoOrientation, session.episodeSwitching, activeVideoAspect)
+    val lockPortraitAutoRotate = !isTablet && if (followVideoOrientation) {
+        mediaLandscape == false
+    } else {
+        isPortraitMedia(session) || (activeVideoAspect <= 0f && !session.firstFrame)
     }
-    // Only run the hardware orientation sensor for landscape-capable playback while waiting for the device to align
-    // with a manual toggle. For portrait media, keep manual landscape stable until the user exits fullscreen.
-    val watchSensor = ui.manualLandscape != null && !ui.locked && !lockPortraitAutoRotate
+    // A manual choice belongs to one media item. Preference changes do not discard it; a different item does.
+    LaunchedEffect(currentMediaId) {
+        if (ui.manualLandscapeMediaId != currentMediaId) {
+            ui.manualLandscape = null
+            ui.manualLandscapeMediaId = null
+        }
+    }
+    LaunchedEffect(ui.locked, manualLandscape, lockPortraitAutoRotate, followVideoOrientation, mediaLandscape, deferOrientation, activity) {
+        if (deferOrientation && manualLandscape == null && !ui.locked) return@LaunchedEffect
+        requestOrientation(activity, ui.locked, manualLandscape, lockPortraitAutoRotate, followVideoOrientation, mediaLandscape)
+    }
+    // With media-follow enabled a manual choice is stable for this item, then the next episode returns to its own aspect.
+    val watchSensor = manualLandscape != null && !ui.locked && !lockPortraitAutoRotate && !followVideoOrientation
     val lockPortraitLatest by rememberUpdatedState(lockPortraitAutoRotate)
+    val followVideoLatest by rememberUpdatedState(followVideoOrientation)
+    val mediaLandscapeLatest by rememberUpdatedState(mediaLandscape)
+    val currentMediaIdLatest by rememberUpdatedState(currentMediaId)
     DisposableEffect(activity, watchSensor) {
         if (!watchSensor) return@DisposableEffect onDispose {}
         val tracker = OrientationReleaseTracker()
@@ -163,7 +228,7 @@ internal fun PlayerWindowEffects(
                     tracker.reset()
                     return
                 }
-                val target = ui.manualLandscape ?: return
+                val target = manualOrientationForMedia(ui.manualLandscape, ui.manualLandscapeMediaId, currentMediaIdLatest) ?: return
                 val now = android.os.SystemClock.elapsedRealtime()
                 if (tracker.shouldReleaseManual(
                         orientationDeg = orientation,
@@ -176,7 +241,8 @@ internal fun PlayerWindowEffects(
                 ) {
                     tracker.reset()
                     ui.manualLandscape = null
-                    requestOrientation(activity, ui.locked, null, lockPortraitLatest)
+                    ui.manualLandscapeMediaId = null
+                    requestOrientation(activity, ui.locked, null, lockPortraitLatest, followVideoLatest, mediaLandscapeLatest)
                 }
             }
         }
@@ -204,7 +270,9 @@ internal fun PlayerWindowEffects(
             }
         }
     }
-    BackHandler(enabled = !ui.locked && landscape && ui.manualLandscape == true) { setLandscape(activity, ui, false, lockPortraitAutoRotate) }
+    BackHandler(enabled = !ui.locked && landscape && manualLandscape == true) {
+        setLandscape(activity, ui, false, lockPortraitAutoRotate, currentMediaId)
+    }
     BackHandler(enabled = ui.panel != null) { ui.panel = null }
     BackHandler(enabled = ui.channelDrawer) { ui.channelDrawer = false }
     val hideBars = landscape || (!ui.showChrome && ui.panel == null)
@@ -230,8 +298,8 @@ internal fun PlayerWindowEffects(
             screenBrightness = if (boost) (systemBrightness(ctx) + 0.22f).coerceIn(0.45f, 1.0f) else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
         }
     }
-    LaunchedEffect(enhance.level, enhance.sdrToHdr, session.nativeHdr, enhance.failed, enhance.textureView, session.player) { enhance.sync(activity) }
-    LaunchedEffect(enhance.level > 0, enhance.sdrToHdr, session.nativeHdr, enhance.failed, session.player) {
+    LaunchedEffect(enhance.sdrToHdr, session.nativeHdr, enhance.failed, enhance.textureView, session.player) { enhance.sync(activity) }
+    LaunchedEffect(enhance.sdrToHdr, session.nativeHdr, enhance.failed, session.player) {
         enhance.install()
         session.onPlaybackPipelineChanged()
     }
@@ -257,9 +325,17 @@ private const val ACTION_PIP_PLAY_PAUSE = "app.iduanju.action.PIP_PLAY_PAUSE"
 private const val ACTION_PIP_NEXT = "app.iduanju.action.PIP_NEXT"
 private const val HINT_PIP_UNSUPPORTED = "当前设备不支持画中画"
 
+internal fun shouldEnterPictureInPicture(enabled: Boolean, automatic: Boolean, playing: Boolean): Boolean =
+    enabled && (!automatic || playing)
+
 internal class PlayerPip(private val ctx: Context, private val activity: Activity?, private val session: PlayerSession, private val ui: PlayerUi) {
 
-    fun enter() {
+    fun enter(automatic: Boolean = false) {
+        val enabled = PlayerPrefs.getPictureInPicture(ctx)
+        if (!shouldEnterPictureInPicture(enabled, automatic, session.player.isPlaying)) {
+            if (!automatic && !enabled) session.hint = "请先在片源管理开启画中画模式"
+            return
+        }
         val act = activity ?: return
         // 画中画是 API 26 的能力，更低版本直接视为不支持
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) { session.hint = HINT_PIP_UNSUPPORTED; return }
@@ -301,7 +377,7 @@ internal class PlayerPip(private val ctx: Context, private val activity: Activit
             }
             val filter = IntentFilter().apply { addAction(ACTION_PIP_PLAY_PAUSE); addAction(ACTION_PIP_NEXT) }
             ContextCompat.registerReceiver(ctx, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
-            val leave: () -> Unit = { if (session.player.isPlaying) enter() }
+            val leave: () -> Unit = { enter(automatic = true) }
             PipHost.onUserLeaveHint = leave
             onDispose {
                 // the next player may have taken over already
@@ -316,16 +392,16 @@ internal class PlayerPip(private val ctx: Context, private val activity: Activit
 }
 
 internal fun isPortraitMedia(session: PlayerSession): Boolean {
-    val aspect = session.videoAspect
+    val aspect = session.currentVideoAspect
     if (aspect > 0f) return aspect <= 1f
+    return isPortraitMediaBySource(session)
+}
+
+internal fun isPortraitMediaBySource(session: PlayerSession): Boolean {
     val sid = session.seriesId
     if (sid.all { it.isDigit() }) return true
-    val pid = app.iduanju.core.plugin.PluginVideo.pluginId(sid)
-    if (pid != null) {
-        val type = app.iduanju.IdjApp.instance.plugins.manifest(pid)?.type
-        if (type == app.iduanju.core.plugin.PluginType.shortdrama) return true
-    }
-    return false
+    val pid = app.iduanju.core.plugin.PluginVideo.pluginId(sid) ?: return false
+    return app.iduanju.IdjApp.instance.plugins.manifest(pid)?.type == app.iduanju.core.plugin.PluginType.shortdrama
 }
 
 // ── media session ───────────────────────────────────────────────────────────────────────────────────────

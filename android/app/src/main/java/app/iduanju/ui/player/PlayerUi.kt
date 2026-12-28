@@ -36,8 +36,9 @@ internal class PlayerUi(private val ctx: Context) {
     var showTech by mutableStateOf(false)
     /** Landscape live: the channel drawer on the right edge. */
     var channelDrawer by mutableStateOf(false)
-    /** null = follow the sensor, true / false = chosen by hand. */
+    /** null = follow media / sensor, true / false = chosen by hand for [manualLandscapeMediaId]. */
     var manualLandscape by mutableStateOf<Boolean?>(null)
+    var manualLandscapeMediaId by mutableStateOf<String?>(null)
     /** Monotonic timestamp of the latest manual orientation toggle (prevents instant sensor bounce-back). */
     var manualLandscapeChangedAtMs: Long = 0L
     /** Vertical offset (px) of the video while the centre zone is dragged; read in draw / layout only. */

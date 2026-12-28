@@ -35,7 +35,6 @@ import app.iduanju.core.playback.PrefetchSettings
 import app.iduanju.data.BottomTabPrefs
 import app.iduanju.ui.player.EpisodeCache.ClearResult
 import app.iduanju.ui.player.LongVideoCache
-import app.iduanju.ui.LocalNavigate
 import app.iduanju.ui.components.ButtonTone
 import app.iduanju.ui.components.GlassButton
 import app.iduanju.ui.components.GlassConfirm
@@ -55,7 +54,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * iOS SourcesView (我的 → 片源管理): 内置 sources, adult gate (with 18+ confirmation), 插件管理 link,
+ * iOS SourcesView (我的 → 片源管理): 内置 sources, adult gate (with 18+ confirmation),
  * playback options. The 红果 device override is an advanced option, folded at the bottom.
  */
 @Composable
@@ -63,7 +62,6 @@ fun SourcesScreen(onBack: () -> Unit) {
     val c = IdjThemeColors
     val ia = IdjApp.instance
     val ctx = LocalContext.current
-    val go = LocalNavigate.current
     var confirmAdult by remember { mutableStateOf(false) }
     var adStrip by remember { mutableStateOf(app.iduanju.core.hls.HLSAdFilter.enabled) }
     var prefetch by remember { mutableStateOf(ia.settings.prefetchEnabled) }
@@ -75,11 +73,14 @@ fun SourcesScreen(onBack: () -> Unit) {
         prefetchCacheBytes = withContext(Dispatchers.IO) { LongVideoCache.totalBytes() }
     }
     val speedOptions = DefaultPlaybackSpeeds.values
+    var followVideoOrientation by remember { mutableStateOf(PlayerPrefs.getFollowVideoOrientation(ctx)) }
+    val showFollowVideoOrientation = ctx.resources.configuration.smallestScreenWidthDp < 600
     var defaultSpeed by remember {
         mutableFloatStateOf(PlayerPrefs.getSpeed(ctx))
     }
     var autoNext by remember { mutableStateOf(PlayerPrefs.getAutoNext(ctx)) }
     var doubleTapSeek by remember { mutableStateOf(PlayerPrefs.getDoubleTapSeek(ctx)) }
+    var pictureInPicture by remember { mutableStateOf(PlayerPrefs.getPictureInPicture(ctx)) }
     var autoContinueNextDrama by remember { mutableStateOf(PlayerPrefs.getAutoContinueNextDrama(ctx)) }
     var backgroundPlay by remember { mutableStateOf(PlayerPrefs.getBackgroundPlay(ctx)) }
     var danmakuOn by remember { mutableStateOf(PlayerPrefs.getDanmaku(ctx)) }
@@ -193,13 +194,6 @@ fun SourcesScreen(onBack: () -> Unit) {
                 Text("恢复默认", color = c.accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             }
         }
-        Group("插件") {
-            LinkRow(
-                "插件管理",
-                ProfileIcons.plugin,
-                sub = "导入 .idjplugin 插件包、订阅与账号登录",
-            ) { go("plugins") }
-        }
         Group("成人内容（默认隐藏）", footer = "开启后成人视频插件与黄果来源才会显示；所有成人视频结果一律过滤未成年人及非自愿题材。") {
             SwitchRow("显示成人片源", ProfileIcons.film, "成人视频插件 / 黄果 · 仅限年满 18 周岁", adult) {
                 if (it) confirmAdult = true else { ia.settings.adultUnlocked = false; message = "已隐藏成人片源" }
@@ -236,7 +230,19 @@ fun SourcesScreen(onBack: () -> Unit) {
                 }
             }
         }
-        Group("播放设置") {
+        Group("播放体验") {
+            if (showFollowVideoOrientation) {
+                SwitchRow(
+                    "跟随视频横竖屏",
+                    ProfileIcons.play,
+                    "根据视频画幅自动切换横屏或竖屏；播放器按钮仍可手动切换",
+                    followVideoOrientation,
+                ) {
+                    followVideoOrientation = it
+                    PlayerPrefs.setFollowVideoOrientation(ctx, it)
+                }
+                RowDivider()
+            }
             Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("默认播放倍速", color = c.text, fontSize = 16.sp, modifier = Modifier.weight(1f))
@@ -259,11 +265,6 @@ fun SourcesScreen(onBack: () -> Unit) {
                 )
             }
             RowDivider()
-            SwitchRow("双击快进/快退", ProfileIcons.play, "开启后双击画面两侧可快退/快进 10 秒，并显示播放器前进/后退按钮", doubleTapSeek) {
-                doubleTapSeek = it
-                PlayerPrefs.setDoubleTapSeek(ctx, it)
-            }
-            RowDivider()
             SwitchRow("自动连播下一集", ProfileIcons.play, "当前剧集播完后自动切至下一集", autoNext) {
                 autoNext = it
                 PlayerPrefs.setAutoNext(ctx, it)
@@ -274,18 +275,32 @@ fun SourcesScreen(onBack: () -> Unit) {
                 PlayerPrefs.setAutoContinueNextDrama(ctx, it)
             }
             RowDivider()
+            SwitchRow("画中画模式", ProfileIcons.play, "离开应用时将正在播放的视频缩为悬浮小窗", pictureInPicture) {
+                pictureInPicture = it
+                PlayerPrefs.setPictureInPicture(ctx, it)
+            }
+            RowDivider()
             SwitchRow("后台播放（熄屏听剧）", ProfileIcons.play, "切到后台或锁屏时保持音频继续播放", backgroundPlay) {
                 backgroundPlay = it
                 PlayerPrefs.setBackgroundPlay(ctx, it)
             }
-            RowDivider()
-            SwitchRow("去广告", ProfileIcons.adblock, "去掉 HLS 片源里插播的广告片段（adjump、异域名短片段、重复片段）", adStrip) {
-                adStrip = it; app.iduanju.core.hls.HLSAdFilter.enabled = it
-                ia.settings.adStripEnabled = it
+        }
+        Group("播放控制") {
+            SwitchRow("双击快进/快退", ProfileIcons.play, "开启后双击画面两侧可快退/快进 10 秒，并显示播放器前进/后退按钮", doubleTapSeek) {
+                doubleTapSeek = it
+                PlayerPrefs.setDoubleTapSeek(ctx, it)
             }
             RowDivider()
+            SwitchRow("去广告", ProfileIcons.adblock, "去掉 HLS 片源里插播的广告片段（adjump、异域名短片段、重复片段）", adStrip) {
+                adStrip = it
+                app.iduanju.core.hls.HLSAdFilter.enabled = it
+                ia.settings.adStripEnabled = it
+            }
+        }
+        Group("缓存与预加载") {
             SwitchRow("预加载下一集", ProfileIcons.download, "播放时提前缓存下一集，可减少切集等待", prefetch) {
-                prefetch = it; ia.settings.prefetchEnabled = it
+                prefetch = it
+                ia.settings.prefetchEnabled = it
             }
             RowDivider()
             Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {

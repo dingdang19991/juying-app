@@ -13,7 +13,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -73,11 +72,11 @@ data class TechTags(val res: String? = null, val range: String? = null, val code
 }
 
 /**
- * Technical status badges: neutral pills for resolution / codec / high frame rate and accent pills for the active GPU
- * stages (AI 超分, SDR→HDR) or a native HDR range. Tapping opens the enhancement panel.
+ * Technical status badges: neutral pills for resolution / codec / high frame rate and an accent pill for SDR→HDR
+ * or a native HDR range. Tapping opens the enhancement panel.
  */
 @Composable
-internal fun StatusBadges(t: TechTags, enhanceOn: Boolean, hdrOn: Boolean, nativeRange: String?, enabled: Boolean, onClick: () -> Unit) {
+internal fun StatusBadges(t: TechTags, hdrOn: Boolean, nativeRange: String?, enabled: Boolean, onClick: () -> Unit) {
     val items = buildList {
         t.res?.let { add(it to false) }
         t.codec?.let { add(it to false) }
@@ -86,7 +85,6 @@ internal fun StatusBadges(t: TechTags, enhanceOn: Boolean, hdrOn: Boolean, nativ
             nativeRange != null -> add(nativeRange to true)
             hdrOn -> add("SDR→HDR" to true)
         }
-        if (enhanceOn && nativeRange == null) add("AI 超分" to true)
     }
     if (items.isEmpty()) return
     val pc = IdjDarkColors
@@ -113,29 +111,24 @@ internal fun TechStrip(t: TechTags, modifier: Modifier = Modifier) {
         style = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(0.6f), blurRadius = 4f)))
 }
 
-/** AI 超分 / SDR→HDR choices of one player, kept in sync with the surface and the window. */
+/** SDR→HDR state of one player, kept in sync with its surface and window. */
 @Stable
 internal class EnhanceState(private val ctx: Context, private val session: PlayerSession) {
-    var level by mutableIntStateOf(PlayerPrefs.getEnhanceLevel(ctx))
-        private set
     var sdrToHdr by mutableStateOf(PlayerPrefs.getSdrToHdr(ctx))
         private set
     var failed by mutableStateOf(false)
         private set
     var textureView by mutableStateOf<TextureView?>(null)
-    // One persistent GlEffect; only installed while GPU sharpen or SDR→HDR is on, so default playback stays on the
-    // direct hardware surface (avoids VideoFrameProcessor black screens on some SoCs and its start-up cost).
-    val effect = VideoEnhanceEffect(level, sdrToHdr)
+    // Keep ordinary playback on the direct hardware surface; install the tone-map effect only when SDR→HDR is on.
+    val effect = VideoEnhanceEffect(sdrToHdr)
     private var installedPlayer = session.player
     private var installer = VideoEnhancer(installedPlayer, effect)
 
-    val enhanceOn: Boolean get() = level > 0 && !failed
     val hdrOn: Boolean get() = sdrToHdr && !failed && !session.nativeHdr
-    private val wanted: Boolean get() = !failed && (level > 0 || (sdrToHdr && !session.nativeHdr))
+    private val wanted: Boolean get() = hdrOn
 
     fun sync(activity: android.app.Activity?) {
-        effect.level = if (failed) 0 else level
-        effect.sdrToHdr = !failed && sdrToHdr && !session.nativeHdr
+        effect.sdrToHdr = hdrOn
         syncWindowAndFallback(activity, textureView, effect, session.nativeHdr)
     }
 
@@ -154,21 +147,11 @@ internal class EnhanceState(private val ctx: Context, private val session: Playe
         if (failed) return false
         android.util.Log.w("IDJ", "VideoFrameProcessor error, falling back to the direct surface")
         failed = true
-        level = 0
         sdrToHdr = false
-        effect.level = 0
         effect.sdrToHdr = false
-        PlayerPrefs.setEnhanceLevel(ctx, 0)
         PlayerPrefs.setSdrToHdr(ctx, false)
         activeInstaller().install(false, session.live)
         return true
-    }
-
-    fun applyLevel(value: Int) {
-        if (value > 0 && failed) { session.hint = "当前设备不支持 GPU 画质增强"; return }
-        level = value
-        PlayerPrefs.setEnhanceLevel(ctx, value)
-        session.hint = when (value) { 1 -> "AI 超分辨率：标准"; 2 -> "AI 超分辨率：强效"; else -> "AI 超分辨率：已关闭" }
     }
 
     fun applyHdr(on: Boolean) {

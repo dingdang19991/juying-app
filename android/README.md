@@ -4,8 +4,8 @@
 
 ## 当前正式版
 
-- versionName：`1.0.7`
-- versionCode：`107`
+- versionName：`1.0.8`
+- versionCode：`108`
 - applicationId：`app.juying.android`
 - 内置红果插件：`2.0.24`
 

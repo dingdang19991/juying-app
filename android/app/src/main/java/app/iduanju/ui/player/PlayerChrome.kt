@@ -109,7 +109,7 @@ internal fun TopBar(
                             Spacer(Modifier.width(8.dp))
                         }
                         if (session.multiLine) { LinePill(session, enabled) { ui.toggle(PlayerPanel.Quality) }; Spacer(Modifier.width(8.dp)) }
-                        StatusBadges(session.tags, enhance.enhanceOn, enhance.hdrOn, nativeRange, enabled) { ui.toggle(PlayerPanel.More) }
+                        StatusBadges(session.tags, enhance.hdrOn, nativeRange, enabled) { ui.toggle(PlayerPanel.More) }
                     }
                 }
                 Spacer(Modifier.width(12.dp))
@@ -137,7 +137,7 @@ internal fun TopBar(
             }
         }
         if (!dims.wide && !session.channelList) Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.Center) {
-            StatusBadges(session.tags, enhance.enhanceOn, enhance.hdrOn, nativeRange, enabled) { ui.toggle(PlayerPanel.More) }
+            StatusBadges(session.tags, enhance.hdrOn, nativeRange, enabled) { ui.toggle(PlayerPanel.More) }
         }
         if (ui.showTech) TechStrip(session.tags, Modifier.align(Alignment.CenterHorizontally).padding(top = 6.dp))
     }
